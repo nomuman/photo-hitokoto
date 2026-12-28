@@ -57,6 +57,16 @@ final class Timeline {
         refreshID += 1
     }
 
+    var hasLoadedPage: Bool { fetched != nil }
+
+    func showsPublished(_ record: Record) -> Bool {
+        record.isPublished && !lockedTopics.contains(record.topic)
+    }
+
+    func visibilityLabel(for record: Record) -> String {
+        record.isPublished && !showsPublished(record) ? L("公開状態を確認") : record.visibility
+    }
+
     private func cancelRead() {
         request += 1
         loading = false

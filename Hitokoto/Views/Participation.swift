@@ -61,6 +61,11 @@ struct ShowcaseView: View {
     @State private var previous = Set<String>()
     @State private var previousName = ""
 
+    private var saveTitle: String {
+        if selection.isEmpty && !previous.isEmpty { return L("代表作と公開名を外す") }
+        return pen.clean.isEmpty ? L("匿名で代表作にする") : L("選んだ作品と公開名を表示")
+    }
+
     private var changed: Bool {
         previous != selection || (!selection.isEmpty && previousName != pen.clean)
     }
@@ -83,7 +88,20 @@ struct ShowcaseView: View {
                                 .monospacedDigit().font(.caption)
                                 .foregroundStyle(pen.clean.count > 16 ? Color.accentInk : Color.softInk)
                         }
+                        if pen.clean.count > 16 {
+                            Text(L("あと%ld文字減らしてください", pen.clean.count - 16))
+                                .font(.footnote).foregroundStyle(Color.accentInk)
+                                .accessibilityIdentifier("name-excess")
+                        }
+                        Text(L("公開名は選んだ投稿にだけ表示されます。本名や連絡先は入れないでください。"))
+                            .font(.footnote).foregroundStyle(Color.softInk)
+                            .accessibilityIdentifier("name-visibility")
                         Divider()
+                    }
+                    if !previous.isSubset(of: selection) {
+                        Text(L("代表作から外しても、投稿は公開されたままです。"))
+                            .font(.subheadline).foregroundStyle(Color.softInk)
+                            .accessibilityIdentifier("unfeature-note")
                     }
                     ForEach(model.journal.published) { record in
                         if let id = record.publication?.post {
@@ -91,8 +109,8 @@ struct ShowcaseView: View {
                             Divider()
                         }
                     }
-                    if !previous.isEmpty {
-                        Button(L("すべて外す"), role: .destructive) {
+                    if !previous.isEmpty && !selection.isEmpty {
+                        Button(L("すべて外す")) {
                             selection.removeAll()
                             pen = ""
                         }.frame(minHeight: 44)
@@ -107,7 +125,7 @@ struct ShowcaseView: View {
             .pageScroll()
             .safeAreaInset(edge: .bottom) {
                 if ready {
-                    Button(selection.isEmpty ? L("代表作と公開名を外す") : L("選んだ作品と公開名を表示")) {
+                    Button(saveTitle) {
                         Task {
                             do {
                                 try await model.saveShowcase(works: selection, pen: pen)
@@ -206,9 +224,9 @@ struct WeeklyView: View {
             .task { await load() }
             .sheet(item: $sharing) { ShareSheet(post: $0) }
             .sheet(item: $zoomed) { BigPhoto(topic: $0) }
-            .confirmationDialog(L("今週はこの写真にしますか？"), isPresented: Binding(
+            .alert(L("今週はこの写真にしますか？"), isPresented: Binding(
                 get: { candidate != nil }, set: { if !$0 { candidate = nil } }
-            ), titleVisibility: .visible, presenting: candidate) { topic in
+            ), presenting: candidate) { topic in
                 Button(L("この写真に投票")) {
                     Task {
                         do { ballot = try await model.choose(topic); errorText = nil }
@@ -217,6 +235,8 @@ struct WeeklyView: View {
                 }
                 .accessibilityIdentifier("confirm-weekly")
                 Button(L("キャンセル"), role: .cancel) {}
+            } message: { topic in
+                Text(verbatim: topic.title + " · No. " + topic.cardNumber)
             }
         }
     }
@@ -274,10 +294,11 @@ struct WeeklyView: View {
                     .frame(minHeight: 44).accessibilityIdentifier("vote-" + topic.id)
             } else if topic.release <= model.current {
                 let mine = model.journal.records[topic.id]
-                let title = mine == nil ? L("この写真で書く") : (mine?.isPublished == true ? L("みんなのひとこと") : L("自分の答えを見る"))
+                let canRead = mine.map { model.timeline.showsPublished($0) } ?? false
+                let title = mine == nil ? L("この写真で書く") : (canRead ? L("このお題の投稿を見る") : L("自分の答えを見る"))
                 Button(title) {
                     dismiss()
-                    if mine?.isPublished == true { model.showWorld(topic) }
+                    if canRead { model.showWorld(topic) }
                     else { model.receive(.prompt(topic)) }
                 }
                 .frame(minHeight: 44).accessibilityIdentifier("replies-" + topic.id)

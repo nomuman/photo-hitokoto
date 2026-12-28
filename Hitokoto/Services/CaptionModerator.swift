@@ -10,7 +10,7 @@ struct CaptionModerator: Sendable {
             case .unsupported: L("公開にはApple Intelligence対応のiPhoneが必要です。")
             case .personal: L("住所や連絡先などの個人情報は公開できません。")
             case .spam: L("宣伝や勧誘を含むひとことは公開できません。")
-            case .inappropriate: L("この表現では公開できません。言い換えてみてください。")
+            case .inappropriate: L("このひとことは公開できません。")
             }
         }
     }

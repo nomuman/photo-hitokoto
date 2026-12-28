@@ -58,6 +58,7 @@ struct PlayView: View {
 
     private var record: Record? { model.journal.records[topic.id] }
     private var draft: String? { model.journal.drafts[topic.id] }
+    private var hasDraft: Bool { draft?.clean.isEmpty == false }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -89,7 +90,7 @@ struct PlayView: View {
                 Button {
                     model.page = .compose(topic)
                 } label: {
-                    Text(draft?.clean.isEmpty != false ? L("ひとことを書く") : L("下書きのつづき"))
+                    Text(hasDraft ? L("下書きのつづき") : L("ひとことを書く"))
                 }
                 .buttonStyle(Press())
                 .accessibilityIdentifier("write")
@@ -110,10 +111,10 @@ struct PlayView: View {
                 .accessibilityAddTraits(readingExamples ? .isSelected : [])
                 if readingExamples { CaptionExamples(inJournal: true) }
             }
-            if record?.isPublished == true {
+            if let record, model.timeline.showsPublished(record) {
                 Button { model.showWorld(topic) } label: {
                     HStack(spacing: 7) {
-                        Text(L("みんなのひとこと"))
+                        Text(L("このお題の投稿を見る"))
                         Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
                     }
                     .font(.subheadline.weight(.medium))
@@ -126,7 +127,7 @@ struct PlayView: View {
             } else if let record {
                 Button { model.page = .visibility(topic) } label: {
                     HStack(spacing: 7) {
-                        Label(record.publication == nil ? L("公開すると、みんなの答えが読めます") : L("公開状態を確認"), systemImage: "lock")
+                        Label(record.publication == nil && record.deliveries.isEmpty ? L("公開すると、このお題の投稿が読めます") : L("公開状態を確認"), systemImage: "lock")
                         Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
                     }
                     .font(.subheadline.weight(.medium))
@@ -138,7 +139,7 @@ struct PlayView: View {
                 .disabled(model.working)
                 .accessibilityIdentifier("world-visibility")
             } else {
-                Label(L("公開すると、みんなの答えが読めます"), systemImage: "lock")
+                Label(hasDraft ? L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。") : L("公開すると、このお題の投稿が読めます"), systemImage: "lock")
                     .font(.footnote).foregroundStyle(Color.softInk)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -154,9 +155,9 @@ struct PlayView: View {
         }
         .onAppear { model.appeared(topic) }
         .onChange(of: record?.id) { _, _ in readingExamples = false }
-        .confirmationDialog(L("このひとことを削除しますか？"), isPresented: Binding(
+        .alert(L("このひとことを削除しますか？"), isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } }
-        ), titleVisibility: .visible, presenting: deleting) { record in
+        ), presenting: deleting) { record in
             Button(L("削除する"), role: .destructive) {
                 Task {
                     do { try await model.delete(record); errorText = nil }
@@ -165,8 +166,13 @@ struct PlayView: View {
             }
             Button(L("キャンセル"), role: .cancel) {}
         } message: { record in
-            Text(record.publication == nil && record.deliveries.isEmpty ?
-                 L("この端末から削除します。元には戻せません。") : L("端末と共有先から削除します。SNSに送った画像は残ります。"))
+            if record.publication == nil && record.deliveries.isEmpty {
+                Text(L("このiPhoneから削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。"))
+            } else if model.timeline.showsPublished(record) {
+                Text(L("このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。"))
+            } else {
+                Text(L("このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。"))
+            }
         }
     }
 
@@ -196,7 +202,7 @@ struct PlayView: View {
                 }
         }
         Button { model.share(record) } label: {
-            Label(L("SNSで共有"), systemImage: "square.and.arrow.up")
+            Label(L("ひとこと付きで共有"), systemImage: "square.and.arrow.up")
         }
         .buttonStyle(Press())
         .accessibilityIdentifier("share-record")
@@ -211,16 +217,17 @@ struct PlayView: View {
     private func scope(_ record: Record) -> some View {
         Button { model.page = .visibility(topic) } label: {
             HStack(spacing: 6) {
-                Image(systemName: record.publication == nil && record.deliveries.isEmpty ? "lock" : "globe")
-                Text(verbatim: record.visibility)
+                Image(systemName: record.publication == nil && record.deliveries.isEmpty ? "lock" : "person.2")
+                Text(verbatim: model.timeline.visibilityLabel(for: record))
                 Image(systemName: "chevron.down").font(.caption)
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(record.isPublished ? Color.accentInk : Color.ink)
+            .foregroundStyle(model.timeline.showsPublished(record) ? Color.accentInk : Color.ink)
             .frame(minHeight: 44).contentShape(Rectangle())
         }
         .disabled(model.working)
         .accessibilityIdentifier("visibility")
+        .accessibilityHint(L("公開範囲を確認したり変更したりできます。"))
         .buttonStyle(.plain)
     }
 

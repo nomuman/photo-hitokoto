@@ -37,6 +37,34 @@ final class TopicTests: XCTestCase {
             let info = try strings(language, "InfoPlist")
             XCTAssertEqual(Set(labels.keys), keys, language)
             XCTAssertEqual(info["CFBundleDisplayName"], labels["写真でひとこと"], language)
+            for controls in [
+                ["お題", "みんなの投稿", "お題一覧"],
+                ["お題だけを送る", "ひとこと付きで共有", "作例を送る", "公開する"],
+                ["笑った", "笑った作品", "届いた笑い"],
+                ["おすすめ", "新着", "笑った作品", "代表作"],
+                ["みんなの投稿", "同じお題の投稿者", "自分だけ"],
+                ["匿名で代表作にする", "選んだ作品と公開名を表示", "代表作と公開名を外す", "すべて外す"],
+                ["公開を取り消す", "ひとことを削除", "公開した投稿と反応を削除", "すべての記録を削除"]
+            ] {
+                let names = try controls.map { try XCTUnwrap(labels[$0], "\(language) \($0)") }
+                XCTAssertEqual(Set(names).count, controls.count, "\(language) \(names)")
+            }
+            for (message, control) in [
+                ("朝と夕方は別のお題です。下書きや「自分だけに保存」では、ほかの人の投稿は読めません。", "自分だけに保存"),
+                ("以前の「輪」のメンバーには、今も見える場合があります。「みんなの投稿」には載りません。", "みんなの投稿"),
+                ("端末に保存しました。公開できたか確認してください。", "公開状態を確認"),
+                ("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。", "お題一覧"),
+                ("「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。", "お題だけを送る"),
+                ("「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。", "ひとこと付きで共有"),
+                ("週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。", "おすすめ"),
+                ("予約を確認できませんでした。", "予約を確認し直す"),
+                ("%ld件中%ld件の予約を確認しました。", "予約を確認し直す"),
+                ("古い通知の予約が残っています。予約を更新してください。", "予約を確認し直す")
+            ] {
+                let text = try XCTUnwrap(labels[message], language)
+                let name = try XCTUnwrap(labels[control], language)
+                XCTAssertTrue(text.contains(name), "\(language) \(text) — \(name)")
+            }
             let descriptions = Picture.deck.compactMap { labels[$0.description] }
             XCTAssertEqual(Set(descriptions).count, Picture.deck.count, language)
             for (key, value) in labels {

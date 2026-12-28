@@ -52,7 +52,7 @@ struct SettingsView: View {
                         NavigationLink(L("翻訳の例")) { SampleViewContent() }
                     }
                     NavigationLink(L("ブロックと非表示")) { BlockedList() }
-                    NavigationLink(L("写真と投稿について")) { AboutView() }
+                    NavigationLink(L("遊び方と公開範囲")) { AboutView() }
                     Link(L("プライバシー"), destination: WorldAPI.origin.appending(path: "privacy"))
                 }
                 Section {
@@ -173,17 +173,20 @@ private struct AboutView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(L("お題")).font(.headline)
             Text(L("写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。"))
+            Text(L("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。"))
             Text(L("自分だけ")).font(.headline)
             Text(L("下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。"))
-            Text(L("世界")).font(.headline)
-            Text(L("自分のひとことを公開している間だけ、みんなの答えが読めます。"))
-            Text(L("同じお題で公開中の人が読めます。公開名は選んだ代表作にだけ表示します。考えた時間は非公開です。"))
-            Text(L("AIが使えるときは、公開前に個人情報や暴言、露骨な性的表現、宣伝などを確認します。判定はこのiPhone内で行います。"))
+            Text(L("「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。"))
+            Text(L("みんなの投稿")).font(.headline)
+            Text(L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"))
+            Text(L("朝と夕方は別のお題です。下書きや「自分だけに保存」では、ほかの人の投稿は読めません。"))
+            Text(L("自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。"))
+            Text(L("「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
             Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
             Text(L("問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。"))
         }
         .pageScroll()
-        .navigationTitle(L("写真と投稿について"))
+        .navigationTitle(L("遊び方と公開範囲"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

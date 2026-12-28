@@ -56,35 +56,16 @@ struct Composer: View {
                     }
                     if let errorText { ErrorNote(text: errorText) }
                     if draftFailed { ErrorNote(text: L("下書きを保存できません。閉じる前に文章をコピーしてください。")) }
+                    if type.isAccessibilitySize { actions }
                 }
                 .pageScroll()
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 10) {
-                    if saved {
-                        Button(L("閉じる")) { dismiss() }.buttonStyle(Press())
-                    } else {
-                        characterCount
-                        audience
-                        if publish, let rejection {
-                            ErrorNote(text: rejection)
-                        } else if publish {
-                            Text(L("同じお題に投稿した人が読めます。名前は表示されません。"))
-                                .font(.footnote).foregroundStyle(Color.softInk)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Button { submit() } label: {
-                            if submitting && model.reviewing { Text(L("このiPhoneで確認中…")) }
-                            else if submitting { ProgressView().tint(Color.paper) }
-                            else { Text(publish ? L("世界に公開") : L("自分だけに保存")) }
-                        }
-                        .disabled(disabled)
-                        .buttonStyle(Press())
-                        .accessibilityIdentifier("send")
-                    }
+                if !type.isAccessibilitySize {
+                    actions
+                        .padding(.horizontal, 20).padding(.vertical, 9)
+                        .background(Color.paper)
                 }
-                .padding(.horizontal, 20).padding(.vertical, 9)
-                .background(Color.paper)
             }
             .canvas()
             .navigationTitle(topic.title)
@@ -104,7 +85,7 @@ struct Composer: View {
                     }
                 }
             }
-            .confirmationDialog(L("下書きを破棄しますか？"), isPresented: $confirmDiscard, titleVisibility: .visible) {
+            .alert(L("下書きを破棄しますか？"), isPresented: $confirmDiscard) {
                 Button(L("破棄して閉じる"), role: .destructive) {
                     do {
                         try model.change { $0.drafts[topic.id] = nil }
@@ -124,6 +105,32 @@ struct Composer: View {
         return max(80, min(295, height * 0.47))
     }
 
+    private var actions: some View {
+        VStack(spacing: 10) {
+            if saved {
+                Button(L("閉じる")) { dismiss() }.buttonStyle(Press())
+            } else {
+                characterCount
+                audience
+                if publish, let rejection {
+                    ErrorNote(text: rejection)
+                } else if publish {
+                    Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。"))
+                        .font(.footnote).foregroundStyle(Color.softInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button { submit() } label: {
+                    if submitting && model.reviewing { Text(L("このiPhoneで確認中…")) }
+                    else if submitting { ProgressView().tint(Color.paper) }
+                    else { Text(publish ? L("公開する") : L("自分だけに保存")) }
+                }
+                .disabled(disabled)
+                .buttonStyle(Press())
+                .accessibilityIdentifier("send")
+            }
+        }
+    }
+
     private var characterCount: some View {
         let count = text.clean.count
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -131,6 +138,14 @@ struct Composer: View {
                 Text(L("あと%ld文字減らしてください", count - CaptionLimit.characters))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("excess-characters")
+            } else if publish, rejection != nil {
+                Text(L("「自分だけ」に切り替えると保存できます"))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("private-save-hint")
+            } else if !text.clean.isEmpty, !draftFailed, !submitting, model.journal.drafts[topic.id] == text {
+                Text(L("閉じても下書きが残ります"))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("draft-saved")
             }
             Spacer(minLength: 0)
             if count <= CaptionLimit.characters || !type.isAccessibilitySize {
@@ -147,15 +162,20 @@ struct Composer: View {
         if type.isAccessibilitySize {
             Menu {
                 Button(L("自分だけ")) { publish = false }
-                Button(L("世界")) { publish = true }
+                Button(L("同じお題の投稿者")) {
+                    focused = false
+                    publish = true
+                }
             } label: {
-                Label(publish ? L("世界") : L("自分だけ"), systemImage: publish ? "globe" : "lock")
+                Label(publish ? L("同じお題の投稿者") : L("自分だけ"), systemImage: publish ? "person.2" : "lock")
                     .frame(minHeight: 44)
-            }.disabled(submitting)
+            }
+            .accessibilityIdentifier("audience")
+            .disabled(submitting)
         } else {
             Picker(L("公開範囲"), selection: $publish) {
                 Text(L("自分だけ")).tag(false)
-                Text(L("世界")).tag(true)
+                Text(L("同じお題の投稿者")).tag(true)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("audience")
@@ -202,6 +222,7 @@ struct VisibilitySheet: View {
     @State private var errorText: String?
     @State private var rejection: String?
     @State private var busy = false
+    @State private var confirmingWithdrawal = false
 
     var body: some View {
         NavigationStack {
@@ -218,18 +239,18 @@ struct VisibilitySheet: View {
                             ProgressView().frame(minHeight: 50)
                         }
                     } else if let link = record.publication {
-                        let needsCheck = link.state == .visible && (!record.isPublished || model.timeline.lockedTopics.contains(topic))
+                        let needsCheck = link.state == .visible && !model.timeline.showsPublished(record)
                         Text(status(needsCheck ? .pending : link.state)).font(.subheadline).foregroundStyle(Color.softInk)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if link.state != .visible || needsCheck {
                             Button(L("公開状態を確認")) { run(close: false) { try await model.check(record) } }
                                 .accessibilityIdentifier("check-status")
                         }
-                        Button(L("公開を取り消す")) { run { try await model.makePrivate(record) } }
+                        Button(L("公開を取り消す")) { confirmingWithdrawal = true }
                             .buttonStyle(Press()).accessibilityIdentifier("withdraw")
                     } else {
                         if !record.deliveries.isEmpty {
-                            Text(L("以前の共有先に残っている可能性があります。"))
+                            Text(L("以前の「輪」のメンバーには、今も見える場合があります。「みんなの投稿」には載りません。"))
                             Button(L("以前の共有を取り消す")) { run { try await model.makePrivate(record) } }
                                 .buttonStyle(Press()).accessibilityIdentifier("withdraw-legacy")
                         } else if let rejection {
@@ -237,8 +258,8 @@ struct VisibilitySheet: View {
                             Label(record.visibility, systemImage: "lock")
                                 .font(.subheadline).foregroundStyle(Color.softInk)
                         } else {
-                            Text(L("同じお題に投稿した人が読めます。名前は表示されません。")).font(.subheadline).foregroundStyle(Color.softInk)
-                            Button(L("世界に公開")) { run { try await model.publish(record) } }
+                            Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。")).font(.subheadline).foregroundStyle(Color.softInk)
+                            Button(L("公開する")) { run { try await model.publish(record) } }
                                 .buttonStyle(Press()).accessibilityIdentifier("publish")
                         }
                     }
@@ -248,15 +269,19 @@ struct VisibilitySheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { CloseButton(disabled: busy) }
                 .interactiveDismissDisabled(busy)
+                .confirmWithdrawal(isPresented: $confirmingWithdrawal, published: model.timeline.showsPublished(record)) {
+                    run { try await model.makePrivate(record) }
+                }
             }
         }
     }
 
     private func status(_ state: Publication.State) -> String {
         switch state {
-        case .visible: L("公開を取り消すと、このお題の答えも読めなくなります。手元の記録は残ります。")
+        case .visible: L("公開中です。公開を取り消すと、このお題の投稿は読めなくなります。")
         case .held: L("この投稿は公開を停止しています。")
-        case .pending, .removing: L("公開状態がわかりません。確認するか、非公開に戻せます。")
+        case .pending: L("公開できたか分かりません。今のままでも公開を取り消せます。")
+        case .removing: L("公開を取り消せたか分かりません。")
         }
     }
 
@@ -271,7 +296,23 @@ struct VisibilitySheet: View {
                 if close { dismiss() }
             } catch where error.blocksPublication {
                 rejection = error.localizedDescription
-            } catch { errorText = error.localizedDescription }
+            } catch {
+                if model.journal.records[topic.id]?.publication?.state == .pending,
+                   case Problem.unknownPublication = error { return }
+                errorText = error.localizedDescription
+            }
+        }
+    }
+}
+
+extension View {
+    func confirmWithdrawal(isPresented: Binding<Bool>, published: Bool, action: @escaping () -> Void) -> some View {
+        alert(L("公開を取り消しますか？"), isPresented: isPresented) {
+            Button(L("公開を取り消す"), role: .destructive, action: action)
+            Button(L("キャンセル"), role: .cancel) {}
+        } message: {
+            Text(published ? L("この投稿と、もらった「笑った」を削除します。このお題の投稿は読めなくなります。このiPhoneに保存したひとことは残ります。") :
+                 L("この投稿と、もらった「笑った」を削除します。このiPhoneに保存したひとことは残ります。"))
         }
     }
 }

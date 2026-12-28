@@ -10,7 +10,7 @@ struct WorldView: View {
         switch timeline.shelf {
         case .responses: L("届いた笑い")
         case .portfolio: L("代表作")
-        default: L("世界のひとこと")
+        default: timeline.filter == nil ? L("みんなの投稿") : L("このお題の投稿")
         }
     }
 
@@ -76,7 +76,7 @@ struct WorldView: View {
         let practiceAvailable = model.journal.hasPublishedAnswer(for: CaptionExample.topic) &&
             !timeline.lockedTopics.contains(CaptionExample.topic)
         let local = practiceAvailable ? CaptionExamples.saved(in: model.journal) : []
-        let examples = practiceAvailable && (picks || timeline.filter == CaptionExample.topic) &&
+        let examples = practiceAvailable && timeline.hasLoadedPage && timeline.error == nil && (picks || timeline.filter == CaptionExample.topic) &&
             rows.allSatisfy(\.mine) && timeline.next == nil && timeline.alreadyRead == nil
         if let target = timeline.filter {
             photo(target, showImage: !examples)
@@ -129,16 +129,21 @@ struct WorldView: View {
                 .frame(minHeight: 50).accessibilityIdentifier("retry-page")
         } else if !picks && timeline.next != nil {
             if rows.isEmpty && timeline.lockedTopics.isEmpty {
-                Text(emptyMessage)
+                Text(hiddenOthers ? L("表示できる投稿はありません") : L("このページに読める投稿はありません。"))
                     .font(.subheadline).foregroundStyle(Color.softInk).padding(.top, 12)
             }
             Button(L("もっと見る")) { Task { await model.loadWorld(more: true) } }
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .accessibilityIdentifier("next-page")
-        } else if rows.isEmpty && timeline.lockedTopics.isEmpty && !examples && (timeline.shelf != .liked || local.isEmpty) {
-            empty
+        } else if timeline.hasLoadedPage && (timeline.shelf != .liked || local.isEmpty) {
+            if hiddenOthers && rows.allSatisfy(\.mine) {
+                hiddenNotice
+            } else if timeline.lockedTopics.isEmpty && !examples &&
+                        (rows.isEmpty || (timeline.shelf == .latest && rows.allSatisfy(\.mine))) {
+                empty
+            }
         }
-        if rows.isEmpty && !examples && !timeline.loading {
+        if rows.isEmpty && !examples && !timeline.loading && timeline.error == nil && timeline.hasLoadedPage {
             if picks || (timeline.shelf == .latest && timeline.onlyOtherTopics) {
                 answeredPhotos
             }
@@ -193,17 +198,26 @@ struct WorldView: View {
     }
 
     private var allPhotos: some View {
-        Button(L("すべてのお題")) { model.showWorld(nil) }
+        Button(L("投稿一覧を見る")) { model.showWorld(nil) }
             .font(.subheadline.weight(.medium)).frame(minHeight: 44)
             .accessibilityIdentifier("all-photos")
     }
 
     @ViewBuilder private func photo(_ topic: Topic, showImage: Bool = true) -> some View {
-        HStack {
-            backButton
-            Text(verbatim: topic.title).font(.subheadline)
-            Spacer()
-            allPhotos
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                backButton
+                Text(verbatim: topic.title).font(.subheadline).fixedSize()
+                Spacer(minLength: 0)
+                allPhotos.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    backButton
+                    Text(verbatim: topic.title).font(.subheadline)
+                }
+                allPhotos
+            }
         }.frame(minHeight: 44)
         if showImage {
             CaptionPhoto(topic: topic)
@@ -221,7 +235,7 @@ struct WorldView: View {
     }
 
     private var lockedHint: some View {
-        Label(L("自分のひとことを公開している間だけ、みんなの答えが読めます。"), systemImage: "lock")
+        Label(L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"), systemImage: "lock")
             .font(.subheadline).foregroundStyle(Color.softInk)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 16)
@@ -240,7 +254,7 @@ struct WorldView: View {
 
     private func actionTitle(_ topic: Topic) -> String {
         if let record = model.journal.records[topic.id] {
-            return record.publication == nil ? L("公開範囲を選ぶ") : L("公開状態を確認")
+            return record.publication == nil && record.deliveries.isEmpty ? L("公開範囲を選ぶ") : L("公開状態を確認")
         }
         return model.journal.drafts[topic.id]?.clean.isEmpty == false ? L("下書きのつづき") : L("ひとことを書く")
     }
@@ -271,30 +285,45 @@ struct WorldView: View {
         .accessibilityIdentifier("answer-world-\(topic.id)")
     }
 
+    private var hiddenOthers: Bool {
+        timeline.posts.contains { !$0.mine && $0.id != timeline.alreadyRead && !$0.visible(in: model.journal) }
+    }
+
+    private var hiddenNotice: some View {
+        VStack(spacing: 12) {
+            Text(L("表示できる投稿はありません"))
+                .accessibilityIdentifier("hidden-posts")
+            Button(L("設定を開く")) { model.page = .settings }.frame(minHeight: 44)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 24)
+    }
+
     private var empty: some View {
         VStack(spacing: 15) {
-            if timeline.filter == nil {
+            if timeline.filter == nil && timeline.lockedTopics.isEmpty && timeline.posts.isEmpty {
                 Image("Print").resizable().scaledToFit().frame(maxHeight: 132).accessibilityHidden(true)
             }
             Text(emptyMessage).font(.headline).accessibilityIdentifier("empty-world")
-            if #available(iOS 18, *), timeline.shelf == .latest {
-                Button(L("翻訳の例を見る")) { model.page = .sample }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("sample")
+            if timeline.shelf == .latest && timeline.filter == nil {
+                Button(L("お題を見る")) { model.tab = .today }.frame(minHeight: 44)
             }
         }
         .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.center)
         .padding(.top, timeline.filter == nil ? 42 : 24)
     }
 
     private var emptyMessage: String {
         if timeline.alreadyRead != nil { return L("ほかの答えはまだありません") }
-        if !timeline.posts.isEmpty { return L("表示できる投稿はありません") }
         if timeline.onlyOtherTopics { return L("このページに読める投稿はありません。") }
         switch timeline.shelf {
         case .liked: return L("「笑った」を押した作品が並びます。")
         case .responses: return L("あなたの作品に届いた「笑った」が並びます。")
-        default: return L("まだ投稿はありません")
+        case .portfolio: return L("今読める代表作はありません")
+        case .picks: return L("今はおすすめの投稿がありません")
+        case .latest: return timeline.filter == nil ? L("まだ投稿はありません") : L("このお題には、まだほかの投稿がありません")
         }
     }
 }
@@ -314,7 +343,7 @@ private struct Shelves: View {
     @ViewBuilder private var buttons: some View {
         item(.picks, L("おすすめ"))
         item(.latest, L("新着"))
-        item(.liked, L("笑った"))
+        item(.liked, L("笑った作品"))
     }
 
     private func item(_ shelf: Shelf, _ label: String) -> some View {
@@ -352,6 +381,7 @@ private struct AnswerAction: View {
 private struct PromptActions: View {
     @Environment(\.dynamicTypeSize) private var size
     let topic: Topic
+    var isExample = false
     let next: () -> Void
 
     var body: some View {
@@ -359,7 +389,7 @@ private struct PromptActions: View {
                                               : AnyLayout(HStackLayout(spacing: 20))
         layout {
             Button(action: next) {
-                Label(L("別の答え"), systemImage: "arrow.triangle.2.circlepath")
+                Label(isExample ? L("次の作例") : L("別の答え"), systemImage: "arrow.triangle.2.circlepath")
                     .font(.subheadline.weight(.medium))
                     .frame(minHeight: 44)
             }
@@ -429,12 +459,12 @@ struct CaptionExamples: View {
             }
             if entries.count > 1 {
                 if inJournal {
-                    Button(L("別の答え")) { index = (position + 1) % entries.count }
+                    Button(L("次の作例")) { index = (position + 1) % entries.count }
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .accessibilityIdentifier("next-example")
                 } else {
-                    PromptActions(topic: topic) { index = (position + 1) % entries.count }
+                    PromptActions(topic: topic, isExample: true) { index = (position + 1) % entries.count }
                 }
             }
             Divider().padding(.bottom, 18)
@@ -461,7 +491,7 @@ private struct TopicHeading: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("filter-\(topic.id)")
-        .accessibilityHint(L("この写真の投稿を見る"))
+        .accessibilityHint(L("このお題の投稿を見る"))
     }
 }
 
@@ -525,13 +555,10 @@ private struct WorldRow: View {
         } message: {
             Text(L("通報すると投稿が非表示になります。"))
         }
-        .confirmationDialog(L("公開を取り消しますか？"), isPresented: $removing, titleVisibility: .visible) {
-            Button(L("公開を取り消す"), role: .destructive) { perform { try await model.withdraw(post) } }
-            Button(L("キャンセル"), role: .cancel) {}
-        } message: {
-            Text(L("公開を取り消すと、このお題の答えも読めなくなります。手元の記録は残ります。"))
+        .confirmWithdrawal(isPresented: $removing, published: true) {
+            perform { try await model.withdraw(post) }
         }
-        .confirmationDialog(L("この人の投稿をすべて隠しますか？"), isPresented: $blocking, titleVisibility: .visible) {
+        .alert(L("この人の投稿をすべて隠しますか？"), isPresented: $blocking) {
             Button(L("ブロック"), role: .destructive) {
                 model.note { $0.blocked[post.author] = String(post.author.prefix(6)) }
             }
@@ -582,7 +609,7 @@ private struct WorldRow: View {
         }
         .disabled(model.working)
         .padding(.trailing, -8)
-        .accessibilityLabel(L("ひとことの操作"))
+        .accessibilityLabel(L("投稿の操作"))
         .accessibilityIdentifier("options-\(post.id)")
         .tint(Color.softInk)
     }
@@ -595,14 +622,6 @@ private struct WorldRow: View {
             defer { pending = false }
             do { try await work() }
             catch { errorText = error.localizedDescription }
-        }
-    }
-}
-
-struct SampleView: View {
-    var body: some View {
-        NavigationStack {
-            SampleViewContent().toolbar { CloseButton() }
         }
     }
 }

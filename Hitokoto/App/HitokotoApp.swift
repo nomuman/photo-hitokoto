@@ -64,9 +64,9 @@ private struct RootView: View {
                     TodayView()
                         .tabItem { Label(L("お題"), systemImage: "photo") }.tag(Screen.today)
                     WorldView()
-                        .tabItem { Label(L("世界"), systemImage: "globe") }.tag(Screen.world)
+                        .tabItem { Label(L("みんなの投稿"), systemImage: "text.bubble") }.tag(Screen.world)
                     HistoryView()
-                        .tabItem { Label(L("記録"), systemImage: "book.closed") }.tag(Screen.history)
+                        .tabItem { Label(L("お題一覧"), systemImage: "rectangle.stack") }.tag(Screen.history)
                 }.tint(Color.ink)
             }
         }
@@ -78,7 +78,6 @@ private struct RootView: View {
             case .compose(let topic): Composer(topic: topic, draft: model.journal.drafts[topic.id])
             case .visibility(let topic): VisibilitySheet(topic: topic)
             case .photo(let topic): BigPhoto(topic: topic)
-            case .sample: SampleView()
             case .weekly: WeeklyView()
             case .showcase: ShowcaseView()
             }

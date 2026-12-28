@@ -124,6 +124,23 @@ final class WorldTests: XCTestCase {
     }
 
     @MainActor
+    func testOfflineFeedDoesNotCountAsAnEmptyPage() async throws {
+        let api = WorldAPI(account: UUID().uuidString, base: URL(string: "http://127.0.0.1:1")!)
+        let timeline = Timeline()
+        var journal = Journal()
+        let saved = try journal.save("Private", for: photo, at: photo.release)
+        timeline.setPublications(Set(journal.published.map(\.topic)))
+        await timeline.load(api)
+        XCTAssertNil(timeline.error)
+        XCTAssertFalse(timeline.hasLoadedPage)
+        try journal.setPublication(Publication(state: .visible, post: UUID().uuidString), for: saved)
+        timeline.setPublications(Set(journal.published.map(\.topic)))
+        await timeline.load(api)
+        XCTAssertNotNil(timeline.error)
+        XCTAssertFalse(timeline.hasLoadedPage)
+    }
+
+    @MainActor
     func testOfflinePrivateJournalDoesNotNeedAKeyOrMakeItPublic() async throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -255,9 +272,13 @@ final class WorldTests: XCTestCase {
         await author.timeline.load(restricted.api)
         XCTAssertEqual(author.timeline.lockedTopics, [photo])
         XCTAssertTrue(author.timeline.posts.isEmpty)
+        XCTAssertFalse(author.timeline.showsPublished(record))
+        XCTAssertEqual(author.timeline.visibilityLabel(for: record), L("公開状態を確認"))
         try await author.check(record)
         await author.loadWorld()
         XCTAssertTrue(author.timeline.lockedTopics.isEmpty)
+        XCTAssertTrue(author.timeline.showsPublished(record))
+        XCTAssertEqual(author.timeline.visibilityLabel(for: record), L("公開中"))
         XCTAssertTrue(author.timeline.posts.contains { $0.id == record.publication?.post && $0.mine })
     }
 
@@ -286,11 +307,13 @@ final class WorldTests: XCTestCase {
         let initial = try XCTUnwrap(author.journal.records[photo.id])
         try await reader.save("Reader", for: photo, publish: true)
         reader.timeline.select(photo)
+        XCTAssertFalse(reader.timeline.hasLoadedPage)
         await reader.loadWorld()
         XCTAssertNil(reader.timeline.error)
         let readerIdentity = await reader.api.hasIdentity()
         XCTAssertTrue(readerIdentity)
         XCTAssertTrue(reader.timeline.posts.contains { $0.mine })
+        XCTAssertTrue(reader.timeline.hasLoadedPage)
         XCTAssertFalse(reader.timeline.posts.contains { $0.message == rejected || $0.message == message })
         try await author.publish(initial)
         let published = try XCTUnwrap(author.journal.records[photo.id])
@@ -333,6 +356,8 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(author.timeline.lockedTopics, [photo])
         try await author.check(try XCTUnwrap(author.journal.records[photo.id]))
         XCTAssertEqual(author.journal.records[photo.id]?.publication?.state, .held)
+        let held = try XCTUnwrap(author.journal.records[photo.id])
+        XCTAssertEqual(author.timeline.visibilityLabel(for: held), L("公開停止中"))
         XCTAssertFalse(author.timeline.canRead(in: author.journal))
         XCTAssertTrue(author.timeline.posts.isEmpty)
         try await author.erase(.world)

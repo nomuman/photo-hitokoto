@@ -30,7 +30,7 @@ struct HistoryView: View {
         let unread = model.unreadLaughs
         NavigationStack(path: $path) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                PageTitle(title: L("記録")).padding(.bottom, 12)
+                PageTitle(title: L("お題一覧")).padding(.bottom, 12)
                 if let topic = model.journal.weeklyTopic, topic.release <= model.current {
                     Button { model.showWorld(topic) } label: {
                         Label(L("選んだお題") + " · " + topic.title, systemImage: "photo.stack")
@@ -72,8 +72,7 @@ struct HistoryView: View {
                 }
                 let items = topics
                 if items.isEmpty {
-                    Text(search.clean.isEmpty ? L("まだ記録はありません") : L("見つかりませんでした"))
-                        .foregroundStyle(Color.softInk).frame(maxWidth: .infinity).padding(.top, 48)
+                    empty
                 }
                 ForEach(items) { topic in
                     NavigationLink(value: topic) {
@@ -111,6 +110,29 @@ struct HistoryView: View {
         }
         .onChange(of: model.tab) { _, new in if new != .history { path = [] } }
     }
+
+    private var empty: some View {
+        VStack(spacing: 12) {
+            if search.clean.isEmpty {
+                Text(mineOnly ? L("まだ記録はありません") : Problem.future.localizedDescription)
+                    .foregroundStyle(Color.softInk)
+            } else {
+                Text(mineOnly ? L("「保存済み」では見つかりませんでした。") : L("見つかりませんでした"))
+                    .foregroundStyle(Color.softInk)
+            }
+            if mineOnly {
+                Button(search.clean.isEmpty ? L("すべてのお題を見る") : L("すべてのお題から探す")) { mineOnly = false }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("history-all")
+            } else if !search.clean.isEmpty {
+                Button(L("検索を消す")) { search = "" }.frame(minHeight: 44)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .tint(Color.accentInk)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 48)
+    }
 }
 
 private struct HistoryRow: View {
@@ -134,12 +156,16 @@ private struct HistoryRow: View {
                             .font(.footnote.bold()).foregroundStyle(Color.accentInk)
                             .accessibilityIdentifier("first-laugh")
                     }
-                    Text(verbatim: record.visibility + " · " + L("考えた時間 %@", record.seconds.thinkingTime))
+                    Text(verbatim: model.timeline.visibilityLabel(for: record) + " · " + L("考えた時間 %@", record.seconds.thinkingTime))
                         .font(.caption).foregroundStyle(Color.softInk)
                 } else if model.journal.drafts[topic.id]?.clean.isEmpty == false {
-                    Text(L("下書きのつづき")).foregroundStyle(Color.accentInk)
+                    Text(L("下書き")).foregroundStyle(Color.accentInk)
                 } else {
-                    Text(L("ひとことを書く")).font(.subheadline)
+                    let number = "No. " + topic.cardNumber
+                    Text(verbatim: number)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(Color.softInk)
+                        .accessibilityLabel(number + " · " + L("まだ書いていません"))
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if !type.isAccessibilitySize {
