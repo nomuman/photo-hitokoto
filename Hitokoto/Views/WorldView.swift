@@ -84,7 +84,7 @@ struct WorldView: View {
             HStack {
                 backButton
                 if timeline.shelf == .portfolio, let pen = rows.first?.pen {
-                    Text(verbatim: pen).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: pen).font(.seedHeadline).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                 }
                 allPhotos
@@ -130,7 +130,7 @@ struct WorldView: View {
         } else if !picks && timeline.next != nil {
             if rows.isEmpty && timeline.lockedTopics.isEmpty {
                 Text(hiddenOthers ? L("表示できる投稿はありません") : L("このページに読める投稿はありません。"))
-                    .font(.subheadline).foregroundStyle(Color.softInk).padding(.top, 12)
+                    .font(.seedSubheadline).foregroundStyle(Color.softInk).padding(.top, 12)
             }
             Button(L("もっと見る")) { Task { await model.loadWorld(more: true) } }
                 .frame(maxWidth: .infinity, minHeight: 54)
@@ -179,7 +179,7 @@ struct WorldView: View {
         } label: {
             HStack(spacing: 12) {
                 TopicImage(topic: topic).frame(width: 74)
-                Text(verbatim: title).font(.subheadline.weight(.medium))
+                Text(verbatim: title).font(.seedSubheadline)
                 Spacer()
                 Image(systemName: "chevron.forward").font(.caption)
             }.contentShape(Rectangle())
@@ -199,7 +199,7 @@ struct WorldView: View {
 
     private var allPhotos: some View {
         Button(L("投稿一覧を見る")) { model.showWorld(nil) }
-            .font(.subheadline.weight(.medium)).frame(minHeight: 44)
+            .font(.seedSubheadline).frame(minHeight: 44)
             .accessibilityIdentifier("all-photos")
     }
 
@@ -207,14 +207,14 @@ struct WorldView: View {
         ViewThatFits(in: .horizontal) {
             HStack {
                 backButton
-                Text(verbatim: topic.title).font(.subheadline).fixedSize()
+                Text(verbatim: topic.title).font(.seedSubheadline).fixedSize()
                 Spacer(minLength: 0)
                 allPhotos.fixedSize()
             }
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     backButton
-                    Text(verbatim: topic.title).font(.subheadline)
+                    Text(verbatim: topic.title).font(.seedSubheadline)
                 }
                 allPhotos
             }
@@ -236,7 +236,7 @@ struct WorldView: View {
 
     private var lockedHint: some View {
         Label(L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"), systemImage: "lock")
-            .font(.subheadline).foregroundStyle(Color.softInk)
+            .font(.seedSubheadline).foregroundStyle(Color.softInk)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 16)
             .accessibilityIdentifier("world-locked")
@@ -272,8 +272,8 @@ struct WorldView: View {
             HStack(spacing: 14) {
                 TopicImage(topic: topic).frame(width: 84)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(verbatim: topic.title).font(.caption).foregroundStyle(Color.softInk)
-                    Text(actionTitle(topic)).font(.subheadline.weight(.semibold))
+                    Text(verbatim: topic.title).font(.seedCaption).foregroundStyle(Color.softInk)
+                    Text(actionTitle(topic)).font(.seedSubheadlineBold)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward").font(.caption).foregroundStyle(Color.softInk)
@@ -305,7 +305,7 @@ struct WorldView: View {
             if timeline.filter == nil && timeline.lockedTopics.isEmpty && timeline.posts.isEmpty {
                 Image("Print").resizable().scaledToFit().frame(maxHeight: 132).accessibilityHidden(true)
             }
-            Text(emptyMessage).font(.headline).accessibilityIdentifier("empty-world")
+            Text(emptyMessage).font(.seedHeadline).accessibilityIdentifier("empty-world")
             if timeline.shelf == .latest && timeline.filter == nil {
                 Button(L("お題を見る")) { model.tab = .today }.frame(minHeight: 44)
             }
@@ -350,7 +350,7 @@ private struct Shelves: View {
         let chosen = model.timeline.shelf == shelf
         return Button { model.showShelf(shelf) } label: {
             Text(label)
-                .font(.subheadline.weight(chosen ? .bold : .regular))
+                .font(chosen ? .seedSubheadlineBold : .seedSubheadline)
                 .foregroundStyle(chosen ? Color.ink : Color.softInk)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
@@ -371,7 +371,7 @@ private struct AnswerAction: View {
     var body: some View {
         Button { model.receive(.prompt(topic)) } label: {
             Label(L("自分の答えを見る"), systemImage: "book")
-                .font(.subheadline.weight(.medium))
+                .font(.seedSubheadline)
                 .frame(minHeight: 44)
         }
         .accessibilityIdentifier("my-answer-\(topic.id)")
@@ -390,7 +390,7 @@ private struct PromptActions: View {
         layout {
             Button(action: next) {
                 Label(isExample ? L("次の作例") : L("別の答え"), systemImage: "arrow.triangle.2.circlepath")
-                    .font(.subheadline.weight(.medium))
+                    .font(.seedSubheadline)
                     .frame(minHeight: 44)
             }
             .accessibilityIdentifier("more-answers-" + topic.id)
@@ -423,10 +423,10 @@ struct CaptionExamples: View {
                 Spacer()
                 Text(verbatim: "\(position + 1) / \(entries.count)").monospacedDigit()
             }
-            .font(.footnote).foregroundStyle(Color.softInk).padding(.bottom, 9)
+            .font(.seedFootnote).foregroundStyle(Color.softInk).padding(.bottom, 9)
             if !inJournal { CaptionPhoto(topic: topic) }
             Text(verbatim: example.text)
-                .font(.system(.title3, weight: .semibold))
+                .font(.seedTitle3)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 18)
                 .accessibilityIdentifier("example")
@@ -439,7 +439,7 @@ struct CaptionExamples: View {
                     SharePrompt(topic: topic)
                 } label: {
                     Label(L("SNSで共有"), systemImage: "square.and.arrow.up")
-                        .font(.subheadline).frame(minHeight: 44)
+                        .font(.seedSubheadline).frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("share-example")
                 Spacer()
@@ -451,7 +451,7 @@ struct CaptionExamples: View {
                     }
                 } label: {
                     Label(L("笑った"), systemImage: liked ? "face.smiling.fill" : "face.smiling")
-                        .font(.subheadline).frame(minHeight: 44)
+                        .font(.seedSubheadline).frame(minHeight: 44)
                         .foregroundStyle(liked ? Color.accentInk : Color.softInk)
                 }
                 .accessibilityIdentifier("like-example")
@@ -460,7 +460,7 @@ struct CaptionExamples: View {
             if entries.count > 1 {
                 if inJournal {
                     Button(L("次の作例")) { index = (position + 1) % entries.count }
-                        .font(.subheadline.weight(.medium))
+                        .font(.seedSubheadline)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .accessibilityIdentifier("next-example")
                 } else {
@@ -485,7 +485,7 @@ private struct TopicHeading: View {
                     Text(verbatim: "No. " + topic.cardNumber)
                     Image(systemName: "chevron.forward").font(.caption2)
                 }
-                .font(.subheadline).foregroundStyle(Color.softInk)
+                .font(.seedSubheadline).foregroundStyle(Color.softInk)
                 TopicImage(topic: topic)
             }.contentShape(Rectangle())
         }
@@ -514,7 +514,7 @@ private struct WorldRow: View {
                     TranslatedCaption(post.message)
                 }
             }
-            .font(.system(.title3, weight: .semibold))
+            .font(.seedTitle3)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -525,17 +525,17 @@ private struct WorldRow: View {
                         if let pen = post.pen { Text(verbatim: pen) }
                         Text(L("代表作"))
                         Image(systemName: "chevron.forward").font(.caption2)
-                    }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
+                    }.font(.seedSubheadline).frame(minHeight: 44)
                 }.accessibilityIdentifier("artist-" + post.id)
             }
             if let errorText { ErrorNote(text: errorText).padding(.top, 8) }
             HStack(spacing: 12) {
                 if post.mine {
-                    Text(L("自分の投稿")).font(.footnote).foregroundStyle(Color.softInk)
+                    Text(L("自分の投稿")).font(.seedFootnote).foregroundStyle(Color.softInk)
                 }
                 if post.best || post.slotBest == true {
                     Label(post.best ? L("今日のベスト") : L("この写真のベスト"), systemImage: "rosette")
-                        .font(.footnote.weight(.medium)).foregroundStyle(Color.accentInk)
+                        .font(.seedFootnoteBold).foregroundStyle(Color.accentInk)
                 }
                 Spacer(minLength: 0)
                 if pending { ProgressView() }
@@ -580,7 +580,7 @@ private struct WorldRow: View {
                     Text(L("笑った"))
                 }
             }
-            .font(.subheadline)
+            .font(.seedSubheadline)
             .frame(minWidth: 44, minHeight: 44)
             .foregroundStyle(post.reacted ? Color.accentInk : Color.softInk)
             .contentShape(Rectangle())
@@ -639,11 +639,11 @@ struct SampleViewContent: View {
             VStack(alignment: .leading, spacing: 18) {
                 TopicImage(topic: Topic(day: 0, slot: .evening))
                 Text(L("翻訳はこのiPhoneで行います。言語の追加は「翻訳」から。"))
-                    .font(.footnote).foregroundStyle(Color.softInk)
+                    .font(.seedFootnote).foregroundStyle(Color.softInk)
                 ForEach(examples, id: \.0) { source, caption in
                     Divider()
                     TranslatedCaption(caption, sourceLanguage: source)
-                        .font(.headline)
+                        .font(.seedHeadline)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

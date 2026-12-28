@@ -54,4 +54,6 @@
 
 ## ライセンス
 
-MIT
+コードは MIT ライセンスです。
+
+アプリの画面と共有画像には [LINE Seed JP](https://seed.line.me/index_jp.html)（Regular・Bold、Copyright 2020-2022 LY Corporation）を使用しています。フォントには [SIL Open Font License 1.1](Hitokoto/Resources/Fonts/OFL.txt) が適用されます。

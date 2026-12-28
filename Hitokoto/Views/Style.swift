@@ -22,7 +22,7 @@ struct Press: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(.seedHeadline)
             .multilineTextAlignment(.center)
             .foregroundStyle(Color.paper)
             .padding(.horizontal, 16)
@@ -45,7 +45,7 @@ struct PageTitle: View {
         HStack(alignment: .center, spacing: 8) {
             HStack(alignment: .lastTextBaseline, spacing: 4) {
                 Text(verbatim: title)
-                    .font(.system(.title, design: .serif, weight: .bold))
+                    .font(.seedTitle)
                     .tracking(-0.6)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
@@ -110,7 +110,7 @@ struct DateLine: View {
     }
 
     private var date: some View {
-        Text(verbatim: topic.stamp).font(.subheadline.weight(.medium))
+        Text(verbatim: topic.stamp).font(.seedSubheadline)
     }
 
     private var times: some View {
@@ -126,7 +126,7 @@ struct DateLine: View {
                         if !ready { Image(systemName: "lock").font(.caption) }
                         Text(other.choice)
                     }
-                    .font(.subheadline.weight(chosen ? .bold : .regular))
+                    .font(chosen ? .seedSubheadlineBold : .seedSubheadline)
                     .foregroundStyle(chosen ? Color.ink : Color.softInk)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
@@ -165,7 +165,7 @@ struct ErrorNote: View {
     let text: String
     var body: some View {
         Text(verbatim: text)
-            .font(.subheadline)
+            .font(.seedSubheadline)
             .foregroundStyle(Color.accentInk)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)

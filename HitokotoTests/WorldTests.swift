@@ -97,6 +97,15 @@ final class WorldTests: XCTestCase {
         XCTAssertTrue(item.visible(in: book))
     }
 
+    func testLineSeedFontsAreRegistered() throws {
+        for face in [LineSeed.regular, .bold] {
+            XCTAssertEqual(face.uiFont(size: 17).fontName, face.rawValue)
+        }
+        let layout = try SocialPost.typeset("写真でひとこと", color: .black)
+        let font = try XCTUnwrap(layout.text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)
+        XCTAssertEqual(font.fontName, LineSeed.bold.rawValue)
+    }
+
     @MainActor
     func testArtworkContainsCaptionAndHashtagsAndNoPrivateMetadata() throws {
         for (index, text) in ["散歩の件、持ち帰ります。","This meeting could have been a walk.",

@@ -23,7 +23,7 @@ struct SettingsView: View {
                         set: { value in model.note { $0.opensReader = value } }
                     ))
                     .accessibilityIdentifier("open-reader")
-                } footer: { Text(L("公開中のひとことがあるときに、おすすめから始めます。")) }
+                } footer: { Text(L("公開中のひとことがあるときに、おすすめから始めます。")).font(.seedFootnote) }
                 Section {
                     ForEach(Slot.allCases) { slot in
                         Toggle(isOn: Binding(
@@ -44,8 +44,8 @@ struct SettingsView: View {
                             .disabled(reminders.busy)
                             .accessibilityIdentifier("retry-notifications")
                     }
-                } header: { Text(L("お題の通知")) } footer: {
-                    Text(verbatim: reminders.status.message).accessibilityIdentifier("notification-status")
+                } header: { Text(L("お題の通知")).font(.seedSubheadlineBold) } footer: {
+                    Text(verbatim: reminders.status.message).font(.seedFootnote).accessibilityIdentifier("notification-status")
                 }
                 Section {
                     if #available(iOS 18, *) {
@@ -64,11 +64,12 @@ struct SettingsView: View {
                     }
                     eraseButton(.all)
                     if let errorText { ErrorNote(text: errorText) }
-                } header: { Text(L("データの削除")) } footer: {
-                    Text(L("アプリを削除すると端末の記録は消えます。公開した投稿は先にここで削除してください。"))
+                } header: { Text(L("データの削除")).font(.seedSubheadlineBold) } footer: {
+                    Text(L("アプリを削除すると端末の記録は消えます。公開した投稿は先にここで削除してください。")).font(.seedFootnote)
                 }
                 LabeledContent(L("写真でひとこと"), value: version).foregroundStyle(.secondary)
             }
+            .font(.seedBody)
             .scrollContentBackground(.hidden)
             .background(Color.paper)
             .tint(Color.accentInk)
@@ -164,6 +165,7 @@ private struct BlockedList: View {
                     .disabled(model.journal.hidden.isEmpty)
             }
         }
+        .font(.seedBody)
         .navigationTitle(L("ブロックと非表示"))
     }
 }
@@ -171,13 +173,13 @@ private struct BlockedList: View {
 private struct AboutView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L("お題")).font(.headline)
+            Text(L("お題")).font(.seedHeadline)
             Text(L("写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。"))
             Text(L("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。"))
-            Text(L("自分だけ")).font(.headline)
+            Text(L("自分だけ")).font(.seedHeadline)
             Text(L("下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。"))
             Text(L("「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。"))
-            Text(L("みんなの投稿")).font(.headline)
+            Text(L("みんなの投稿")).font(.seedHeadline)
             Text(L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"))
             Text(L("朝と夕方は別のお題です。下書きや「自分だけに保存」では、ほかの人の投稿は読めません。"))
             Text(L("自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。"))

@@ -144,7 +144,7 @@ private struct DeviceCaption: View {
 private struct CaptionButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline)
+            .font(.seedSubheadline)
             .foregroundStyle(.secondary)
             .frame(minHeight: 44)
             .contentShape(Rectangle())

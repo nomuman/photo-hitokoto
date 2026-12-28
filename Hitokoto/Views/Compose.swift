@@ -39,7 +39,7 @@ struct Composer: View {
                         .frame(maxWidth: .infinity, maxHeight: photoHeight(in: geo.size.height))
                     VStack(alignment: .leading, spacing: 5) {
                         TextField(L("ひとこと"), text: $text, axis: .vertical)
-                            .font(.system(.title3, weight: .semibold))
+                            .font(.seedTitle3)
                             .lineLimit(1...5)
                             .frame(minHeight: 44)
                             .focused($focused)
@@ -116,7 +116,7 @@ struct Composer: View {
                     ErrorNote(text: rejection)
                 } else if publish {
                     Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。"))
-                        .font(.footnote).foregroundStyle(Color.softInk)
+                        .font(.seedFootnote).foregroundStyle(Color.softInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Button { submit() } label: {
@@ -154,7 +154,7 @@ struct Composer: View {
                     .accessibilityLabel(L("%ld文字、上限60文字", count))
             }
         }
-        .font(.footnote.monospacedDigit())
+        .font(.seedFootnote.monospacedDigit())
         .foregroundStyle(count > CaptionLimit.characters ? Color.accentInk : Color.softInk)
     }
 
@@ -229,7 +229,7 @@ struct VisibilitySheet: View {
             if let record = model.journal.records[topic.id] {
                 VStack(spacing: 18) {
                     TopicImage(topic: topic).frame(maxHeight: 220)
-                    Text(verbatim: record.text).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                    Text(verbatim: record.text).font(.seedTitle3).multilineTextAlignment(.center)
                     Divider()
                     if let errorText { ErrorNote(text: errorText) }
                     if busy {
@@ -240,7 +240,7 @@ struct VisibilitySheet: View {
                         }
                     } else if let link = record.publication {
                         let needsCheck = link.state == .visible && !model.timeline.showsPublished(record)
-                        Text(status(needsCheck ? .pending : link.state)).font(.subheadline).foregroundStyle(Color.softInk)
+                        Text(status(needsCheck ? .pending : link.state)).font(.seedSubheadline).foregroundStyle(Color.softInk)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if link.state != .visible || needsCheck {
                             Button(L("公開状態を確認")) { run(close: false) { try await model.check(record) } }
@@ -256,9 +256,9 @@ struct VisibilitySheet: View {
                         } else if let rejection {
                             ErrorNote(text: rejection)
                             Label(record.visibility, systemImage: "lock")
-                                .font(.subheadline).foregroundStyle(Color.softInk)
+                                .font(.seedSubheadline).foregroundStyle(Color.softInk)
                         } else {
-                            Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。")).font(.subheadline).foregroundStyle(Color.softInk)
+                            Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。")).font(.seedSubheadline).foregroundStyle(Color.softInk)
                             Button(L("公開する")) { run { try await model.publish(record) } }
                                 .buttonStyle(Press()).accessibilityIdentifier("publish")
                         }

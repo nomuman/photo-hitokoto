@@ -34,7 +34,7 @@ struct HistoryView: View {
                 if let topic = model.journal.weeklyTopic, topic.release <= model.current {
                     Button { model.showWorld(topic) } label: {
                         Label(L("選んだお題") + " · " + topic.title, systemImage: "photo.stack")
-                            .font(.subheadline).frame(minHeight: 44)
+                            .font(.seedSubheadline).frame(minHeight: 44)
                     }
                     .accessibilityIdentifier("selected-prompt")
                 }
@@ -45,10 +45,10 @@ struct HistoryView: View {
                     Button { path.append(record.topic) } label: {
                         HStack(spacing: 6) {
                             Text(L("自己最短"))
-                            Text(record.seconds.thinkingTime).monospacedDigit().bold()
+                            Text(record.seconds.thinkingTime).font(.seedSubheadlineBold.monospacedDigit())
                             Image(systemName: "chevron.forward").font(.caption2)
                         }
-                        .font(.subheadline).foregroundStyle(Color.softInk)
+                        .font(.seedSubheadline).foregroundStyle(Color.softInk)
                         .frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("fastest")
@@ -148,22 +148,22 @@ private struct HistoryRow: View {
             TopicImage(topic: topic).frame(width: type.isAccessibilitySize ? 128 : 100)
             VStack(alignment: .leading, spacing: 5) {
                 Text(verbatim: topic.fullStamp + "  " + topic.choice)
-                    .font(.caption).foregroundStyle(Color.softInk)
+                    .font(.seedCaption).foregroundStyle(Color.softInk)
                 if let record = model.journal.records[topic.id] {
-                    Text(verbatim: record.text).font(.body.weight(.semibold)).lineLimit(type.isAccessibilitySize ? nil : 3)
+                    Text(verbatim: record.text).font(.seedHeadline).lineLimit(type.isAccessibilitySize ? nil : 3)
                     if hasUnread {
                         Label(L("最初の「笑った」が届きました"), systemImage: "face.smiling.fill")
-                            .font(.footnote.bold()).foregroundStyle(Color.accentInk)
+                            .font(.seedFootnoteBold).foregroundStyle(Color.accentInk)
                             .accessibilityIdentifier("first-laugh")
                     }
                     Text(verbatim: model.timeline.visibilityLabel(for: record) + " · " + L("考えた時間 %@", record.seconds.thinkingTime))
-                        .font(.caption).foregroundStyle(Color.softInk)
+                        .font(.seedCaption).foregroundStyle(Color.softInk)
                 } else if model.journal.drafts[topic.id]?.clean.isEmpty == false {
                     Text(L("下書き")).foregroundStyle(Color.accentInk)
                 } else {
                     let number = "No. " + topic.cardNumber
                     Text(verbatim: number)
-                        .font(.caption.monospacedDigit())
+                        .font(.seedCaption.monospacedDigit())
                         .foregroundStyle(Color.softInk)
                         .accessibilityLabel(number + " · " + L("まだ書いていません"))
                 }

@@ -21,6 +21,11 @@
   <key>UIRequiredDeviceCapabilities</key>
   <array><string>iphone-performance-gaming-tier</string></array>
   <key>LSSupportsGameMode</key><false/>
+  <key>UIAppFonts</key>
+  <array>
+    <string>LINESeedJP_A_TTF_Rg.ttf</string>
+    <string>LINESeedJP_A_TTF_Bd.ttf</string>
+  </array>
   <key>UILaunchScreen</key><dict/>
   <key>UIApplicationSceneManifest</key>
   <dict>

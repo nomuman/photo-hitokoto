@@ -21,13 +21,13 @@ struct TodayView: View {
                 Divider()
                 Button { model.page = .weekly } label: {
                     Label(L("今週のお題を選ぶ"), systemImage: "photo.stack")
-                        .font(.subheadline).frame(maxWidth: .infinity, minHeight: 44)
+                        .font(.seedSubheadline).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .accessibilityIdentifier("weekly")
                 if model.topic != CaptionExample.topic, CaptionExample.topic.release <= model.current {
                     Button { model.receive(.prompt(CaptionExample.topic)) } label: {
                         Label(L("作例のあるお題"), systemImage: "text.bubble")
-                            .font(.subheadline).frame(maxWidth: .infinity, minHeight: 44)
+                            .font(.seedSubheadline).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .accessibilityIdentifier("practice-today")
                 }
@@ -65,7 +65,7 @@ struct PlayView: View {
             CaptionPhoto(topic: topic)
             if let record {
                 Text(verbatim: record.text)
-                    .font(.system(.title2, weight: .bold))
+                    .font(.seedTitle2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
@@ -76,16 +76,16 @@ struct PlayView: View {
             } else {
                 HStack(spacing: 8) {
                     Text(verbatim: "No. " + topic.cardNumber)
-                        .font(.system(.caption, design: .monospaced))
-                    if topic.repeated { Text(L("再挑戦")).font(.caption.bold()) }
+                        .font(.seedCaption.monospacedDigit())
+                    if topic.repeated { Text(L("再挑戦")).font(.seedCaptionBold) }
                     Spacer()
-                    Text(L("AI生成写真")).font(.caption)
+                    Text(L("AI生成写真")).font(.seedCaption)
                 }
                 .foregroundStyle(Color.softInk)
                 .padding(.top, 10)
                 .padding(.bottom, 17)
                 if let draft, !draft.clean.isEmpty {
-                    Text(verbatim: draft).lineLimit(2).font(.body).padding(.bottom, 12)
+                    Text(verbatim: draft).lineLimit(2).font(.seedBody).padding(.bottom, 12)
                 }
                 Button {
                     model.page = .compose(topic)
@@ -102,7 +102,7 @@ struct PlayView: View {
                         Text(L("作例を読む"))
                         Image(systemName: readingExamples ? "chevron.up" : "chevron.down").font(.caption.bold())
                     }
-                    .font(.subheadline.weight(.medium))
+                    .font(.seedSubheadline)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
                 }
@@ -117,7 +117,7 @@ struct PlayView: View {
                         Text(L("このお題の投稿を見る"))
                         Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
                     }
-                    .font(.subheadline.weight(.medium))
+                    .font(.seedSubheadline)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
                 }
@@ -130,7 +130,7 @@ struct PlayView: View {
                         Label(record.publication == nil && record.deliveries.isEmpty ? L("公開すると、このお題の投稿が読めます") : L("公開状態を確認"), systemImage: "lock")
                         Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
                     }
-                    .font(.subheadline.weight(.medium))
+                    .font(.seedSubheadline)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
@@ -140,7 +140,7 @@ struct PlayView: View {
                 .accessibilityIdentifier("world-visibility")
             } else {
                 Label(hasDraft ? L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。") : L("公開すると、このお題の投稿が読めます"), systemImage: "lock")
-                    .font(.footnote).foregroundStyle(Color.softInk)
+                    .font(.seedFootnote).foregroundStyle(Color.softInk)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .accessibilityIdentifier("answer-first")
@@ -148,7 +148,7 @@ struct PlayView: View {
             if home, topic == Topic.latest(at: model.current), record == nil {
                 let next = Topic.next(at: model.current)
                 Text(L("次のお題は%@", next.time))
-                    .font(.footnote).foregroundStyle(Color.softInk)
+                    .font(.seedFootnote).foregroundStyle(Color.softInk)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 4)
             }
@@ -195,7 +195,7 @@ struct PlayView: View {
         }
         .padding(.vertical, compact ? 2 : 9)
         if copied {
-            Text(L("共有文をコピーしました")).font(.footnote).padding(.bottom, 10)
+            Text(L("共有文をコピーしました")).font(.seedFootnote).padding(.bottom, 10)
                 .task {
                     try? await Task.sleep(for: .seconds(3))
                     copied = false
@@ -211,7 +211,7 @@ struct PlayView: View {
 
     private func duration(_ record: Record) -> some View {
         Text(verbatim: L("AI生成写真") + "  ·  " + L("考えた時間 %@", record.seconds.thinkingTime))
-            .font(.footnote.monospacedDigit()).foregroundStyle(Color.softInk)
+            .font(.seedFootnote.monospacedDigit()).foregroundStyle(Color.softInk)
     }
 
     private func scope(_ record: Record) -> some View {
@@ -221,7 +221,7 @@ struct PlayView: View {
                 Text(verbatim: model.timeline.visibilityLabel(for: record))
                 Image(systemName: "chevron.down").font(.caption)
             }
-            .font(.subheadline.weight(.medium))
+            .font(.seedSubheadline)
             .foregroundStyle(model.timeline.showsPublished(record) ? Color.accentInk : Color.ink)
             .frame(minHeight: 44).contentShape(Rectangle())
         }

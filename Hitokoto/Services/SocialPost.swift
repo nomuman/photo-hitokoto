@@ -63,9 +63,9 @@ struct SocialPost: Identifiable {
             vermilion.setFill()
             context.cgContext.fillEllipse(in: CGRect(x: 42, y: ruleY + 35, width: 23, height: 23))
             (Self.hashtags as NSString).draw(at: CGPoint(x: 81, y: ruleY + 28),
-                withAttributes: [.font: UIFont.systemFont(ofSize: 30, weight: .semibold), .foregroundColor: ink])
+                withAttributes: [.font: LineSeed.bold.uiFont(size: 30), .foregroundColor: ink])
             let mark = (exampleLabel.map { $0 + "   /   " } ?? "") + "No. " + topic.cardNumber + "   /   " + L("AI生成写真")
-            let style: [NSAttributedString.Key: Any] = [.font: UIFont.monospacedDigitSystemFont(ofSize: 27, weight: .regular),
+            let style: [NSAttributedString.Key: Any] = [.font: LineSeed.regular.uiFont(size: 27),
                                                         .foregroundColor: UIColor(white: 0.34, alpha: 1)]
             let size = (mark as NSString).size(withAttributes: style)
             (mark as NSString).draw(at: CGPoint(x: 1160 - size.width, y: ruleY + 30), withAttributes: style)
@@ -80,7 +80,7 @@ struct SocialPost: Identifiable {
         let maxWidth: CGFloat = 1100
         for size in stride(from: 72, through: 16, by: -2) {
             let string = NSAttributedString(string: text, attributes: [
-                .font: UIFont.systemFont(ofSize: CGFloat(size), weight: .bold), .paragraphStyle: paragraph,
+                .font: LineSeed.bold.uiFont(size: CGFloat(size)), .paragraphStyle: paragraph,
                 .foregroundColor: color
             ])
             let bounds = string.boundingRect(with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),

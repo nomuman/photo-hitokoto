@@ -13,7 +13,7 @@ struct SharePrompt: View {
             } catch { model.message = error.localizedDescription }
         } label: {
             Label(L("お題だけを送る"), systemImage: "square.and.arrow.up")
-                .font(.subheadline)
+                .font(.seedSubheadline)
                 .frame(minHeight: 44)
         }
         .accessibilityIdentifier("share-prompt")
@@ -47,7 +47,7 @@ struct FeedbackHeader: View {
             }
             .accessibilityIdentifier("showcase")
         }
-        .font(.subheadline.weight(.medium))
+        .font(.seedSubheadline)
     }
 }
 
@@ -74,7 +74,7 @@ struct ShowcaseView: View {
         NavigationStack {
             LazyVStack(alignment: .leading, spacing: 14) {
                 Text(L("公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。"))
-                    .font(.subheadline).foregroundStyle(Color.softInk)
+                    .font(.seedSubheadline).foregroundStyle(Color.softInk)
                 if let errorText { ErrorNote(text: errorText) }
                 if ready {
                     if !selection.isEmpty {
@@ -85,22 +85,22 @@ struct ShowcaseView: View {
                                 .frame(minHeight: 44)
                                 .accessibilityIdentifier("pen")
                             Text(verbatim: "\(pen.clean.count) / 16")
-                                .monospacedDigit().font(.caption)
+                                .monospacedDigit().font(.seedCaption)
                                 .foregroundStyle(pen.clean.count > 16 ? Color.accentInk : Color.softInk)
                         }
                         if pen.clean.count > 16 {
                             Text(L("あと%ld文字減らしてください", pen.clean.count - 16))
-                                .font(.footnote).foregroundStyle(Color.accentInk)
+                                .font(.seedFootnote).foregroundStyle(Color.accentInk)
                                 .accessibilityIdentifier("name-excess")
                         }
                         Text(L("公開名は選んだ投稿にだけ表示されます。本名や連絡先は入れないでください。"))
-                            .font(.footnote).foregroundStyle(Color.softInk)
+                            .font(.seedFootnote).foregroundStyle(Color.softInk)
                             .accessibilityIdentifier("name-visibility")
                         Divider()
                     }
                     if !previous.isSubset(of: selection) {
                         Text(L("代表作から外しても、投稿は公開されたままです。"))
-                            .font(.subheadline).foregroundStyle(Color.softInk)
+                            .font(.seedSubheadline).foregroundStyle(Color.softInk)
                             .accessibilityIdentifier("unfeature-note")
                     }
                     ForEach(model.journal.published) { record in
@@ -155,7 +155,7 @@ struct ShowcaseView: View {
             HStack(spacing: 12) {
                 TopicImage(topic: record.topic).frame(width: 88)
                 Text(verbatim: record.text)
-                    .font(.subheadline.weight(.medium))
+                    .font(.seedSubheadline)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -202,7 +202,7 @@ struct WeeklyView: View {
                 if let errorText { ErrorNote(text: errorText) }
                 if let ballot, !ballot.choices.isEmpty {
                     Text(ballot.voting ? (ballot.selected == nil ? L("週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。") : L("投票しました。お題が出たら、自分のひとことを公開するとみんなの答えが読めます。")) : L("今週の投票は終わりました。"))
-                        .font(.subheadline).foregroundStyle(Color.softInk)
+                        .font(.seedSubheadline).foregroundStyle(Color.softInk)
                     ForEach(ballot.choices) { choice in
                         if let topic = choice.topic {
                             row(choice, topic: topic, ballot: ballot)
@@ -273,12 +273,12 @@ struct WeeklyView: View {
                             Text(L("%ld票", choice.count))
                         }
                     }
-                    .font(.subheadline.weight(.medium))
+                    .font(.seedSubheadline)
                     .foregroundStyle(choice.mine ? Color.accentInk : Color.softInk)
-                    if topic.repeated { Text(L("再挑戦")).font(.caption).foregroundStyle(Color.softInk) }
+                    if topic.repeated { Text(L("再挑戦")).font(.seedCaption).foregroundStyle(Color.softInk) }
                     if choice.mine && choice.answered == true {
                         Label(L("答えが届きました"), systemImage: "bubble.left.fill")
-                            .font(.footnote.bold()).foregroundStyle(Color.accentInk)
+                            .font(.seedFootnoteBold).foregroundStyle(Color.accentInk)
                     }
                     controls(choice, topic: topic, ballot: ballot)
                 }
@@ -314,6 +314,6 @@ struct WeeklyView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("waiting-" + topic.id)
             }
-        }.font(.subheadline.weight(.medium)).disabled(model.working)
+        }.font(.seedSubheadline).disabled(model.working)
     }
 }

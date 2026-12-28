@@ -7,9 +7,14 @@ struct HitokotoApp: App {
     @State private var model = Notebook.startup()
     @StateObject private var reminders = Reminders()
 
+    init() {
+        LineSeed.configureControls()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                .font(.seedBody)
                 .environment(model)
                 .environmentObject(reminders)
                 .tint(Color.accentInk)
