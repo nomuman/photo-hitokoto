@@ -104,6 +104,10 @@ struct Journal: Codable, Equatable {
         records.values.min { ($0.seconds, $0.saved) < ($1.seconds, $1.saved) }
     }
 
+    func hasAnswer(for topic: Topic) -> Bool {
+        records[topic.id] != nil
+    }
+
     mutating func open(_ topic: Topic, at now: Date) {
         guard topic.release <= now else { return }
         if opened[topic.id] == nil || opened[topic.id]! > now {

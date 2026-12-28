@@ -253,6 +253,99 @@ final class PlayTests: XCTestCase {
     }
 
     #if HITOKOTO_LOCAL_WORLD && DEBUG && targetEnvironment(simulator)
+    private func openFirstDay(slot: Int) {
+        tap(app.tabBars.buttons["記録"])
+        let search = field("search")
+        if search.exists, search.value as? String != "2026-12-27" {
+            tap(search)
+            search.typeText("2026-12-27\n")
+        }
+        button("history-0.\(slot)")
+    }
+
+    func testFirstAnswerFromWorldResumesDraftAndOpensSelectedPhoto() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
+        open()
+        tap(app.tabBars.buttons["世界"])
+        button("slot-9")
+        let write = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'answer-world-' AND identifier ENDSWITH '.9'"
+        )).firstMatch
+        show(write)
+        let photoID = write.identifier.replacingOccurrences(of: "answer-world-", with: "photo-")
+        write.tap()
+        tap(field("caption"))
+        field("caption").typeText("My first thought")
+        button("閉じる")
+        XCTAssertTrue(field("world-locked").waitForExistence(timeout: waitTime))
+        XCTAssertEqual(write.label, "続きを書く")
+        tap(write)
+        XCTAssertTrue(field("caption").waitForExistence(timeout: waitTime))
+        XCTAssertEqual(field("caption").value as? String, "My first thought")
+        XCTAssertEqual(app.buttons["send"].label, "自分だけに保存")
+        button("send")
+        XCTAssertTrue(app.buttons["all-photos"].waitForExistence(timeout: waitTime))
+        XCTAssertTrue(app.buttons[photoID].exists)
+        XCTAssertFalse(field("world-locked").exists)
+        tap(app.tabBars.buttons["お題"])
+        verifyVisibility("自分だけ")
+        XCTAssertEqual(app.staticTexts["answer"].label, "My first thought")
+    }
+
+    func testWorldRevealsOnlyTheAnsweredSlotAndRelocksAfterDeletion() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
+        let author = LocalWriter()
+        addTeardownBlock { try await author.erase() }
+        let morning = "この箱だけ、床暖房なんです。"
+        let evening = "散歩の件、持ち帰ります。"
+        _ = try await author.publish(morning, slot: 9)
+        let eveningID = try await author.publish(evening)
+        open()
+        XCTAssertTrue(field("answer-first").exists)
+        XCTAssertFalse(app.buttons["see-world"].exists)
+        openFirstDay(slot: 9)
+        enterCaption("My morning")
+        button("閉じる")
+        XCTAssertTrue(app.staticTexts["My morning"].waitForExistence(timeout: waitTime))
+        XCTAssertFalse(app.buttons["see-world"].exists)
+        tap(app.tabBars.buttons["世界"])
+        XCTAssertTrue(field("world-locked").waitForExistence(timeout: waitTime))
+        XCTAssertFalse(app.staticTexts[morning].exists)
+        XCTAssertFalse(app.staticTexts[evening].exists)
+        picture("Locked-World")
+
+        openFirstDay(slot: 9)
+        button("write")
+        button("send")
+        verifyVisibility("自分だけ")
+        button("see-world")
+        XCTAssertTrue(app.staticTexts[morning].waitForExistence(timeout: waitTime))
+        button("all-photos")
+        XCTAssertTrue(app.buttons["answer-world-0.18"].waitForExistence(timeout: waitTime))
+        XCTAssertTrue(app.staticTexts[morning].exists)
+        XCTAssertFalse(app.staticTexts[evening].exists)
+        XCTAssertFalse(app.buttons["laugh-" + eveningID].exists)
+        picture("Unlocked-Morning")
+        button("answer-world-0.18")
+        tap(field("caption"))
+        field("caption").typeText("My evening")
+        button("send")
+        XCTAssertTrue(app.staticTexts[evening].waitForExistence(timeout: waitTime))
+        XCTAssertFalse(app.staticTexts[morning].exists)
+        picture("Unlocked-Evening")
+
+        openFirstDay(slot: 18)
+        verifyVisibility("自分だけ")
+        deleteAnswer()
+        tap(app.tabBars.buttons["世界"])
+        XCTAssertTrue(field("world-locked").waitForExistence(timeout: waitTime))
+        XCTAssertFalse(app.staticTexts[evening].exists)
+        picture("Relocked-Evening")
+        button("all-photos")
+        XCTAssertTrue(app.staticTexts[morning].waitForExistence(timeout: waitTime))
+        XCTAssertFalse(app.staticTexts[evening].exists)
+    }
+
     func testReadAndReactToInternationalPosts() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         let one = LocalWriter()
@@ -268,6 +361,10 @@ final class PlayTests: XCTestCase {
         let second = try await two.publish(english)
         let first = try await one.publish(japanese)
         open()
+        openFirstDay(slot: 18)
+        enterCaption("Mine")
+        button("send")
+        verifyVisibility("自分だけ")
         tap(app.tabBars.buttons["世界"])
         XCTAssertTrue(app.staticTexts[japanese].waitForExistence(timeout: waitTime))
         XCTAssertTrue(app.staticTexts[english].exists)
@@ -308,9 +405,9 @@ final class PlayTests: XCTestCase {
     private struct LocalWriter: Sendable {
         let token = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
 
-        func publish(_ text: String) async throws -> String {
+        func publish(_ text: String, slot: Int = 18) async throws -> String {
             let data = try await send(["action":"publish", "ticket":UUID().uuidString.lowercased(),
-                                       "day":"2026-12-27", "slot":18, "message":text])
+                                       "day":"2026-12-27", "slot":slot, "message":text])
             struct Published: Decodable { let post: String }
             return try JSONDecoder().decode(Published.self, from: data).post
         }
@@ -384,9 +481,9 @@ final class PlayTests: XCTestCase {
         verifyVisibility("公開中")
         deleteAnswer()
         tap(app.tabBars.buttons["世界"])
-        XCTAssertTrue(app.staticTexts["empty-world"].waitForExistence(timeout: waitTime))
+        XCTAssertTrue(field("world-locked").waitForExistence(timeout: waitTime))
         XCTAssertFalse(app.staticTexts["This is the last one."].exists)
-        picture("18-WorldEmpty")
+        picture("18-WorldLocked")
     }
     #endif
 

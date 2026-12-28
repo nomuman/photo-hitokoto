@@ -34,7 +34,11 @@ final class Notebook {
     let file: JournalFile
     let api: WorldAPI
     let timeline = Timeline()
-    private(set) var journal = Journal()
+    private(set) var journal = Journal() {
+        didSet {
+            if oldValue.records.keys != journal.records.keys { timeline.invalidate() }
+        }
+    }
     private(set) var readError = false
     private(set) var current = Date()
     private(set) var working = false
@@ -120,6 +124,7 @@ final class Notebook {
     func save(_ text: String, for target: Topic, publish: Bool) async throws {
         try await exclusive {
             let record = try change { try $0.save(text, for: target, at: Date(), publish: publish) }
+            if tab == .world { timeline.select(target) }
             if let link = record.publication {
                 try await sendPublic(record, link: link)
             }
@@ -220,6 +225,10 @@ final class Notebook {
         tab = .world
     }
 
+    func loadWorld(more: Bool = false, force: Bool = false) async {
+        await timeline.load(api, journal: journal, more: more, force: force)
+    }
+
     func withdraw(_ post: WorldPost) async throws {
         guard let ticket = post.ticket else { throw Problem.changed }
         try await exclusive {
@@ -232,7 +241,7 @@ final class Notebook {
     }
 
     func laugh(_ post: WorldPost) async throws {
-        guard !post.mine, !post.reacted, let target = post.topic else { throw Problem.changed }
+        guard !post.mine, !post.reacted, post.visible(in: journal), let target = post.topic else { throw Problem.changed }
         try await exclusive {
             try change { $0.worldActivity = true }
             let receipt: Receipt = try await api.send(Command(action: .laugh, post: post.id))
@@ -243,7 +252,7 @@ final class Notebook {
     }
 
     func report(_ post: WorldPost, reason: Report) async throws {
-        guard !post.mine else { throw Problem.changed }
+        guard !post.mine, post.visible(in: journal) else { throw Problem.changed }
         try await exclusive {
             try change { $0.worldActivity = true }
             let receipt: Receipt = try await api.send(Command(action: .report, post: post.id, reason: reason))

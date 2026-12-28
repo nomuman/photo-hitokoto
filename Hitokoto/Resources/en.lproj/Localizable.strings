@@ -102,6 +102,8 @@
 "ダブルタップで拡大" = "Opens a larger view of the photo";
 "最新のお題に戻る" = "Latest photo";
 "みんなのひとこと" = "See other captions";
+"保存すると、みんなの答えが読めます" = "Save your caption to see what others wrote";
+"公開しなくても、答えたお題の投稿が読めます。" = "You can read other captions for each prompt you’ve answered. Saving privately counts.";
 "次のお題は%@" = "Next photo at %@";
 "このひとことを削除しますか？" = "Delete this caption?";
 "この端末から削除します。元には戻せません。" = "This deletes the caption from this iPhone. You can’t undo this. Images shared in other apps will stay there.";

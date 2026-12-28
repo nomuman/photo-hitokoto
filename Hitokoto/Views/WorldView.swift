@@ -5,8 +5,13 @@ struct WorldView: View {
     @Environment(\.scenePhase) private var phase
     private var timeline: Timeline { model.timeline }
 
+    private var readID: Int? {
+        guard model.tab == .world, timeline.canRead(in: model.journal) else { return nil }
+        if case .compose = model.page { return nil }
+        return timeline.refreshID
+    }
+
     var body: some View {
-        let rows = timeline.posts.filter { $0.visible(in: model.journal) }
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -20,54 +25,102 @@ struct WorldView: View {
                                 .accessibilityIdentifier("all-photos")
                         }
                         CaptionPhoto(topic: target)
-                        if model.journal.records[target.id] == nil {
-                            Button(L("ひとことを書く")) {
-                                model.topic = target
-                                model.tab = .today
-                                model.page = .compose(target)
-                            }
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                        }
                     }
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, post in
-                        if timeline.filter == nil, let topic = post.topic, index == 0 || rows[index - 1].topic != topic {
-                            TopicHeading(topic: topic).padding(.top, index == 0 ? 0 : 26)
-                        }
-                        WorldRow(post: post)
-                        Divider()
-                    }
-                    if timeline.loading {
-                        ProgressView().frame(maxWidth: .infinity).padding(30)
-                    } else if let failure = timeline.error {
-                        ErrorNote(text: failure).padding(.top, 23)
-                        Button(L("もう一度読む")) { Task { await timeline.load(model.api, more: !rows.isEmpty, force: true) } }
-                            .frame(minHeight: 50).accessibilityIdentifier("retry-page")
+                    if timeline.canRead(in: model.journal) {
+                        feed
+                    } else if let target = timeline.filter {
+                        writeFirst(target)
+                    } else if model.topic.release <= model.current {
+                        DateLine(topic: model.topic, now: model.current) { model.topic = $0 }
+                        CaptionPhoto(topic: model.topic)
+                            .onChange(of: model.topic, initial: true) { _, topic in model.appeared(topic) }
+                        writeFirst(model.topic)
                     } else {
-                        if timeline.next != nil {
-                            Button(L("もっと見る")) { Task { await timeline.load(model.api, more: true) } }
-                                .frame(maxWidth: .infinity, minHeight: 54)
-                                .accessibilityIdentifier("next-page")
-                        }
-                        if rows.isEmpty {
-                            empty
-                        }
+                        Text(Problem.future.localizedDescription)
                     }
                 }
                 .columns()
             }
             .onChange(of: timeline.filter) { _, _ in proxy.scrollTo("top", anchor: .top) }
-            .refreshable { await timeline.load(model.api, force: true) }
+            .refreshable { await model.loadWorld(force: true) }
             .canvas()
         }
-        .task(id: model.tab == .world ? timeline.refreshID : -1) {
-            if model.tab == .world { await timeline.load(model.api) }
+        .task(id: readID) {
+            if readID != nil { await model.loadWorld() }
         }
         .onChange(of: phase) { _, phase in
-            if phase == .active, model.tab == .world {
-                Task { await timeline.load(model.api) }
+            if phase == .active, readID != nil {
+                Task { await model.loadWorld() }
             }
         }
+    }
+
+    @ViewBuilder private var feed: some View {
+        let rows = timeline.posts.filter { $0.visible(in: model.journal) }
+        ForEach(Array(rows.enumerated()), id: \.element.id) { index, post in
+            if timeline.filter == nil, let topic = post.topic, index == 0 || rows[index - 1].topic != topic {
+                TopicHeading(topic: topic).padding(.top, index == 0 ? 0 : 26)
+            }
+            WorldRow(post: post)
+            Divider()
+        }
+        if !timeline.unanswered.isEmpty {
+            lockedHint
+            ForEach(timeline.unanswered) { topic in
+                Button { write(topic) } label: {
+                    HStack(spacing: 14) {
+                        TopicImage(topic: topic).frame(width: 84)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(verbatim: topic.title).font(.caption).foregroundStyle(Color.softInk)
+                            Text(writeTitle(topic)).font(.subheadline.weight(.semibold))
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward").font(.caption).foregroundStyle(Color.softInk)
+                    }
+                    .padding(.vertical, 12).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("answer-world-\(topic.id)")
+                Divider()
+            }
+        }
+        if timeline.loading {
+            ProgressView().frame(maxWidth: .infinity).padding(30)
+        } else if let failure = timeline.error {
+            ErrorNote(text: failure).padding(.top, 23)
+            Button(L("もう一度読む")) { Task { await model.loadWorld(more: timeline.next != nil, force: true) } }
+                .frame(minHeight: 50).accessibilityIdentifier("retry-page")
+        } else if timeline.next != nil {
+            Button(L("もっと見る")) { Task { await model.loadWorld(more: true) } }
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .accessibilityIdentifier("next-page")
+        } else if rows.isEmpty && timeline.unanswered.isEmpty {
+            empty
+        }
+    }
+
+    private var lockedHint: some View {
+        Label(L("公開しなくても、答えたお題の投稿が読めます。"), systemImage: "lock")
+            .font(.subheadline).foregroundStyle(Color.softInk)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 16)
+            .accessibilityIdentifier("world-locked")
+    }
+
+    @ViewBuilder private func writeFirst(_ topic: Topic) -> some View {
+        lockedHint
+        Button(writeTitle(topic)) { write(topic) }
+            .buttonStyle(Press())
+            .accessibilityIdentifier("answer-world-\(topic.id)")
+    }
+
+    private func writeTitle(_ topic: Topic) -> String {
+        model.journal.drafts[topic.id]?.clean.isEmpty == false ? L("下書きのつづき") : L("ひとことを書く")
+    }
+
+    private func write(_ topic: Topic) {
+        model.appeared(topic)
+        model.page = .compose(topic)
     }
 
     private var empty: some View {

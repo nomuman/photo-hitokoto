@@ -46,10 +46,31 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: read), ["action":"feed"])
     }
 
+    func testSavingPrivatelyUnlocksOnlyThatDayAndSlotUntilDeleted() throws {
+        func post(_ topic: Topic) -> WorldPost {
+            WorldPost(id: topic.id, author: "someone", ticket: nil, day: topic.dayKey, slot: topic.slot,
+                      message: "Hello", laughs: 2, reacted: false, best: true)
+        }
+        let morning = photo.other(.morning)
+        let repeatedPhoto = Topic(day: 57, slot: .evening)
+        XCTAssertEqual(photo.picture.code, repeatedPhoto.picture.code)
+        var book = Journal()
+        book.drafts[photo.id] = "Draft"
+        XCTAssertFalse(post(photo).visible(in: book))
+        let record = try book.save("Private", for: photo, at: photo.release)
+        XCTAssertTrue(post(photo).visible(in: book))
+        XCTAssertFalse(post(morning).visible(in: book))
+        XCTAssertFalse(post(Topic(day: 1, slot: .evening)).visible(in: book))
+        XCTAssertFalse(post(repeatedPhoto).visible(in: book))
+        try book.delete(record)
+        XCTAssertFalse(post(photo).visible(in: book))
+    }
+
     func testIndividualHidingAndBlockingApplyToWinnersToo() throws {
         let item = WorldPost(id: "post", author: "someone", ticket: nil, day: photo.dayKey, slot: .evening,
                              message: "Hello", laughs: 2, reacted: true, best: true)
         var book = Journal()
+        _ = try book.save("Private", for: photo, at: photo.release)
         XCTAssertTrue(item.visible(in: book))
         XCTAssertFalse(item.mine)
         XCTAssertEqual(item.topic, photo)
@@ -123,43 +144,97 @@ final class WorldTests: XCTestCase {
         try await api.clearIdentity()
     }
 
+    @MainActor
+    func testUnansweredFeedsStayOfflineAndPrivateSaveSurvivesRelaunch() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let api = WorldAPI(account: UUID().uuidString, base: URL(string: "http://127.0.0.1:1")!)
+        let model = Notebook(file: JournalFile(directory: dir), api: api)
+        await model.loadWorld(force: true)
+        XCTAssertNil(model.timeline.error)
+        try await model.save("Private", for: photo, publish: false)
+        let reopened = Notebook(file: model.file, api: api)
+        reopened.showWorld(photo.other(.morning))
+        await reopened.loadWorld(force: true)
+        XCTAssertNil(reopened.timeline.error)
+        XCTAssertFalse(reopened.timeline.canRead(in: reopened.journal))
+        reopened.showWorld(photo)
+        XCTAssertTrue(reopened.timeline.canRead(in: reopened.journal))
+        await reopened.loadWorld()
+        XCTAssertNotNil(reopened.timeline.error)
+        XCTAssertEqual(reopened.journal.records[photo.id]?.text, "Private")
+        let hasIdentity = await api.hasIdentity()
+        XCTAssertFalse(hasIdentity)
+    }
+
     #if HITOKOTO_LOCAL_WORLD && DEBUG && targetEnvironment(simulator)
     @MainActor
-    func testTwoReadersPublishLaughRetractReportAndEraseOnLocalWorker() async throws {
+    private func localNotebook() throws -> Notebook {
+        guard WorldAPI.service.host == "127.0.0.1" else { throw Problem.connection }
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        let a = WorldAPI(account: UUID().uuidString)
-        let b = WorldAPI(account: UUID().uuidString)
-        XCTAssertEqual(WorldAPI.service.host, "127.0.0.1")
-        guard WorldAPI.service.host == "127.0.0.1" else { return }
-        let author = Notebook(file: JournalFile(directory: dir.appending(path: "author")), api: a)
-        let reader = Notebook(file: JournalFile(directory: dir.appending(path: "reader")), api: b)
+        let api = WorldAPI(account: UUID().uuidString)
         addTeardownBlock {
-            for api in [a, b] {
-                if await api.hasIdentity() {
-                    let done: Receipt = try await api.send(Command(action: .erase))
-                    XCTAssertTrue(done.ok)
-                    try await api.clearIdentity()
-                }
+            defer { try? FileManager.default.removeItem(at: dir) }
+            if await api.hasIdentity() {
+                let result: Receipt = try await api.send(Command(action: .erase))
+                XCTAssertTrue(result.ok)
+                try await api.clearIdentity()
             }
-            try? FileManager.default.removeItem(at: dir)
         }
+        return Notebook(file: JournalFile(directory: dir), api: api)
+    }
+
+    @MainActor
+    func testWorldOnlyKeepsPostsForSavedAnswersAndRelocksOnDeletion() async throws {
+        let author = try localNotebook()
+        let viewer = try localNotebook()
+        let morning = photo.other(.morning)
+        try await author.save("Earlier", for: morning, publish: true)
+        try await author.save("Later", for: photo, publish: true)
+        try await viewer.save("Only me", for: morning, publish: false)
+        await viewer.loadWorld()
+        XCTAssertNil(viewer.timeline.error)
+        let postID = try XCTUnwrap(author.journal.records[morning.id]?.publication?.post)
+        let post = try XCTUnwrap(viewer.timeline.posts.first { $0.id == postID })
+        XCTAssertEqual(post.message, "Earlier")
+        XCTAssertTrue(viewer.timeline.posts.allSatisfy { $0.topic == morning })
+        XCTAssertEqual(viewer.timeline.unanswered.filter { $0 == photo }.count, 1)
+        try await viewer.delete(try XCTUnwrap(viewer.journal.records[morning.id]))
+        XCTAssertTrue(viewer.timeline.posts.isEmpty)
+        do {
+            try await viewer.laugh(post)
+            XCTFail("A removed answer must no longer allow reactions")
+        } catch Problem.changed {}
+        do {
+            try await viewer.report(post, reason: .spam)
+            XCTFail("A removed answer must no longer allow reports")
+        } catch Problem.changed {}
+        let hasIdentity = await viewer.api.hasIdentity()
+        XCTAssertFalse(hasIdentity)
+    }
+
+    @MainActor
+    func testTwoReadersPublishLaughRetractReportAndEraseOnLocalWorker() async throws {
+        let author = try localNotebook()
+        let reader = try localNotebook()
         let message = "This walk " + UUID().uuidString.prefix(8)
         try await author.save(message, for: photo, publish: false)
         let initial = try XCTUnwrap(author.journal.records[photo.id])
+        try await reader.save("Private", for: photo, publish: false)
         reader.timeline.select(photo)
-        await reader.timeline.load(b)
+        await reader.loadWorld()
         XCTAssertNil(reader.timeline.error)
-        let hasReadIdentity = await b.hasIdentity()
+        let hasReadIdentity = await reader.api.hasIdentity()
         XCTAssertFalse(hasReadIdentity)
         XCTAssertFalse(reader.timeline.posts.contains { $0.message == message })
         try await author.publish(initial)
         let published = try XCTUnwrap(author.journal.records[photo.id])
         XCTAssertEqual(published.publication?.state, .visible)
         try await author.check(published)
-        await author.timeline.load(a)
-        await reader.timeline.load(b)
+        await author.loadWorld()
+        await reader.loadWorld()
         XCTAssertFalse(reader.timeline.posts.contains { $0.id == published.publication?.post })
-        await reader.timeline.load(b, force: true)
+        await reader.loadWorld(force: true)
         let post = try XCTUnwrap(reader.timeline.posts.first { $0.id == published.publication?.post })
         XCTAssertTrue(author.timeline.posts.contains { $0.id == post.id && $0.mine })
         XCTAssertFalse(post.mine)
@@ -169,10 +244,10 @@ final class WorldTests: XCTestCase {
         XCTAssertNil(author.journal.records[photo.id]?.publication)
         XCTAssertEqual(author.journal.records[photo.id]?.text, message)
         XCTAssertFalse(author.timeline.posts.contains { $0.id == post.id })
-        await reader.timeline.load(b, force: true)
+        await reader.loadWorld(force: true)
         XCTAssertFalse(reader.timeline.posts.contains { $0.id == post.id })
         try await author.publish(initial)
-        await reader.timeline.load(b, force: true)
+        await reader.loadWorld(force: true)
         let repost = try XCTUnwrap(reader.timeline.posts.first { $0.id == author.journal.records[photo.id]?.publication?.post })
         try await reader.report(repost, reason: .other)
         try await author.check(try XCTUnwrap(author.journal.records[photo.id]))
@@ -181,6 +256,8 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(author.journal.records[photo.id]?.text, message)
         XCTAssertNil(author.journal.records[photo.id]?.publication)
         try await reader.erase(.all)
+        XCTAssertFalse(reader.timeline.canRead(in: reader.journal))
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
     }
     #endif
 }

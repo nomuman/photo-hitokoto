@@ -102,6 +102,8 @@
 "ダブルタップで拡大" = "Öffnet das Foto in Großansicht";
 "最新のお題に戻る" = "Zum neuesten Foto";
 "みんなのひとこと" = "Andere Bildtexte";
+"保存すると、みんなの答えが読めます" = "Speichere deinen Bildtext, um die anderen zu lesen";
+"公開しなくても、答えたお題の投稿が読めます。" = "Für jedes Foto siehst du die anderen Bildtexte, sobald du deinen eigenen gespeichert hast. Er darf privat bleiben.";
 "次のお題は%@" = "Nächstes Foto um %@";
 "このひとことを削除しますか？" = "Diesen Bildtext löschen?";
 "この端末から削除します。元には戻せません。" = "Der Text wird endgültig von diesem iPhone gelöscht. In anderen Apps geteilte Bilder bleiben dort.";

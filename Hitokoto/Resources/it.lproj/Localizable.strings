@@ -102,6 +102,8 @@
 "ダブルタップで拡大" = "Apre la foto ingrandita";
 "最新のお題に戻る" = "Ultima foto";
 "みんなのひとこと" = "Altre didascalie";
+"保存すると、みんなの答えが読めます" = "Salva la tua didascalia per leggere le altre";
+"公開しなくても、答えたお題の投稿が読めます。" = "Per ogni foto, puoi leggere le altre didascalie dopo aver salvato la tua, anche in privato.";
 "次のお題は%@" = "Prossima foto alle %@";
 "このひとことを削除しますか？" = "Eliminare questa didascalia?";
 "この端末から削除します。元には戻せません。" = "La didascalia verrà eliminata definitivamente da questo iPhone. Le immagini condivise in altre app resteranno lì.";

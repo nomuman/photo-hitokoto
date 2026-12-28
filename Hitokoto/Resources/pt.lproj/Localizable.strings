@@ -102,6 +102,8 @@
 "ダブルタップで拡大" = "Abre a foto ampliada";
 "最新のお題に戻る" = "Foto mais recente";
 "みんなのひとこと" = "Ver outras legendas";
+"保存すると、みんなの答えが読めます" = "Salve sua legenda para ler as outras";
+"公開しなくても、答えたお題の投稿が読めます。" = "Para cada foto, você pode ler as outras legendas depois de salvar a sua, mesmo em privado.";
 "次のお題は%@" = "Próxima foto às %@";
 "このひとことを削除しますか？" = "Excluir esta legenda?";
 "この端末から削除します。元には戻せません。" = "A legenda será excluída deste iPhone de forma permanente. As imagens compartilhadas em outros apps continuarão lá.";

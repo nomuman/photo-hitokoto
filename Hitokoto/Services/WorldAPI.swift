@@ -16,7 +16,8 @@ struct WorldPost: Identifiable, Decodable, Equatable, Sendable {
     var topic: Topic? { Topic(dayKey: day, slot: slot) }
 
     func visible(in journal: Journal) -> Bool {
-        !journal.hidden.contains(id) && journal.blocked[author] == nil
+        guard let topic, journal.hasAnswer(for: topic) else { return false }
+        return !journal.hidden.contains(id) && journal.blocked[author] == nil
     }
 }
 

@@ -80,18 +80,26 @@ struct PlayView: View {
                 .accessibilityIdentifier("write")
             }
             if let errorText { ErrorNote(text: errorText).padding(.vertical, 8) }
-            Button { model.showWorld(topic) } label: {
-                HStack(spacing: 7) {
-                    Text(L("みんなのひとこと"))
-                    Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+            if record == nil {
+                Label(L("保存すると、みんなの答えが読めます"), systemImage: "lock")
+                    .font(.footnote).foregroundStyle(Color.softInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("answer-first")
+            } else {
+                Button { model.showWorld(topic) } label: {
+                    HStack(spacing: 7) {
+                        Text(L("みんなのひとこと"))
+                        Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
                 }
-                .font(.subheadline.weight(.medium))
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("see-world")
+                .padding(.top, compact ? 0 : 6)
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("see-world")
-            .padding(.top, compact ? 0 : 6)
             if home, topic == Topic.latest(at: model.current), record == nil {
                 let next = Topic.next(at: model.current)
                 Text(L("次のお題は%@", next.time))
