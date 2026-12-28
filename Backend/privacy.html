@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>写真でひとこと ｜ プライバシー / Photo Hitokoto Privacy</title>
+<style>
+:root{color-scheme:light dark;--bg:#fffdf9;--ink:#1a1918;--sub:#595654;--accent:#ae391f}
+@media(prefers-color-scheme:dark){:root{--bg:#191817;--ink:#fcfaf4;--sub:#c4c1b8;--accent:#ff9b80}}
+body{font:17px/1.8 system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:38em;margin:auto;padding:5vh 7vw 10vh}
+h1{font-size:1.65em;line-height:1.35}h2{font-size:1.14em;margin:1.7em 0 .4em}p{margin:.4em 0 1em}small{color:var(--sub)}
+a{color:var(--accent);text-underline-offset:.2em}article{padding:1em 0 3em}article+article{border-top:1px solid var(--sub)}
+nav{display:flex;justify-content:space-between;align-items:baseline}
+</style>
+</head>
+<body>
+<nav><small>写真でひとこと　/　TestFlight</small><a href="#en" lang="en">English</a></nav>
+<main>
+<article id="ja">
+<h1>記録の保存とプライバシー</h1>
+<h2>自分だけで遊ぶ</h2>
+<p>写真はアプリに入っています。下書き、一言、写真を開いた時刻、考えた時間、通知の設定、ブロックと非表示の設定はこの端末に保存します。「自分だけ」で保存した一言や下書きを運営のサーバーには送りません。通知も端末で予約します。</p>
+<h2>世界に公開する</h2>
+<p>「世界に公開」を押すと、一言の原文とお題番号に対応する日付・時間帯を送信します。投稿は誰でも読めます。名前や考えた時間は表示しません。ほかの人を識別してブロックできるように、ランダムな投稿者IDが付きます。自分やほかの人の個人情報は書かないでください。</p>
+<p>初めて公開、反応、通報するときにランダムな認証情報を端末に保存します。それまでは一覧を読むための一時的な情報だけを使います。Cloudflareで投稿、投稿時刻、反応、通報理由、識別子と認証情報のハッシュを処理・保存します。通信にはIPアドレスなどの接続情報が伴い、不正な連続操作を制限するためにも利用します。広告、行動追跡やAIの学習には使いません。</p>
+<h2>翻訳とSNSへの共有</h2>
+<p>言語の判定と翻訳は読む人のiPhone内で行います。翻訳のために投稿を外部に送りません。対応する言語のデータは操作に応じてAppleからダウンロードできます。翻訳は原文を書き換えません。</p>
+<p>共有する画像は端末内で作り、一言、ハッシュタグとともに共有シートに渡します。共有先での取り扱いはそのサービスの規約に従います。共有先に送った内容はこのアプリからは取り消せません。</p>
+<h2>通報・非公開・削除</h2>
+<p>「…」から投稿を隠す、投稿者をブロックする、通報することができます。通報された投稿は確認のため公開を停止し、必要に応じて利用を制限します。通報する場合は原文も確認してください。</p>
+<p>公開を取り消すと、サーバーの投稿とそれに付いた反応・通報を削除し、端末の記録は残します。設定から自分の公開データをまとめて削除できます。公開データは取り消しや削除まで保管します。遅れて届く送信を防ぐ識別子は24時間有効で、期限後の次の取り消し・削除時に整理します。復旧用データや他の人の画面、保存済みの画像には一時的に、または相手が消すまで残ることがあります。</p>
+<h2>旧版から更新する場合</h2>
+<p>旧版の「輪」の名前、参加状況、ニックネーム、投稿と反応はこれまでどおり別に管理します。メンバーが旧版から閲覧することはできますが、「世界」には移しません。旧版の共有データは設定から削除できます。自分が作ったグループは閉じ、ほかのメンバーもそのグループを利用できなくなります。</p>
+<p>アプリを消すだけではサーバーの情報は消えません。端末を手放す前やアプリを消す前に設定から削除してください。</p>
+<h2>お問い合わせ</h2>
+<p>TestFlightで「写真でひとこと」を開き、「ベータ版フィードバックを送信」からご連絡ください。認証情報や招待リンクは添付しないでください。</p>
+</article>
+<article id="en" lang="en">
+<a href="#ja" lang="ja">日本語</a>
+<h1>Photo Hitokoto privacy</h1>
+<h2>Playing privately</h2>
+<p>The app includes the photos and schedules reminders on your iPhone. Your private captions, drafts, opening times, thinking times, settings, and lists of hidden posts and blocked writers stay on the device. We do not send your private captions or drafts to our servers.</p>
+<h2>Public posts</h2>
+<p>When you choose to publish, anyone can read your original caption and see which photo it belongs to. We do not display your name or thinking time. A random author ID lets others block your posts. Please leave out any personal information.</p>
+<p>The app saves a random credential on this device when you first publish, react or report. Until then, it uses temporary credentials to read the feed. Cloudflare processes and stores original posts, prompt dates and slots, posting times, reactions, report reasons, identifiers and credential hashes. Network requests include connection details such as your IP address, also used to limit abuse. We do not use this data for ads, tracking or AI training.</p>
+<h2>Translation and sharing</h2>
+<p>Language detection and translation run on the reader’s iPhone. Captions are never sent to a translation service. You can download supported languages from Apple. Translation leaves the original intact.</p>
+<p>Your iPhone creates the share image and passes it to the share sheet with the caption and hashtags. Any sharing service you select has its own terms. Deleting a post in this app cannot remove copies sent elsewhere.</p>
+<h2>Reports and deletion</h2>
+<p>Use the menu next to a caption to hide it, block its author, or report it. Check the original before reporting. Reported posts are withheld for review. We may restrict abusive writers.</p>
+<p>We retain public posts until withdrawn or deleted. Withdrawing a post removes it and its reactions and reports from the server, leaving your private record intact. Settings lets you erase your public activity. To prevent delayed requests from restoring posts, cancellation identifiers expire after 24 hours and are purged on the next withdrawal or erasure. Recovery data and saved or cached copies on other devices may remain.</p>
+<h2>Previous versions</h2>
+<p>Legacy groups, nicknames, memberships, posts and reactions remain separate. Group members using older versions may still see them. These posts will never be published automatically. Deleting your legacy data in Settings also closes any groups you created for all members.</p>
+<p>Use Settings to erase your online data before deleting the app or giving up this device. Uninstalling alone leaves online data intact.</p>
+<h2>Contact</h2>
+<p>Open Photo Hitokoto in TestFlight and choose Send Beta Feedback. Please omit credentials and invitation links.</p>
+</article>
+</main></body></html>

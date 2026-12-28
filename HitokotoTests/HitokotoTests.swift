@@ -1,0 +1,218 @@
+import XCTest
+import UIKit
+import UserNotifications
+@testable import Hitokoto
+
+final class TopicTests: XCTestCase {
+    let morning = Topic(day: 1, slot: .morning)
+    let evening = Topic(day: 1, slot: .evening)
+
+    func testJapanBoundariesBeforeAfterAndMidnight() {
+        XCTAssertNil(Topic.latest(at: Topic.origin))
+        XCTAssertEqual(Topic.latest(at: morning.release.addingTimeInterval(-0.1)), Topic(day: 0, slot: .evening))
+        XCTAssertEqual(Topic.latest(at: morning.release), morning)
+        XCTAssertEqual(Topic.latest(at: evening.release.addingTimeInterval(-0.1)), morning)
+        XCTAssertEqual(Topic.latest(at: evening.release), evening)
+        XCTAssertEqual(Topic.latest(at: evening.release.addingTimeInterval(21600)), evening)
+        XCTAssertEqual(Topic.next(at: evening.release), Topic(day: 2, slot: .morning))
+        XCTAssertEqual(morning.dayKey, "2026-12-28")
+        XCTAssertEqual(morning.cutoff.timeIntervalSince(morning.release), 43200)
+        XCTAssertEqual(Topic(day: 5, slot: .morning).dayKey, "2027-01-01")
+        XCTAssertEqual(Topic(day: 5, slot: .morning).picture.code, 11)
+    }
+
+    func testEveryImageIsDecodableAndHasMatchingDescription() throws {
+        XCTAssertEqual(Picture.deck.count, 64)
+        XCTAssertEqual(Set(Picture.deck.map(\.code)).count, 64)
+        for number in 1...64 {
+            let topic = Topic(day: (number - 1) / 2, slot: number.isMultiple(of: 2) ? .evening : .morning)
+            let url = try XCTUnwrap(topic.imageURL)
+            let image = try XCTUnwrap(UIImage(contentsOfFile: url.path()))
+            XCTAssertGreaterThanOrEqual(image.size.width, 700)
+            XCTAssertGreaterThanOrEqual(image.size.height, 520)
+            XCTAssertGreaterThan(topic.picture.description.count, 8)
+            XCTAssertEqual(topic.picture.code, Picture.deck[number - 1].code)
+        }
+        for number in 65...450 { XCTAssertNotEqual(Picture.forNumber(number).code, Picture.forNumber(number - 64).code) }
+    }
+
+    func testNotificationIdentifiersAreCanonicalAndRejectMalformedPayloads() {
+        for value in ["-1.18", "+2.18", "1.-9", "1.09", "01.9", "..9", "1.18.", "0.19", "366000.18", "🍏"] {
+            XCTAssertNil(Topic(id: value))
+        }
+        XCTAssertEqual(Topic(id: morning.id), morning)
+        XCTAssertEqual(Topic(id: evening.id), evening)
+    }
+
+    func testRollingWindowAndSingleSlot() {
+        let all = Topic.scheduled(at: morning.release, count: 56, enabled: [.morning, .evening])
+        XCTAssertEqual(all.first, evening)
+        XCTAssertEqual(all.last, Topic(day: 29, slot: .morning))
+        XCTAssertEqual(all.count, 56)
+        XCTAssertEqual(Set(all).count, all.count)
+        let mornings = Topic.scheduled(at: morning.release, count: 56, enabled: [.morning])
+        XCTAssertTrue(mornings.allSatisfy { $0.slot == .morning && $0.release > morning.release })
+        XCTAssertEqual(mornings.last?.day, 57)
+        XCTAssertTrue(Topic.scheduled(at: Date(), count: 56, enabled: []).isEmpty)
+    }
+
+    func testCalendarRequestsRemainInJapanTime() throws {
+        let all = Topic.scheduled(at: Date(), count: 56, enabled: Set(Slot.allCases))
+        for topic in all {
+            var when = Topic.calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: topic.release)
+            when.calendar = Topic.calendar
+            when.timeZone = Topic.calendar.timeZone
+            let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
+            let date = try XCTUnwrap(trigger.nextTriggerDate())
+            XCTAssertEqual(date.timeIntervalSince(topic.release), 0, accuracy: 0.001)
+        }
+    }
+
+    func testMissingOrWrongReservationIsNotCountedAsScheduled() {
+        let topics = [morning, evening]
+        XCTAssertEqual(ReminderStatus.verify(topics, pending: [:]), .incomplete(0,2))
+        XCTAssertEqual(ReminderStatus.verify(topics, pending: [morning.id: true, "0.18": true]), .incomplete(1,2))
+        XCTAssertEqual(ReminderStatus.verify(topics, pending: [morning.id: true, evening.id: false]), .scheduled(2, evening, false))
+        XCTAssertEqual(ReminderStatus.verify([], pending: [:]), .off)
+        XCTAssertEqual(ReminderStatus.verify([], pending: [morning.id: true]), .unavailable)
+    }
+}
+
+final class RecordTests: XCTestCase {
+    let a = Topic(day: 1, slot: .morning)
+    let b = Topic(day: 1, slot: .evening)
+
+    private func location() throws -> URL {
+        let path = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: path) }
+        return path
+    }
+
+    func testFirstOpenPersistsAndDeletionRemovesPersonalBest() throws {
+        let file = JournalFile(directory: try location())
+        var book = try file.load()
+        book.open(a, at: a.release)
+        book.drafts[a.id] = "下書き"
+        try file.write(book)
+        book = try file.load()
+        XCTAssertEqual(book.drafts[a.id], "下書き")
+        book.open(a, at: a.release.addingTimeInterval(52))
+        let one = try book.save("　まだ、朝だった。　", for: a, at: a.release.addingTimeInterval(80))
+        XCTAssertEqual(one.seconds, 80)
+        XCTAssertEqual(one.text, "まだ、朝だった。")
+        XCTAssertNil(book.drafts[a.id])
+        book.open(b, at: b.release)
+        let two = try book.save("きょうは長かった", for: b, at: b.release.addingTimeInterval(10))
+        XCTAssertEqual(book.fastest, two)
+        try file.write(book)
+        book = try file.load()
+        XCTAssertEqual(book.fastest, two)
+        XCTAssertEqual(book.records[a.id], one)
+        try book.delete(two)
+        XCTAssertEqual(book.fastest, one)
+        try file.write(book)
+        XCTAssertEqual(try file.load().records.count, 1)
+    }
+
+    func testLateSubmissionsAndRepeatedSaveAreSeparateFromRelease() throws {
+        var book = Journal()
+        XCTAssertThrowsError(try book.save("まだ", for: b, at: a.release))
+        XCTAssertEqual(book.records.count, 0)
+        let item = try book.save("今から出ます", for: a, at: b.release.addingTimeInterval(86400))
+        XCTAssertEqual(item.topic.id, a.id)
+        XCTAssertThrowsError(try book.save("差し替え", for: a, at: b.release))
+        XCTAssertEqual(book.records[a.id], item)
+        XCTAssertEqual(item.deliveries, [:])
+    }
+
+    func testFortyGraphemesAndBoundaries() throws {
+        let line = String(repeating: "👨‍👩‍👧‍👦", count: 40)
+        XCTAssertEqual(try line.checkedCaption(forPublic: true), line)
+        XCTAssertThrowsError(try (line + "あ").checkedCaption())
+        XCTAssertThrowsError(try " 　".checkedCaption())
+        XCTAssertThrowsError(try "1\n2".checkedCaption())
+        XCTAssertThrowsError(try "\u{200b}".checkedCaption())
+        for content in ["０９０−００００−００００", "abc@example.test", "https://example.test", "死ね"] {
+            XCTAssertThrowsError(try content.checkedCaption(forPublic: true))
+        }
+        XCTAssertEqual(try "123456789".checkedCaption(), "123456789")
+    }
+
+    func testInterruptedPublicationDoesNotAttachToNewCaption() throws {
+        var book = Journal()
+        let item = try book.save("会議は長い", for: a, at: a.release, publish: true)
+        XCTAssertEqual(item.publication?.state, .pending)
+        try book.delete(item)
+        let new = try book.save("会議が終わった", for: a, at: b.release)
+        XCTAssertThrowsError(try book.setPublication(item.publication, for: item))
+        XCTAssertThrowsError(try book.delete(item))
+        XCTAssertEqual(book.records[a.id], new)
+        XCTAssertNil(new.publication)
+    }
+
+    func testBuildOneUpgradeCannotPublishPreviousGroupOrDraft() throws {
+        var book = Journal()
+        var old = try book.save("前の仲間だけ", for: a, at: a.release)
+        old.deliveries = ["old": .shared, "second": .unconfirmed]
+        book.records[a.id] = old
+        book.drafts[b.id] = "下書き"
+        book.hasJoined = true
+        book.nickname = "会長"
+        book.notifications = [.morning]
+        let file = JournalFile(directory: try location())
+        try file.write(book)
+        let bytes = try Data(contentsOf: file.url)
+        let raw = try XCTUnwrap(String(data: bytes, encoding: .utf8))
+        XCTAssertFalse(raw.contains("publication"))
+        XCTAssertFalse(raw.contains("worldActivity"))
+        var upgraded = try file.load()
+        XCTAssertEqual(upgraded, book)
+        XCTAssertTrue(upgraded.hasLegacy)
+        XCTAssertFalse(upgraded.usesWorld)
+        upgraded.clearLegacy()
+        try file.write(upgraded)
+        let after = try file.load()
+        XCTAssertEqual(after.records[a.id]?.text, old.text)
+        XCTAssertEqual(after.records[a.id]?.deliveries, [:])
+        XCTAssertEqual(after.drafts[b.id], "下書き")
+        XCTAssertEqual(after.notifications, [.morning])
+        XCTAssertFalse(after.hasLegacy)
+        XCTAssertNil(after.records[a.id]?.publication)
+    }
+
+    @MainActor func testCorruptReadDoesNotOverwriteExistingData() throws {
+        let file = JournalFile(directory: try location())
+        let old = Data("partial".utf8)
+        try old.write(to: file.url)
+        let model = Notebook(file: file)
+        XCTAssertTrue(model.readError)
+        XCTAssertThrowsError(try model.change { $0.nickname = "テスト" })
+        XCTAssertEqual(try Data(contentsOf: file.url), old)
+    }
+
+    @MainActor func testFailingWriteRollsBackChanges() throws {
+        let dir = try location().appending(path: "new")
+        let model = Notebook(file: JournalFile(directory: dir))
+        XCTAssertFalse(model.readError)
+        try Data([0]).write(to: dir)
+        XCTAssertThrowsError(try model.change { $0.nickname = "テスト" })
+        XCTAssertEqual(model.journal.nickname, "")
+    }
+
+    @MainActor func testNotificationDuringCompositionDoesNotLoseDraft() throws {
+        let model = Notebook(file: JournalFile(directory: try location()))
+        let first = Topic(day: 0, slot: .morning)
+        let second = Topic(day: 0, slot: .evening)
+        model.topic = first
+        model.page = .compose(first)
+        try model.change { $0.drafts[first.id] = "途中の言葉" }
+        model.receive(.notice(second))
+        XCTAssertEqual(model.topic, first)
+        model.page = nil
+        model.resumeEvent()
+        XCTAssertEqual(model.topic, second)
+        XCTAssertEqual(model.journal.drafts[first.id], "途中の言葉")
+        XCTAssertEqual(model.journal.notificationOpens, [second.id])
+    }
+}

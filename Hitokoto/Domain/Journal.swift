@@ -1,0 +1,188 @@
+import Foundation
+
+struct Record: Identifiable, Codable, Equatable, Sendable {
+    let id: String
+    let topic: Topic
+    let text: String
+    let seconds: Int
+    let saved: Date
+    var deliveries: [String: Delivery]
+    var publication: Publication?
+
+    var visibility: String {
+        switch publication?.state {
+        case .visible: return L("公開中")
+        case .pending, .removing: return L("公開状態を確認")
+        case .held: return L("公開停止中")
+        case nil: return deliveries.isEmpty ? L("自分だけ") : L("以前の共有あり")
+        }
+    }
+
+    enum Delivery: String, Codable {
+        case unconfirmed, shared
+    }
+}
+
+struct Publication: Codable, Equatable, Sendable {
+    enum State: String, Codable, Sendable {
+        case pending, visible, removing, held
+    }
+    var ticket = UUID().uuidString.lowercased()
+    var state = State.pending
+    var post: String?
+}
+
+enum Problem: Error, LocalizedError {
+    case empty, length, invalid, future, duplicate, storage, read, changed, busy, privateData, credential, artwork, unknownPublication
+    case connection
+
+    var errorDescription: String? {
+        switch self {
+        case .empty: L("ひとことを入力してください。")
+        case .length: L("40文字まで書けます。")
+        case .invalid: L("改行や特殊な制御文字は使えません。")
+        case .future: L("まだ開けないお題です。")
+        case .duplicate: L("この写真にはすでに書いています。")
+        case .storage: L("保存できません。空き容量を確認してください。")
+        case .read: L("記録を保護しています。アプリを削除せず、ロックを解除して読み直してください。")
+        case .changed: L("記録が変わりました。もう一度開いてください。")
+        case .busy: L("処理が終わるまでお待ちください。")
+        case .privateData: L("連絡先や人を傷つける言葉は公開できません。")
+        case .credential: L("識別情報を読み込めません。端末のロックを解除してお試しください。")
+        case .artwork: L("共有画像を作れませんでした。")
+        case .unknownPublication: L("端末に保存しました。公開できたか確認してください。")
+        case .connection: L("通信できません。接続を確認し、もう一度お試しください。")
+        }
+    }
+}
+
+extension String {
+    var clean: String { trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping }
+
+    func checkedCaption(forPublic: Bool = false) throws -> String {
+        let line = clean
+        guard !line.isEmpty, line.range(of: #"[\p{L}\p{N}\p{P}\p{S}]"#, options: .regularExpression) != nil else { throw Problem.empty }
+        guard line.count <= 40, line.utf16.count <= 640 else { throw Problem.length }
+        guard line.range(of: #"[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b\ufeff]"#, options: .regularExpression) == nil else { throw Problem.invalid }
+        if forPublic {
+            let canonical = line.precomposedStringWithCompatibilityMapping.lowercased()
+                .replacingOccurrences(of: #"[\s\u200c-\u200f]"#, with: "", options: .regularExpression)
+            if canonical.range(of: #"https?:|www\.|[\w.%-]+@[\w.-]+\.\w+|(?:\d[-().ー–−]*){9,}|死ね|しねよ|殺す|消えろ|[都道府県].{1,14}[市区町村].{1,12}\d"#, options: .regularExpression) != nil {
+                throw Problem.privateData
+            }
+        }
+        return line
+    }
+}
+
+struct Journal: Codable, Equatable {
+    var version = 1
+    var records: [String: Record] = [:]
+    var drafts: [String: String] = [:]
+    var opened: [String: Date] = [:]
+    var notifications: Set<Slot> = []
+    var notificationOpens: Set<String> = []
+    var laughed: Set<String> = []
+    var viewedFeed: Set<String> = []
+    var reviewDays: Set<Int> = []
+    var hidden: Set<String> = []
+    var blocked: [String: String] = [:]
+    var nickname = ""
+    var hasJoined = false
+    var worldActivity: Bool?
+    var askedForReminders = false
+
+    var hasLegacy: Bool {
+        hasJoined || records.values.contains { !$0.deliveries.isEmpty }
+    }
+
+    var usesWorld: Bool {
+        worldActivity == true || records.values.contains { $0.publication != nil }
+    }
+
+    var fastest: Record? {
+        records.values.min { ($0.seconds, $0.saved) < ($1.seconds, $1.saved) }
+    }
+
+    mutating func open(_ topic: Topic, at now: Date) {
+        guard topic.release <= now else { return }
+        if opened[topic.id] == nil || opened[topic.id]! > now {
+            opened[topic.id] = now
+        }
+    }
+
+    mutating func save(_ text: String, for topic: Topic, at now: Date, publish: Bool = false) throws -> Record {
+        guard topic.release <= now, topic.day >= 0 else { throw Problem.future }
+        guard records[topic.id] == nil else { throw Problem.duplicate }
+        let line = try text.checkedCaption(forPublic: publish)
+        open(topic, at: now)
+        let elapsed = max(1, Int(now.timeIntervalSince(opened[topic.id] ?? now)))
+        let record = Record(id: UUID().uuidString.lowercased(), topic: topic, text: line, seconds: elapsed, saved: now,
+                            deliveries: [:], publication: publish ? Publication() : nil)
+        records[topic.id] = record
+        drafts[topic.id] = nil
+        return record
+    }
+
+    mutating func setPublication(_ value: Publication?, for record: Record) throws {
+        guard records[record.topic.id]?.id == record.id else { throw Problem.changed }
+        records[record.topic.id]?.publication = value
+        if value != nil { worldActivity = true }
+    }
+
+    mutating func clearLegacy() {
+        for key in Array(records.keys) { records[key]?.deliveries.removeAll() }
+        nickname = ""
+        hasJoined = false
+    }
+
+    mutating func clearWorld() {
+        for key in Array(records.keys) { records[key]?.publication = nil }
+        worldActivity = nil
+        laughed = []
+        blocked = [:]
+        hidden = []
+    }
+
+    mutating func delete(_ record: Record) throws {
+        let key = record.topic.id
+        guard records[key]?.id == record.id else { throw Problem.changed }
+        records[key] = nil
+        drafts[key] = nil
+    }
+}
+
+struct JournalFile {
+    let url: URL
+
+    init(directory: URL = .applicationSupportDirectory) {
+        url = directory.appending(path: "hitokoto-v1.json")
+    }
+
+    func load() throws -> Journal {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return Journal()
+        } catch {
+            throw Problem.read
+        }
+        guard let result = try? JSONDecoder().decode(Journal.self, from: data), result.version == 1,
+              result.records.allSatisfy({ key, value in
+                  value.topic.day >= 0 && value.topic.day < 365000 && key == value.topic.id
+              }) else { throw Problem.read }
+        return result
+    }
+
+    func write(_ journal: Journal) throws {
+        do {
+            let directory = url.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let data = try JSONEncoder().encode(journal)
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+        } catch {
+            throw Problem.storage
+        }
+    }
+}

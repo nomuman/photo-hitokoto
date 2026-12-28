@@ -22,12 +22,29 @@ struct CaptionReading: Equatable {
     let original: String
     private(set) var translation: String?
     private(set) var showsOriginal = true
+    private(set) var needsTap = false
+    private(set) var failed = false
 
     init(_ original: String) { self.original = original }
 
     var text: String { showsOriginal ? original : translation ?? original }
 
+    @available(iOS 18, *)
+    mutating func shouldStart(_ status: LanguageAvailability.Status) -> Bool {
+        guard translation == nil, !failed else { return false }
+        needsTap = status == .supported
+        return status == .installed
+    }
+
+    mutating func translationFailed() {
+        guard translation == nil else { return }
+        failed = true
+        needsTap = true
+    }
+
     mutating func receive(_ result: String) {
+        needsTap = false
+        failed = false
         guard translation == nil, !result.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               result != original else { return }
         translation = result
@@ -69,7 +86,6 @@ private struct DeviceCaption: View {
     let target: String?
     @State private var manual: CaptionLanguages?
     @State private var configuration: TranslationSession.Configuration?
-    @State private var failed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -84,11 +100,11 @@ private struct DeviceCaption: View {
                         Text("原文を表示")
                     }
                 }
-            } else if let manual, configuration == nil {
+            } else if let manual, reading.needsTap, configuration == nil {
                 Button {
                     start(manual)
                 } label: {
-                    if failed {
+                    if reading.failed {
                         Text("翻訳を再試行")
                     } else {
                         Text("翻訳")
@@ -103,20 +119,17 @@ private struct DeviceCaption: View {
             else { return }
             let status = await LanguageAvailability().status(from: pair.source, to: pair.target)
             guard !Task.isCancelled else { return }
-            switch status {
-            case .installed: start(pair)
-            case .supported: manual = pair
-            default: break
-            }
+            if reading.shouldStart(status) { start(pair) }
+            else if reading.needsTap { manual = pair }
         }
         .translationTask(configuration) { session in
             do {
                 let result = try await session.translate(reading.original)
-                guard !Task.isCancelled else { return }
+                try Task.checkCancellation()
                 reading.receive(result.targetText)
                 manual = nil
             } catch {
-                failed = true
+                reading.translationFailed()
             }
             configuration = nil
         }

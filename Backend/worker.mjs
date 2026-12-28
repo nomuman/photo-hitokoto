@@ -1,0 +1,123 @@
+import { DurableObject } from 'cloudflare:workers'
+import { ClubError, initialize, operate } from './club.mjs'
+import { setupWorld, worldAction, reviewWorld } from './world.mjs'
+import invitation from './invite.html'
+import privacy from './privacy.html'
+
+const headers = {
+  'Cache-Control': 'no-store',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY'
+}
+const json = (value, status = 200) => Response.json(value, { headers, status })
+const html = body => new Response(body, { headers: {
+  ...headers, 'Content-Type': 'text/html; charset=utf-8',
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+} })
+const hex = data => Array.from(data, n => n.toString(16).padStart(2, '0')).join('')
+async function digest(text) {
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))))
+}
+
+class LimitedObject extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env)
+    this.buckets = new Map()
+  }
+
+  allow(key, count, now) {
+    if (this.buckets.size > 10000) {
+      for (const [k, value] of this.buckets) if (value.until <= now) this.buckets.delete(k)
+      if (this.buckets.size > 10000) return false
+    }
+    let entry = this.buckets.get(key)
+    if (!entry || entry.until <= now) {
+      entry = { used: 0, until: now + 60000 }
+      this.buckets.set(key, entry)
+    }
+    return ++entry.used <= count
+  }
+
+  execute(credential, network, input, perform) {
+    const now = Date.now()
+    if (!this.allow(network, 300, now) || !this.allow(credential, 90, now) ||
+        (input.action === 'create' && !this.allow('new:' + network, 24, now)) ||
+        (input.action === 'publish' && (!this.allow('publish:' + network, 30, now) || !this.allow('write:' + credential, 8, now))) ||
+        (input.action === 'report' && !this.allow('report:' + network, 12, now))) {
+      return { status: 429, body: { error: 'limit' } }
+    }
+    try {
+      const body = this.ctx.storage.transactionSync(() => perform(this.ctx.storage.sql, now))
+      return { status: 200, body }
+    } catch (error) {
+      if (error instanceof ClubError) return { status: error.status, body: { error: error.message } }
+      return { status: 503, body: { error: 'unavailable' } }
+    }
+  }
+}
+
+export class HitokotoClub extends LimitedObject {
+  constructor(ctx, env) {
+    super(ctx, env)
+    initialize(ctx.storage.sql)
+  }
+
+  run(credential, network, input, inviteHash) {
+    return this.execute(credential, network, input, (sql, now) => operate(sql, credential, input, now, inviteHash))
+  }
+}
+
+export class HitokotoWorld extends LimitedObject {
+  constructor(ctx, env) {
+    super(ctx, env)
+    setupWorld(ctx.storage.sql)
+  }
+
+  run(credential, network, input) {
+    return this.execute(credential, network, input, (sql, now) => worldAction(sql, credential, input, now))
+  }
+
+  moderate(decision) {
+    return this.ctx.storage.transactionSync(() => reviewWorld(this.ctx.storage.sql, decision, Date.now()))
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const { pathname } = new URL(request.url)
+    if (request.method === 'GET') {
+      if (pathname === '/invite') return html(invitation)
+      if (pathname === '/' || pathname === '/privacy') return html(privacy)
+      if (pathname === '/.well-known/apple-app-site-association') {
+        return json({ applinks: { details: [{ appIDs: ['W7WQFW7K74.jp.nomuman.photo-hitokoto'], components: [{ '/': '/invite' }] }] } })
+      }
+    }
+    if (!['/v1', '/v2'].includes(pathname) || request.method !== 'POST') return json({ error: 'route' }, 404)
+    const auth = request.headers.get('Authorization')
+    if (!/^Bearer [0-9a-f]{64}$/.test(auth || '')) return json({ error: 'auth' }, 401)
+    if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return json({ error: 'format' }, 415)
+    if (!request.headers.has('Content-Length') || Number(request.headers.get('Content-Length')) > 4096) return json({ error: 'size' }, 413)
+    const input = await request.json().catch(() => null)
+    if (!input || typeof input.action !== 'string') return json({ error: 'invalid' }, 400)
+    const world = pathname === '/v2'
+    const invite = !world && input.action === 'invite' ? hex(crypto.getRandomValues(new Uint8Array(24))) : input.invite
+    if (invite !== undefined && (typeof invite !== 'string' || !/^[a-f0-9]{48}$/.test(invite))) {
+      return json({ error: 'expired' }, 410)
+    }
+    delete input.invite
+    const [credential, network, inviteHash] = await Promise.all([
+      digest((world ? 'world:' : 'device:') + auth), digest('rate:' + (request.headers.get('CF-Connecting-IP') || 'local')),
+      invite ? digest('invite:' + invite) : null
+    ])
+    try {
+      const { status, body } = world
+        ? await env.WORLD.getByName('captions-v2').run(credential, network, input)
+        : await env.CLUB.getByName('testflight-v1').run(credential, network, input, inviteHash)
+      if (status === 200 && input.action === 'invite') body.invite = invite
+      return json(body, status)
+    } catch {
+      return json({ error: 'unavailable' }, 503)
+    }
+  }
+}
