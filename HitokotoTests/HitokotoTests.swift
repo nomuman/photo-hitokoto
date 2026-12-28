@@ -146,22 +146,31 @@ final class TopicTests: XCTestCase {
         XCTAssertFalse(Reminders.isCurrent(content, for: morning))
     }
 
-    func testReminderMessagesDistinguishMissingPhotosAndObsoleteRequests() {
-        let summary = ReminderStatus.scheduled(2, evening, true).message
-        let withoutPhotos = ReminderStatus.scheduled(2, evening, false).message
-        XCTAssertEqual(withoutPhotos, summary + "\n" + L("一部は写真なしで届きます。"))
+    func testRoutineReminderStatesNeedNoWarning() {
+        let topics = Topic.scheduled(at: morning.release, count: 56, enabled: Set(Slot.allCases))
+        let pending = Dictionary(uniqueKeysWithValues: topics.map { ($0.id, true) })
+        let ready = ReminderStatus.verify(topics, pending: pending)
+        XCTAssertEqual(ready, .scheduled)
+        XCTAssertNil(ready.warning)
+        XCTAssertNil(ReminderStatus.off.warning)
+        XCTAssertNil(ReminderStatus.checking.warning)
+    }
+
+    func testReminderWarningsDistinguishFailures() {
+        XCTAssertEqual(ReminderStatus.denied.warning, L("iPhoneの設定で通知を許可してください。"))
+        XCTAssertEqual(ReminderStatus.unavailable.warning, L("予約を確認できませんでした。"))
+        XCTAssertEqual(ReminderStatus.missingPhotos.warning, L("一部は写真なしで届きます。"))
         let pending = [morning.id: true, evening.id: true, "0.9": true]
         let extra = ReminderStatus.verify([morning, evening], pending: pending)
-        XCTAssertEqual(extra.message, L("古い通知の予約が残っています。予約を更新してください。"))
-        XCTAssertNotEqual(extra.message, ReminderStatus.incomplete(1, 2).message)
-        XCTAssertNotEqual(extra.message, summary)
+        XCTAssertEqual(extra.warning, L("古い通知の予約が残っています。予約を更新してください。"))
+        XCTAssertEqual(ReminderStatus.incomplete(1, 2).warning, L("%ld件中%ld件の予約を確認しました。", 2, 1))
     }
 
     func testMissingOrWrongReservationIsNotCountedAsScheduled() {
         let topics = [morning, evening]
         XCTAssertEqual(ReminderStatus.verify(topics, pending: [:]), .incomplete(0,2))
         XCTAssertEqual(ReminderStatus.verify(topics, pending: [morning.id: true, "0.18": true]), .incomplete(1,2))
-        XCTAssertEqual(ReminderStatus.verify(topics, pending: [morning.id: true, evening.id: false]), .scheduled(2, evening, false))
+        XCTAssertEqual(ReminderStatus.verify(topics, pending: [morning.id: true, evening.id: false]), .missingPhotos)
         XCTAssertEqual(ReminderStatus.verify([], pending: [:]), .off)
         XCTAssertEqual(ReminderStatus.verify([], pending: [morning.id: true]), .unavailable)
     }

@@ -26,11 +26,8 @@
 "通信できません。接続を確認し、もう一度お試しください。" = "Connessione assente. Controlla la rete e riprova.";
 "朝" = "Mattina";
 "夕" = "Sera";
-"通知はオフです。" = "Notifiche disattivate.";
-"予約を確認中…" = "Verifica delle notifiche…";
 "iPhoneの設定で通知を許可してください。" = "Consenti le notifiche nelle impostazioni dell’iPhone.";
 "予約を確認できませんでした。" = "Impossibile verificare gli avvisi. Aggiorna la programmazione.";
-"%@まで%ld件を予約済み。" = "Fino a %@ sono previsti %ld avvisi.";
 "一部は写真なしで届きます。" = "Alcuni arriveranno senza foto.";
 "%ld件中%ld件の予約を確認しました。" = "Su %ld avvisi, ne sono stati programmati %ld. Aggiorna la programmazione.";
 "お題が届きました" = "È arrivata una foto";
@@ -91,11 +88,9 @@
 "写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Due volte al giorno, tutti ricevono la stessa foto tra le 64 immagini create con l’IA. Puoi scrivere più didascalie, fino a 60 caratteri ciascuna.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Le didascalie e le bozze restano su questo iPhone. Il tempo tra la prima apertura della foto e il salvataggio include anche i momenti in cui l’app è chiusa.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Segnala un post con “…”. Per assistenza invia un commento in TestFlight.";
-"AI生成写真" = "Foto IA";
 "写真を読み込めません" = "Foto non disponibile";
 "ダブルタップで拡大" = "Apre la foto ingrandita";
 "最新のお題に戻る" = "Ultima foto";
-"次のお題は%@" = "Prossima foto alle %@";
 "このひとことを削除しますか？" = "Eliminare questa didascalia?";
 "このiPhoneから削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。" = "La didascalia verrà eliminata definitivamente da questo iPhone. Le immagini e i testi condivisi in altre app resteranno lì.";
 "このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。" = "La didascalia salvata su questo iPhone e il post verranno eliminati definitivamente. Non potrai più leggere le altre didascalie di questa foto. Immagini e testi condivisi in altre app resteranno lì.";
@@ -200,7 +195,6 @@
 "操作を受け付けられませんでした。画面を開き直してください。" = "Impossibile completare la richiesta. Riapri questa schermata.";
 "おすすめ" = "In evidenza";
 "新着" = "Novità";
-"新着を読む" = "Leggi le novità";
 "別の答え" = "Leggi altri post";
 "この写真で書く" = "Scrivi anche tu";
 "再挑戦" = "Riprova";
@@ -216,7 +210,6 @@
 "共有文をコピー" = "Copia testo da condividere";
 "共有文をコピーしました" = "Testo copiato";
 "起動時におすすめを開く" = "Apri su In evidenza";
-"公開中のひとことがあるときに、おすすめから始めます。" = "Apri i suggerimenti se hai una risposta pubblicata.";
 "「笑った」を押した作品が並びます。" = "Qui trovi i post e gli esempi a cui hai reagito.";
 "届いた笑い" = "Reazioni ricevute";
 "最初の「笑った」が届きました" = "Prima reazione a questo post";
@@ -240,15 +233,12 @@
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Verranno eliminati i tuoi post, la vetrina, il nome pubblico, le reazioni, i voti e le segnalazioni. I blocchi verranno rimossi e i post nascosti torneranno visibili. Le didascalie salvate e le bozze resteranno su questo iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Le risate prima delle 21 in Giappone scelgono il meglio per foto e per giorno.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Scegli una foto da mettere In evidenza entro venerdì alle 9 (ora giapponese). Non viene mostrato chi ha votato.";
-"投票しました。お題が出たら、自分のひとことを公開するとみんなの答えが読めます。" = "Voto registrato. Quando uscirà la foto, potrai leggere le altre didascalie solo finché la tua sarà pubblicata.";
 "今週の投票は終わりました。" = "Le votazioni della settimana sono chiuse.";
 "みんなが選んだお題" = "Scelta del pubblico";
 "答えが届きました" = "Ci sono altri post";
 "ほかの答えはまだありません" = "Nessun’altra risposta per ora";
 "戻る" = "Indietro";
 "このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Solo chi ha una didascalia pubblicata per questa foto può leggere la tua. All’inizio è anonima.";
-"公開中です。公開を取り消すと、このお題の投稿は読めなくなります。" = "Se ritiri la didascalia, le altre risposte a questa foto verranno nascoste. Il testo resterà su questo iPhone.";
-"公開すると、このお題の投稿が読めます" = "Pubblica la tua didascalia per leggere le altre di questa foto";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Puoi leggere le altre didascalie di una foto solo finché la tua è pubblicata.";
 "公開範囲を選ぶ" = "Scegli la visibilità";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Per pubblicare serve un iPhone compatibile con Apple Intelligence.";
@@ -259,7 +249,6 @@
 "「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。" = "Questo iPhone controlla la didascalia solo quando scegli «Pubblica». Se disponibile, l’IA verifica se ci sono dati personali, insulti, contenuti sessuali espliciti o pubblicità.";
 "作例を読む" = "Leggi gli esempi";
 "同じお題の投稿者" = "Chi partecipa";
-"閉じても下書きが残ります" = "La bozza resta salvata se chiudi";
 "公開を取り消せたか分かりません。" = "Non sappiamo se il post è stato ritirato.";
 "投稿一覧を見る" = "Sfoglia i post";
 "このお題には、まだほかの投稿がありません" = "Non ci sono ancora altre didascalie per questa foto";

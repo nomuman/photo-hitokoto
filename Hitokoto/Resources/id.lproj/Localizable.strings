@@ -26,11 +26,8 @@
 "通信できません。接続を確認し、もう一度お試しください。" = "Tidak terhubung. Periksa jaringan lalu coba lagi.";
 "朝" = "Pagi";
 "夕" = "Sore";
-"通知はオフです。" = "Notifikasi nonaktif.";
-"予約を確認中…" = "Memeriksa notifikasi…";
 "iPhoneの設定で通知を許可してください。" = "Izinkan notifikasi di pengaturan iPhone.";
 "予約を確認できませんでした。" = "Gagal memeriksa jadwal. Perbarui jadwal notifikasi.";
-"%@まで%ld件を予約済み。" = "Hingga %@ ada %ld notifikasi terjadwal.";
 "一部は写真なしで届きます。" = "Sebagian mungkin tanpa foto.";
 "%ld件中%ld件の予約を確認しました。" = "Dari %ld notifikasi, %ld sudah terjadwal. Perbarui jadwal untuk mencoba lagi.";
 "お題が届きました" = "Foto baru sudah tiba";
@@ -91,11 +88,9 @@
 "写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Dua kali sehari, semua orang mendapat foto yang sama dari 64 gambar buatan AI. Kamu bisa menulis beberapa jawaban, masing-masing hingga 60 karakter.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Tulisan dan draf disimpan di iPhone ini. Waktu sejak foto pertama kali dibuka sampai tulisan disimpan juga mencakup saat aplikasi ditutup.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Laporkan lewat “…”. Hubungi kami melalui umpan balik di TestFlight.";
-"AI生成写真" = "Foto buatan AI";
 "写真を読み込めません" = "Gagal memuat foto";
 "ダブルタップで拡大" = "Membuka foto dalam ukuran besar";
 "最新のお題に戻る" = "Foto terbaru";
-"次のお題は%@" = "Foto berikutnya pukul %@";
 "このひとことを削除しますか？" = "Hapus tulisan ini?";
 "このiPhoneから削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。" = "Tulisan akan dihapus permanen dari iPhone ini. Gambar dan teks yang dibagikan lewat aplikasi lain tetap ada di sana.";
 "このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。" = "Tulisan yang disimpan di iPhone ini dan unggahannya akan dihapus permanen. Kamu tidak bisa lagi membaca tulisan lain di foto ini. Gambar dan teks yang dibagikan lewat aplikasi lain tetap ada di sana.";
@@ -200,7 +195,6 @@
 "操作を受け付けられませんでした。画面を開き直してください。" = "Permintaan tidak bisa diproses. Buka kembali layar ini.";
 "おすすめ" = "Pilihan";
 "新着" = "Terbaru";
-"新着を読む" = "Baca yang terbaru";
 "別の答え" = "Baca tulisan lain";
 "この写真で書く" = "Ikut menulis";
 "再挑戦" = "Coba lagi";
@@ -216,7 +210,6 @@
 "共有文をコピー" = "Salin teks untuk dibagikan";
 "共有文をコピーしました" = "Teks disalin";
 "起動時におすすめを開く" = "Mulai dari Pilihan";
-"公開中のひとことがあるときに、おすすめから始めます。" = "Buka rekomendasi saat kamu punya jawaban yang dipublikasikan.";
 "「笑った」を押した作品が並びます。" = "Unggahan dan contoh yang kamu beri reaksi akan muncul di sini.";
 "届いた笑い" = "Reaksi yang kuterima";
 "最初の「笑った」が届きました" = "Reaksi pertama untuk tulisan ini";
@@ -240,15 +233,12 @@
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Unggahan, karya pilihan, nama tampilan, reaksi, suara, dan laporanmu akan dihapus. Blokir akan dibuka dan unggahan yang disembunyikan akan terlihat lagi. Tulisan tersimpan dan draf tetap ada di iPhone ini.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Tawa sebelum pukul 21.00 waktu Jepang menentukan tulisan terbaik per foto dan per hari.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Pilih satu foto untuk ditampilkan di Pilihan sebelum Jumat pukul 09.00 waktu Jepang. Identitas pemilih tidak ditampilkan.";
-"投票しました。お題が出たら、自分のひとことを公開するとみんなの答えが読めます。" = "Suaramu sudah dicatat. Setelah foto terbit, kamu hanya bisa membaca tulisan lain selama tulisanmu untuk foto ini masih dipublikasikan.";
 "今週の投票は終わりました。" = "Pemungutan suara minggu ini sudah ditutup.";
 "みんなが選んだお題" = "Pilihan bersama";
 "答えが届きました" = "Sudah ada unggahan lain";
 "ほかの答えはまだありません" = "Belum ada jawaban lain";
 "戻る" = "Kembali";
 "このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Hanya orang yang juga memublikasikan tulisan untuk foto ini yang bisa membacanya. Awalnya namamu tidak ditampilkan.";
-"公開中です。公開を取り消すと、このお題の投稿は読めなくなります。" = "Jika kamu menarik tulisanmu, tulisan lain untuk foto ini akan disembunyikan. Tulisanmu tetap tersimpan di iPhone ini.";
-"公開すると、このお題の投稿が読めます" = "Publikasikan tulisanmu untuk membaca tulisan lain di foto ini";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Kamu hanya bisa membaca tulisan lain di foto yang sama selama tulisanmu masih dipublikasikan.";
 "公開範囲を選ぶ" = "Pilih siapa yang bisa melihat";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Untuk memublikasikan tulisan, kamu perlu iPhone yang mendukung Apple Intelligence.";
@@ -259,7 +249,6 @@
 "「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。" = "iPhone ini hanya memeriksa tulisanmu saat kamu memilih “Publikasikan”. Jika tersedia, AI akan memeriksa apakah tulisanmu berisi data pribadi, hinaan, konten seksual eksplisit, atau iklan.";
 "作例を読む" = "Baca contoh";
 "同じお題の投稿者" = "Peserta lain";
-"閉じても下書きが残ります" = "Draf tetap ada saat ditutup";
 "公開を取り消せたか分かりません。" = "Belum diketahui apakah unggahan berhasil ditarik.";
 "投稿一覧を見る" = "Lihat daftar unggahan";
 "このお題には、まだほかの投稿がありません" = "Belum ada tulisan lain di foto ini";

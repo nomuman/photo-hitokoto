@@ -26,11 +26,8 @@
 "通信できません。接続を確認し、もう一度お試しください。" = "Couldn’t connect. Check your connection and try again.";
 "朝" = "Morning";
 "夕" = "Evening";
-"通知はオフです。" = "Notifications are off.";
-"予約を確認中…" = "Checking scheduled notifications…";
 "iPhoneの設定で通知を許可してください。" = "Allow notifications in iPhone settings.";
 "予約を確認できませんでした。" = "Couldn’t check the schedule. Choose Update notifications to try again.";
-"%@まで%ld件を予約済み。" = "Through %@, %ld notifications are scheduled.";
 "一部は写真なしで届きます。" = "Some notifications won’t include a photo.";
 "%ld件中%ld件の予約を確認しました。" = "Of %ld notifications, %ld are scheduled. Choose Update notifications to try again.";
 "お題が届きました" = "New photo";
@@ -91,11 +88,9 @@
 "写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Twice a day, everyone gets the same photo from a set of 64 AI-generated images. Write as many captions as you like, up to 60 characters each.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Captions and drafts are saved on this iPhone. The time from opening a photo for the first time to saving a caption includes time with the app closed.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Report a post under “…”. For support, send feedback in TestFlight.";
-"AI生成写真" = "AI photo";
 "写真を読み込めません" = "Can’t load the photo";
 "ダブルタップで拡大" = "Opens a larger view of the photo";
 "最新のお題に戻る" = "Latest photo";
-"次のお題は%@" = "Next photo at %@";
 "このひとことを削除しますか？" = "Delete this caption?";
 "このiPhoneから削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。" = "This permanently deletes the caption from this iPhone. Images and text shared in other apps will stay there.";
 "このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。" = "This permanently deletes the caption from this iPhone and removes your post. You won’t be able to read other posts for this prompt. Images and text shared in other apps will stay there.";
@@ -200,7 +195,6 @@
 "操作を受け付けられませんでした。画面を開き直してください。" = "Couldn’t complete the request. Reopen this screen and try again.";
 "おすすめ" = "Picks";
 "新着" = "Latest";
-"新着を読む" = "Read the latest";
 "別の答え" = "Read other posts";
 "この写真で書く" = "Write yours";
 "再挑戦" = "Encore";
@@ -216,7 +210,6 @@
 "共有文をコピー" = "Copy sharing text";
 "共有文をコピーしました" = "Sharing text copied";
 "起動時におすすめを開く" = "Start with Picks";
-"公開中のひとことがあるときに、おすすめから始めます。" = "Start with Picks when you have a published caption.";
 "「笑った」を押した作品が並びます。" = "Posts and examples you react to appear here.";
 "届いた笑い" = "Reactions to my posts";
 "最初の「笑った」が届きました" = "First reaction to this post";
@@ -240,15 +233,12 @@
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "This deletes your posts, showcase, public name, reactions, votes and reports. It also clears your blocked and hidden lists. Saved captions and drafts stay on this iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Laughs before 9 PM in Japan decide the best caption for each photo and for the whole day.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Vote for one photo to feature in Picks before Friday at 9 AM in Japan. Other people can’t see who voted.";
-"投票しました。お題が出たら、自分のひとことを公開するとみんなの答えが読めます。" = "Vote recorded. When the prompt opens, you can read other posts only while your caption is published for it.";
 "今週の投票は終わりました。" = "Voting has closed for this week.";
 "みんなが選んだお題" = "Community pick";
 "答えが届きました" = "Someone else has posted";
 "ほかの答えはまだありません" = "No other answers yet";
 "戻る" = "Back";
 "このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Only people with a published caption for this prompt can read yours. Your caption starts out anonymous.";
-"公開中です。公開を取り消すと、このお題の投稿は読めなくなります。" = "Your caption is published. If you take it down, you won’t be able to read other posts for this prompt.";
-"公開すると、このお題の投稿が読めます" = "Publish your caption to read others for this prompt";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "You can read other captions for a prompt only while yours is published there.";
 "公開範囲を選ぶ" = "Choose who can see it";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Posting requires an iPhone that supports Apple Intelligence.";
@@ -259,7 +249,6 @@
 "「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。" = "This iPhone checks your caption only when you choose “Publish”. When available, on-device AI checks for personal details, abuse, explicit sexual content and ads.";
 "作例を読む" = "Read examples";
 "同じお題の投稿者" = "Others who post";
-"閉じても下書きが残ります" = "Draft saved. You can close this screen.";
 "公開を取り消せたか分かりません。" = "We couldn’t confirm if the post was taken down.";
 "投稿一覧を見る" = "Browse posts";
 "このお題には、まだほかの投稿がありません" = "No other posts for this prompt yet";

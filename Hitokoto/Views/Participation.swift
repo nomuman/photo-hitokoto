@@ -20,37 +20,6 @@ struct SharePrompt: View {
     }
 }
 
-struct FeedbackHeader: View {
-    let hasUnread: Bool
-    @Environment(Notebook.self) private var model
-    @Environment(\.dynamicTypeSize) private var size
-
-    var body: some View {
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-                                              : AnyLayout(HStackLayout(spacing: 18))
-        layout {
-            Button { model.showShelf(.responses) } label: {
-                Label(L("届いた笑い"), systemImage: hasUnread ? "face.smiling.fill" : "face.smiling")
-                    .frame(minHeight: 44)
-                    .overlay(alignment: .topTrailing) {
-                        if hasUnread {
-                            Circle().fill(Color.accentInk).frame(width: 7, height: 7).offset(x: 5, y: 5)
-                                .accessibilityHidden(true)
-                        }
-                    }
-            }
-            .accessibilityIdentifier("received")
-            .accessibilityValue(hasUnread ? L("最初の「笑った」が届きました") : "")
-            Button { model.page = .showcase } label: {
-                Label(L("代表作を選ぶ"), systemImage: "rectangle.stack")
-                    .frame(minHeight: 44)
-            }
-            .accessibilityIdentifier("showcase")
-        }
-        .font(.seedSubheadline)
-    }
-}
-
 struct ShowcaseView: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -201,8 +170,10 @@ struct WeeklyView: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let errorText { ErrorNote(text: errorText) }
                 if let ballot, !ballot.choices.isEmpty {
-                    Text(ballot.voting ? (ballot.selected == nil ? L("週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。") : L("投票しました。お題が出たら、自分のひとことを公開するとみんなの答えが読めます。")) : L("今週の投票は終わりました。"))
-                        .font(.seedSubheadline).foregroundStyle(Color.softInk)
+                    if !ballot.voting || ballot.selected == nil {
+                        Text(ballot.voting ? L("週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。") : L("今週の投票は終わりました。"))
+                            .font(.seedSubheadline).foregroundStyle(Color.softInk)
+                    }
                     ForEach(ballot.choices) { choice in
                         if let topic = choice.topic {
                             row(choice, topic: topic, ballot: ballot)

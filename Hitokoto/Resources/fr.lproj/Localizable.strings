@@ -26,11 +26,8 @@
 "通信できません。接続を確認し、もう一度お試しください。" = "Connexion impossible. Vérifiez le réseau et réessayez.";
 "朝" = "Matin";
 "夕" = "Soir";
-"通知はオフです。" = "Notifications désactivées.";
-"予約を確認中…" = "Vérification des notifications…";
 "iPhoneの設定で通知を許可してください。" = "Autorisez les notifications dans les réglages de l’iPhone.";
 "予約を確認できませんでした。" = "Impossible de vérifier les notifications prévues. Choisissez « Actualiser le calendrier ».";
-"%@まで%ld件を予約済み。" = "Jusqu’au %@, %ld notifications sont prévues.";
 "一部は写真なしで届きます。" = "Certaines notifications arriveront sans photo.";
 "%ld件中%ld件の予約を確認しました。" = "Sur %ld notifications, %ld sont programmées. Choisissez « Actualiser le calendrier ».";
 "お題が届きました" = "Nouvelle photo";
@@ -91,11 +88,9 @@
 "写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Deux fois par jour, tout le monde reçoit la même photo parmi 64 images créées par IA. Vous pouvez écrire plusieurs légendes de 60 caractères chacune maximum.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Vos légendes et brouillons sont enregistrés sur cet iPhone. Le temps écoulé entre la première ouverture de la photo et l’enregistrement inclut les moments où l’app est fermée.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Signalez un problème via « … ». Pour nous contacter, envoyez un commentaire dans TestFlight.";
-"AI生成写真" = "Photo IA";
 "写真を読み込めません" = "Photo indisponible";
 "ダブルタップで拡大" = "Ouvre la photo en grand";
 "最新のお題に戻る" = "Dernière photo";
-"次のお題は%@" = "Prochaine photo à %@";
 "このひとことを削除しますか？" = "Supprimer cette légende ?";
 "このiPhoneから削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。" = "La légende sera définitivement supprimée de cet iPhone. Les images et les textes partagés dans d’autres apps y resteront.";
 "このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。" = "La légende sur cet iPhone et la publication seront définitivement supprimées. Vous ne pourrez plus lire les autres légendes de cette photo. Les images et les textes partagés dans d’autres apps y resteront.";
@@ -200,7 +195,6 @@
 "操作を受け付けられませんでした。画面を開き直してください。" = "Impossible de traiter la demande. Ouvrez à nouveau cet écran.";
 "おすすめ" = "Sélection";
 "新着" = "Nouveautés";
-"新着を読む" = "Voir les nouveautés";
 "別の答え" = "Lire d’autres légendes";
 "この写真で書く" = "À moi d’écrire";
 "再挑戦" = "Nouvel essai";
@@ -216,7 +210,6 @@
 "共有文をコピー" = "Copier le texte à partager";
 "共有文をコピーしました" = "Texte copié";
 "起動時におすすめを開く" = "Ouvrir sur la sélection";
-"公開中のひとことがあるときに、おすすめから始めます。" = "Ouvrir la sélection au démarrage si vous avez une réponse publiée.";
 "「笑った」を押した作品が並びます。" = "Les publications et exemples auxquels vous avez réagi s’affichent ici.";
 "届いた笑い" = "Réactions reçues";
 "最初の「笑った」が届きました" = "Première réaction à cette légende";
@@ -240,15 +233,12 @@
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Vos publications, votre sélection, votre nom public, vos réactions, vos votes et vos signalements seront supprimés. Les blocages et les masquages seront levés. Vos légendes enregistrées et vos brouillons resteront sur cet iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Les rires avant 21 h au Japon déterminent la meilleure légende par photo et par jour.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Choisissez une photo pour la rubrique Sélection avant vendredi à 9 h (heure du Japon). Le nom des votants ne sera pas affiché.";
-"投票しました。お題が出たら、自分のひとことを公開するとみんなの答えが読めます。" = "Vote enregistré. Une fois la photo disponible, vous pourrez lire les autres légendes tant que la vôtre sera publiée.";
 "今週の投票は終わりました。" = "Le vote de cette semaine est clos.";
 "みんなが選んだお題" = "Choix du public";
 "答えが届きました" = "D’autres personnes ont publié";
 "ほかの答えはまだありません" = "Pas encore d’autres réponses";
 "戻る" = "Retour";
 "このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Seules les personnes ayant une légende publiée pour cette photo peuvent lire la vôtre. Elle est anonyme au départ.";
-"公開中です。公開を取り消すと、このお題の投稿は読めなくなります。" = "Si vous retirez votre légende, les autres réponses à cette photo seront masquées. Votre texte restera sur cet iPhone.";
-"公開すると、このお題の投稿が読めます" = "Publiez votre légende pour lire les autres sur cette photo";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Vous pouvez lire les autres légendes d’une photo tant que la vôtre y est publiée.";
 "公開範囲を選ぶ" = "Choisir la visibilité";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Pour publier, il faut un iPhone compatible avec Apple Intelligence.";
@@ -259,7 +249,6 @@
 "「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。" = "Cet iPhone ne vérifie votre légende que si vous choisissez « Publier ». Si l’IA est disponible, elle recherche notamment les données personnelles, les insultes, le contenu sexuellement explicite et la publicité.";
 "作例を読む" = "Lire les exemples";
 "同じお題の投稿者" = "Les participants";
-"閉じても下書きが残ります" = "Brouillon enregistré";
 "公開を取り消せたか分かりません。" = "Le retrait de la publication n’a pas pu être confirmé.";
 "投稿一覧を見る" = "Parcourir les publications";
 "このお題には、まだほかの投稿がありません" = "Pas encore d’autre légende pour cette photo";

@@ -33,18 +33,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
 enum ReminderStatus: Equatable {
     case off, checking, denied, unavailable
-    case scheduled(Int, Topic, Bool)
+    case scheduled, missingPhotos
     case incomplete(Int, Int)
 
-    var message: String {
+    var warning: String? {
         switch self {
-        case .off: return L("通知はオフです。")
-        case .checking: return L("予約を確認中…")
+        case .off, .checking, .scheduled: return nil
         case .denied: return L("iPhoneの設定で通知を許可してください。")
         case .unavailable: return L("予約を確認できませんでした。")
-        case .scheduled(let count, let last, let pictures):
-            let summary = L("%@まで%ld件を予約済み。", last.stamp, count)
-            return pictures ? summary : summary + "\n" + L("一部は写真なしで届きます。")
+        case .missingPhotos: return L("一部は写真なしで届きます。")
         case .incomplete(let actual, let desired):
             if actual == desired { return L("古い通知の予約が残っています。予約を更新してください。") }
             return L("%ld件中%ld件の予約を確認しました。", desired, actual)
@@ -52,10 +49,10 @@ enum ReminderStatus: Equatable {
     }
 
     static func verify(_ topics: [Topic], pending: [String: Bool]) -> Self {
-        guard let last = topics.last else { return pending.isEmpty ? .off : .unavailable }
+        guard !topics.isEmpty else { return pending.isEmpty ? .off : .unavailable }
         let count = topics.filter { pending[$0.id] != nil }.count
         guard count == topics.count, count == pending.count else { return .incomplete(count, topics.count) }
-        return .scheduled(count, last, pending.values.allSatisfy { $0 })
+        return pending.values.contains(false) ? .missingPhotos : .scheduled
     }
 }
 

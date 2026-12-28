@@ -64,7 +64,7 @@ struct SocialPost: Identifiable {
             context.cgContext.fillEllipse(in: CGRect(x: 42, y: ruleY + 35, width: 23, height: 23))
             (Self.hashtags as NSString).draw(at: CGPoint(x: 81, y: ruleY + 28),
                 withAttributes: [.font: LineSeed.bold.uiFont(size: 30), .foregroundColor: ink])
-            let mark = (exampleLabel.map { $0 + "   /   " } ?? "") + "No. " + topic.cardNumber + "   /   " + L("AI生成写真")
+            let mark = (exampleLabel.map { $0 + "   /   " } ?? "") + "No. " + topic.cardNumber
             let style: [NSAttributedString.Key: Any] = [.font: LineSeed.regular.uiFont(size: 27),
                                                         .foregroundColor: UIColor(white: 0.34, alpha: 1)]
             let size = (mark as NSString).size(withAttributes: style)

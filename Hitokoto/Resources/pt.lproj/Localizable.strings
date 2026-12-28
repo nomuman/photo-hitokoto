@@ -26,11 +26,8 @@
 "通信できません。接続を確認し、もう一度お試しください。" = "Sem conexão. Confira a rede e tente novamente.";
 "朝" = "Manhã";
 "夕" = "Noite";
-"通知はオフです。" = "Notificações desativadas.";
-"予約を確認中…" = "Verificando notificações…";
 "iPhoneの設定で通知を許可してください。" = "Permita notificações nos Ajustes do iPhone.";
 "予約を確認できませんでした。" = "Não foi possível verificar os avisos. Escolha Atualizar agendamento.";
-"%@まで%ld件を予約済み。" = "Até %@ há %ld avisos agendados.";
 "一部は写真なしで届きます。" = "Alguns vão chegar sem a foto.";
 "%ld件中%ld件の予約を確認しました。" = "De %ld avisos, %ld foram agendados. Escolha Atualizar agendamento.";
 "お題が届きました" = "Chegou uma foto nova";
@@ -91,11 +88,9 @@
 "写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Duas vezes por dia, todos recebem a mesma foto de um conjunto de 64 imagens geradas por IA. Você pode escrever várias legendas de até 60 caracteres cada.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Legendas e rascunhos ficam neste iPhone. O tempo desde a primeira vez que você abre a foto até salvar a legenda inclui o período em que o app ficou fechado.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Use “…” para denunciar. Para falar conosco, envie comentários pelo TestFlight.";
-"AI生成写真" = "Foto gerada por IA";
 "写真を読み込めません" = "Erro ao carregar a foto";
 "ダブルタップで拡大" = "Abre a foto ampliada";
 "最新のお題に戻る" = "Foto mais recente";
-"次のお題は%@" = "Próxima foto às %@";
 "このひとことを削除しますか？" = "Excluir esta legenda?";
 "このiPhoneから削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。" = "A legenda será excluída deste iPhone para sempre. As imagens e os textos compartilhados em outros apps continuarão lá.";
 "このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。" = "A legenda salva neste iPhone e a publicação serão excluídas para sempre. Você não poderá mais ler as outras legendas desta foto. As imagens e os textos compartilhados em outros apps continuarão lá.";
@@ -200,7 +195,6 @@
 "操作を受け付けられませんでした。画面を開き直してください。" = "Não foi possível concluir a solicitação. Abra esta tela de novo.";
 "おすすめ" = "Destaques";
 "新着" = "Recentes";
-"新着を読む" = "Ler os mais recentes";
 "別の答え" = "Ler outras legendas";
 "この写真で書く" = "Escrever a minha";
 "再挑戦" = "Outra rodada";
@@ -216,7 +210,6 @@
 "共有文をコピー" = "Copiar texto para compartilhar";
 "共有文をコピーしました" = "Texto copiado";
 "起動時におすすめを開く" = "Abrir em Destaques";
-"公開中のひとことがあるときに、おすすめから始めます。" = "Abrir as recomendações se você tiver uma resposta publicada.";
 "「笑った」を押した作品が並びます。" = "Aqui aparecem as publicações e os exemplos aos quais você reagiu.";
 "届いた笑い" = "Reações recebidas";
 "最初の「笑った」が届きました" = "Primeira reação a esta legenda";
@@ -240,15 +233,12 @@
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Isso apaga suas publicações, seu portfólio, seu nome público, suas reações, votos e denúncias. Os bloqueios serão removidos e as publicações ocultas voltarão a aparecer. As legendas salvas e os rascunhos ficam neste iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "As risadas antes das 21h no Japão definem a melhor legenda por foto e por dia.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Escolha uma foto para Destaques até sexta-feira às 9h (horário do Japão). Não mostramos quem votou.";
-"投票しました。お題が出たら、自分のひとことを公開するとみんなの答えが読めます。" = "Voto registrado. Quando a foto sair, você só poderá ler as outras legendas enquanto a sua estiver publicada.";
 "今週の投票は終わりました。" = "A votação da semana terminou.";
 "みんなが選んだお題" = "Escolha da comunidade";
 "答えが届きました" = "Já há outras publicações";
 "ほかの答えはまだありません" = "Ainda não há outras respostas";
 "戻る" = "Voltar";
 "このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Só quem tem uma legenda publicada para esta foto pode ler a sua. A princípio, seu nome não aparece.";
-"公開中です。公開を取り消すと、このお題の投稿は読めなくなります。" = "Se retirar sua publicação, você deixará de ver as outras respostas a esta foto. Seu texto ficará neste iPhone.";
-"公開すると、このお題の投稿が読めます" = "Publique sua legenda para ler as outras desta foto";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Você só pode ler as outras legendas de uma foto enquanto a sua estiver publicada.";
 "公開範囲を選ぶ" = "Escolher visibilidade";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Para publicar, você precisa de um iPhone compatível com Apple Intelligence.";
@@ -259,7 +249,6 @@
 "「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。" = "Este iPhone só verifica o texto quando você escolhe “Publicar”. Se a IA estiver disponível, ela verifica se há dados pessoais, ofensas, conteúdo sexual explícito ou publicidade.";
 "作例を読む" = "Ler exemplos";
 "同じお題の投稿者" = "Participantes";
-"閉じても下書きが残ります" = "Seu rascunho fica salvo ao fechar";
 "公開を取り消せたか分かりません。" = "Não foi possível confirmar se a publicação foi retirada.";
 "投稿一覧を見る" = "Ver publicações";
 "このお題には、まだほかの投稿がありません" = "Ainda não há outras legendas para esta foto";

@@ -35,36 +35,64 @@ struct Press: ButtonStyle {
     }
 }
 
-struct PageTitle: View {
+struct PageMenu<Actions: View>: View {
     @Environment(Notebook.self) private var model
-    @ScaledMetric(relativeTo: .title) private var mark: CGFloat = 9
-    let title: String
-    var brand = false
+    var hasUnread = false
+    @ViewBuilder let actions: () -> Actions
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
-            HStack(alignment: .lastTextBaseline, spacing: 4) {
-                Text(verbatim: title)
-                    .font(.seedTitle)
-                    .tracking(-0.6)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                if brand {
-                    Circle().fill(Color.stamp).frame(width: mark, height: mark)
-                        .alignmentGuide(.lastTextBaseline) { $0.height }
-                        .accessibilityHidden(true)
+        Menu {
+            actions()
+            Button(L("設定"), systemImage: "gearshape") { model.page = .settings }
+                .accessibilityIdentifier("settings")
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.system(size: 21))
+                .overlay(alignment: .topTrailing) {
+                    if hasUnread {
+                        Circle().fill(Color.accentInk).frame(width: 8, height: 8)
+                            .offset(x: 3, y: -3)
+                            .accessibilityHidden(true)
+                    }
                 }
-            }
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .tint(Color.ink)
+        .accessibilityLabel(L("その他"))
+        .accessibilityValue(hasUnread ? L("最初の「笑った」が届きました") : "")
+        .accessibilityIdentifier("page-menu")
+        .padding(.trailing, -9)
+    }
+}
+
+struct SettingsButton: View {
+    @Environment(Notebook.self) private var model
+
+    var body: some View {
+        Button { model.page = .settings } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 20))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("設定"))
+        .accessibilityIdentifier("settings")
+        .padding(.trailing, -9)
+    }
+}
+
+struct PageTitle: View {
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(verbatim: title)
+                .font(.seedTitle)
+                .tracking(-0.6)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            Button { model.page = .settings } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 20))
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L("設定"))
-            .accessibilityIdentifier("settings")
-            .padding(.trailing, -9)
+            SettingsButton()
         }
     }
 }
@@ -78,7 +106,7 @@ struct TopicImage: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .accessibilityLabel(L("AI生成写真") + " · " + L(topic.picture.description))
+                    .accessibilityLabel(L(topic.picture.description))
             } else {
                 Color.secondary.opacity(0.14).aspectRatio(4/3, contentMode: .fit)
                     .overlay { Text(L("写真を読み込めません")) }
@@ -110,7 +138,7 @@ struct DateLine: View {
     }
 
     private var date: some View {
-        Text(verbatim: topic.stamp).font(.seedSubheadline)
+        Text(verbatim: topic.stamp).font(.seedSubheadline).accessibilityAddTraits(.isHeader)
     }
 
     private var times: some View {

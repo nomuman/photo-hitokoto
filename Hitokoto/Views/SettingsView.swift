@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var erasure: Notebook.Erasure?
     @State private var oldIdentity = false
     @State private var publicIdentity = false
+    @State private var showDeletion = false
 
     private var hasLegacy: Bool { model.journal.hasLegacy || oldIdentity }
     private var selections: Set<Slot> { model.journal.notifications }
@@ -23,7 +24,7 @@ struct SettingsView: View {
                         set: { value in model.note { $0.opensReader = value } }
                     ))
                     .accessibilityIdentifier("open-reader")
-                } footer: { Text(L("公開中のひとことがあるときに、おすすめから始めます。")).font(.seedFootnote) }
+                }
                 Section {
                     ForEach(Slot.allCases) { slot in
                         Toggle(isOn: Binding(
@@ -39,35 +40,35 @@ struct SettingsView: View {
                         Button(L("iPhoneの通知設定へ")) {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { launch(url) }
                         }
-                    } else if !selections.isEmpty || reminders.status == .unavailable {
+                    } else if reminders.status.warning != nil {
                         Button(L("予約を確認し直す")) { Task { await reminders.update(selections, ask: true) } }
                             .disabled(reminders.busy)
                             .accessibilityIdentifier("retry-notifications")
                     }
                 } header: { Text(L("お題の通知")).font(.seedSubheadlineBold) } footer: {
-                    Text(verbatim: reminders.status.message).font(.seedFootnote).accessibilityIdentifier("notification-status")
+                    if let warning = reminders.status.warning {
+                        Text(verbatim: warning).font(.seedFootnote).accessibilityIdentifier("notification-status")
+                    }
                 }
                 Section {
-                    if #available(iOS 18, *) {
-                        NavigationLink(L("翻訳の例")) { SampleViewContent() }
-                    }
                     NavigationLink(L("ブロックと非表示")) { BlockedList() }
-                    NavigationLink(L("遊び方と公開範囲")) { AboutView() }
+                    NavigationLink(L("遊び方と公開範囲")) { AboutView(version: version) }
                     Link(L("プライバシー"), destination: WorldAPI.origin.appending(path: "privacy"))
                 }
                 Section {
-                    if model.journal.usesWorld || publicIdentity {
-                        eraseButton(.world)
+                    DisclosureGroup(L("データの削除"), isExpanded: $showDeletion) {
+                        if model.journal.usesWorld || publicIdentity {
+                            eraseButton(.world)
+                        }
+                        if hasLegacy { eraseButton(.legacy) }
+                        eraseButton(.all)
                     }
-                    if hasLegacy {
-                        eraseButton(.legacy)
-                    }
-                    eraseButton(.all)
                     if let errorText { ErrorNote(text: errorText) }
-                } header: { Text(L("データの削除")).font(.seedSubheadlineBold) } footer: {
-                    Text(L("アプリを削除すると端末の記録は消えます。公開した投稿は先にここで削除してください。")).font(.seedFootnote)
+                } footer: {
+                    if showDeletion {
+                        Text(L("アプリを削除すると端末の記録は消えます。公開した投稿は先にここで削除してください。")).font(.seedFootnote)
+                    }
                 }
-                LabeledContent(L("写真でひとこと"), value: version).foregroundStyle(.secondary)
             }
             .font(.seedBody)
             .scrollContentBackground(.hidden)
@@ -171,8 +172,14 @@ private struct BlockedList: View {
 }
 
 private struct AboutView: View {
+    let version: String
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if #available(iOS 18, *) {
+                NavigationLink(L("翻訳の例")) { SampleViewContent() }
+                    .frame(minHeight: 44)
+            }
             Text(L("お題")).font(.seedHeadline)
             Text(L("写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。"))
             Text(L("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。"))
@@ -186,6 +193,7 @@ private struct AboutView: View {
             Text(L("「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
             Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
             Text(L("問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。"))
+            LabeledContent(L("写真でひとこと"), value: version).font(.seedFootnote).foregroundStyle(.secondary)
         }
         .pageScroll()
         .navigationTitle(L("遊び方と公開範囲"))

@@ -11,32 +11,34 @@ struct TodayView: View {
     }
 
     private func content(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 12) {
-            PageTitle(title: L("写真でひとこと"), brand: true)
-            if model.topic.release <= model.current {
-                DateLine(topic: model.topic, now: model.current) { model.topic = $0 }
-                PlayView(topic: model.topic, home: true, compact: compact)
+        let available = model.topic.release <= model.current
+        return VStack(alignment: .leading, spacing: compact ? 6 : 12) {
+            HStack(spacing: 12) {
+                if available {
+                    DateLine(topic: model.topic, now: model.current) { model.topic = $0 }
+                } else {
+                    Text(Problem.future.localizedDescription)
+                    Spacer()
+                }
+                PageMenu {
+                    if available {
+                        if let latest = Topic.latest(at: model.current), latest.day != model.topic.day {
+                            Button(L("最新のお題に戻る"), systemImage: "arrow.uturn.backward") { model.topic = latest }
+                        }
+                        Button(L("今週のお題を選ぶ"), systemImage: "photo.stack") { model.page = .weekly }
+                            .accessibilityIdentifier("weekly")
+                        if model.topic != CaptionExample.topic, CaptionExample.topic.release <= model.current {
+                            Button(L("作例のあるお題"), systemImage: "text.bubble") { model.receive(.prompt(CaptionExample.topic)) }
+                                .accessibilityIdentifier("practice-today")
+                        }
+                        SharePrompt(topic: model.topic)
+                    }
+                }
+            }
+            if available {
+                PlayView(topic: model.topic, compact: compact)
                     .id(model.topic)
                     .transition(reduce ? .identity : .opacity)
-                Divider()
-                Button { model.page = .weekly } label: {
-                    Label(L("今週のお題を選ぶ"), systemImage: "photo.stack")
-                        .font(.seedSubheadline).frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .accessibilityIdentifier("weekly")
-                if model.topic != CaptionExample.topic, CaptionExample.topic.release <= model.current {
-                    Button { model.receive(.prompt(CaptionExample.topic)) } label: {
-                        Label(L("作例のあるお題"), systemImage: "text.bubble")
-                            .font(.seedSubheadline).frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .accessibilityIdentifier("practice-today")
-                }
-                if let latest = Topic.latest(at: model.current), latest.day != model.topic.day {
-                    Button(L("最新のお題に戻る")) { model.topic = latest }
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-            } else {
-                Text(Problem.future.localizedDescription)
             }
         }
         .pageScroll()
@@ -49,7 +51,6 @@ struct TodayView: View {
 struct PlayView: View {
     @Environment(Notebook.self) private var model
     let topic: Topic
-    var home = false
     var compact = false
     var initialRecordID: String?
     @State private var selectedID: String?
@@ -67,36 +68,25 @@ struct PlayView: View {
         VStack(alignment: .leading, spacing: 0) {
             CaptionPhoto(topic: topic)
             if let record {
-                HStack {
-                    if answers.count > 1 {
-                        Menu {
-                            ForEach(answers) { item in
-                                Button {
-                                    selectedID = item.id
-                                } label: {
-                                    if item.id == record.id {
-                                        Label(item.text, systemImage: "checkmark")
-                                    } else {
-                                        Text(verbatim: item.text)
-                                    }
+                if answers.count > 1 {
+                    Menu {
+                        ForEach(answers) { item in
+                            Button {
+                                selectedID = item.id
+                            } label: {
+                                if item.id == record.id {
+                                    Label(item.text, systemImage: "checkmark")
+                                } else {
+                                    Text(verbatim: item.text)
                                 }
                             }
-                        } label: {
-                            Label(L("%ld件", answers.count), systemImage: "list.bullet")
-                                .frame(minHeight: 44)
                         }
-                        .accessibilityIdentifier("choose-answer")
-                    }
-                    Spacer(minLength: 0)
-                    Button { model.compose(topic) } label: {
-                        Label(hasDraft ? L("下書きのつづき") : L("もうひとこと書く"), systemImage: "square.and.pencil")
+                    } label: {
+                        Label(L("%ld件", answers.count), systemImage: "list.bullet")
                             .frame(minHeight: 44)
                     }
-                    .disabled(model.working)
-                    .accessibilityIdentifier("write-again")
+                    .accessibilityIdentifier("choose-answer")
                 }
-                .font(.seedSubheadline)
-                .foregroundStyle(Color.accentInk)
                 Text(verbatim: record.text)
                     .font(.seedTitle2)
                     .multilineTextAlignment(.center)
@@ -107,18 +97,12 @@ struct PlayView: View {
                 Divider()
                 saved(record)
             } else {
-                HStack(spacing: 8) {
-                    Text(verbatim: "No. " + topic.cardNumber)
-                        .font(.seedCaption.monospacedDigit())
-                    if topic.repeated { Text(L("再挑戦")).font(.seedCaptionBold) }
-                    Spacer()
-                    Text(L("AI生成写真")).font(.seedCaption)
+                if topic.repeated {
+                    Text(L("再挑戦")).font(.seedCaptionBold).foregroundStyle(Color.softInk)
+                        .padding(.top, 10)
                 }
-                .foregroundStyle(Color.softInk)
-                .padding(.top, 10)
-                .padding(.bottom, 17)
                 if let draft, !draft.clean.isEmpty {
-                    Text(verbatim: draft).lineLimit(2).font(.seedBody).padding(.bottom, 12)
+                    Text(verbatim: draft).lineLimit(2).font(.seedBody).padding(.top, 12)
                 }
                 Button {
                     model.compose(topic)
@@ -127,6 +111,7 @@ struct PlayView: View {
                 }
                 .buttonStyle(Press())
                 .accessibilityIdentifier("write")
+                .padding(.top, compact ? 12 : 18)
             }
             if let errorText { ErrorNote(text: errorText).padding(.vertical, 8) }
             if topic == CaptionExample.topic, record != nil {
@@ -157,33 +142,6 @@ struct PlayView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("see-world")
                 .padding(.top, compact ? 0 : 6)
-            } else if let record {
-                Button { model.page = .visibility(record.id) } label: {
-                    HStack(spacing: 7) {
-                        Label(record.publication == nil && record.deliveries.isEmpty ? L("公開すると、このお題の投稿が読めます") : L("公開状態を確認"), systemImage: "lock")
-                        Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
-                    }
-                    .font(.seedSubheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(model.working)
-                .accessibilityIdentifier("world-visibility")
-            } else {
-                Label(hasDraft ? L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。") : L("公開すると、このお題の投稿が読めます"), systemImage: "lock")
-                    .font(.seedFootnote).foregroundStyle(Color.softInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .accessibilityIdentifier("answer-first")
-            }
-            if home, topic == Topic.latest(at: model.current), record == nil {
-                let next = Topic.next(at: model.current)
-                Text(L("次のお題は%@", next.time))
-                    .font(.seedFootnote).foregroundStyle(Color.softInk)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
             }
         }
         .onAppear { model.appeared(topic) }
@@ -217,42 +175,35 @@ struct PlayView: View {
         }
     }
 
-    @ViewBuilder private func saved(_ record: Record) -> some View {
+    private func saved(_ record: Record) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 scope(record).fixedSize()
                 Spacer(minLength: 0)
-                duration(record).fixedSize()
-                more(record)
+                actions(record)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    scope(record)
-                    Spacer()
-                    more(record)
-                }
-                duration(record)
+            VStack(alignment: .leading, spacing: 0) {
+                scope(record)
+                HStack(spacing: 6) { actions(record) }
             }
         }
         .padding(.vertical, compact ? 2 : 9)
-        if copied {
-            Text(L("共有文をコピーしました")).font(.seedFootnote).padding(.bottom, 10)
-                .task {
-                    try? await Task.sleep(for: .seconds(3))
-                    copied = false
-                }
-        }
-        Button { model.share(record) } label: {
-            Label(L("ひとこと付きで共有"), systemImage: "square.and.arrow.up")
-        }
-        .buttonStyle(Press())
-        .accessibilityIdentifier("share-record")
-        .accessibilityHint(L("写真とひとことを1枚にして、共有先を選びます。"))
     }
 
-    private func duration(_ record: Record) -> some View {
-        Text(verbatim: L("AI生成写真") + "  ·  " + L("考えた時間 %@", record.seconds.thinkingTime))
-            .font(.seedFootnote.monospacedDigit()).foregroundStyle(Color.softInk)
+    @ViewBuilder private func actions(_ record: Record) -> some View {
+        Button { model.compose(topic) } label: {
+            Label(hasDraft ? L("下書きのつづき") : L("もうひとこと書く"), systemImage: hasDraft ? "pencil.line" : "square.and.pencil")
+                .labelStyle(.iconOnly).frame(width: 44, height: 44)
+        }
+        .disabled(model.working)
+        .accessibilityIdentifier("write-again")
+        Button { model.share(record) } label: {
+            Label(L("ひとこと付きで共有"), systemImage: "square.and.arrow.up")
+                .labelStyle(.iconOnly).frame(width: 44, height: 44)
+        }
+        .accessibilityIdentifier("share-record")
+        .accessibilityHint(L("写真とひとことを1枚にして、共有先を選びます。"))
+        more(record)
     }
 
     private func scope(_ record: Record) -> some View {
@@ -274,6 +225,7 @@ struct PlayView: View {
 
     private func more(_ record: Record) -> some View {
         Menu {
+            Text(L("考えた時間 %@", record.seconds.thinkingTime))
             Button {
                 UIPasteboard.general.string = SocialPost.body(for: record)
                 copied = true
@@ -285,14 +237,20 @@ struct PlayView: View {
                 Label(L("ひとことを削除"), systemImage: "trash")
             }.accessibilityIdentifier("delete-record")
         } label: {
-            Image(systemName: "ellipsis")
+            Image(systemName: copied ? "checkmark" : "ellipsis")
                 .font(.system(size: 18, weight: .medium))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .tint(Color.ink)
         .disabled(model.working)
         .accessibilityLabel(L("ひとことの操作"))
+        .accessibilityValue(copied ? L("共有文をコピーしました") : "")
         .accessibilityIdentifier("more-record")
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(3))
+            copied = false
+        }
         .padding(.trailing, -8)
     }
 }

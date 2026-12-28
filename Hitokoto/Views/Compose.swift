@@ -68,7 +68,6 @@ struct Composer: View {
                 }
             }
             .canvas()
-            .navigationTitle(topic.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -110,7 +109,9 @@ struct Composer: View {
             if saved {
                 Button(L("閉じる")) { dismiss() }.buttonStyle(Press())
             } else {
-                characterCount
+                if text.clean.count >= CaptionLimit.characters - 10 || (publish && rejection != nil) {
+                    characterCount
+                }
                 audience
                 if publish, let rejection {
                     ErrorNote(text: rejection)
@@ -142,10 +143,6 @@ struct Composer: View {
                 Text(L("「自分だけ」に切り替えると保存できます"))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("private-save-hint")
-            } else if !text.clean.isEmpty, !draftFailed, !submitting, model.journal.drafts[topic.id] == text {
-                Text(L("閉じても下書きが残ります"))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("draft-saved")
             }
             Spacer(minLength: 0)
             if count <= CaptionLimit.characters || !type.isAccessibilitySize {
@@ -241,7 +238,7 @@ struct VisibilitySheet: View {
                         }
                     } else if let link = record.publication {
                         let needsCheck = link.state == .visible && !model.timeline.showsPublished(record)
-                        Text(status(needsCheck ? .pending : link.state, record: record)).font(.seedSubheadline).foregroundStyle(Color.softInk)
+                        Text(status(needsCheck ? .pending : link.state)).font(.seedSubheadline).foregroundStyle(Color.softInk)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if link.state != .visible || needsCheck {
                             Button(L("公開状態を確認")) { run(close: false) { try await model.check(record) } }
@@ -277,9 +274,9 @@ struct VisibilitySheet: View {
         }
     }
 
-    private func status(_ state: Publication.State, record: Record) -> String {
+    private func status(_ state: Publication.State) -> String {
         switch state {
-        case .visible: model.journal.isLastPublished(record) ? L("公開中です。公開を取り消すと、このお題の投稿は読めなくなります。") : L("公開中")
+        case .visible: L("公開中")
         case .held: L("この投稿は公開を停止しています。")
         case .pending: L("公開できたか分かりません。今のままでも公開を取り消せます。")
         case .removing: L("公開を取り消せたか分かりません。")

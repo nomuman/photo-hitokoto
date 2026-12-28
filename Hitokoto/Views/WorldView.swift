@@ -38,19 +38,25 @@ struct WorldView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    PageTitle(title: title).id("top")
+                    if timeline.filter != nil || timeline.shelf == .responses || timeline.shelf == .portfolio {
+                        PageTitle(title: title).id("top")
+                    }
                     if let locked {
                         if timeline.filter != nil {
                             photo(locked)
                         } else if locked.release <= model.current {
-                            DateLine(topic: locked, now: model.current) { model.topic = $0 }
+                            HStack(spacing: 12) {
+                                DateLine(topic: locked, now: model.current) { model.topic = $0 }
+                                SettingsButton()
+                            }
+                            .id("top")
+                            .padding(.bottom, 12)
                             CaptionPhoto(topic: locked)
                                 .onChange(of: locked, initial: true) { _, topic in model.appeared(topic) }
                             publishFirst(locked)
                         } else {
                             Text(Problem.future.localizedDescription)
                         }
-                        practice
                     } else {
                         reading
                     }
@@ -90,7 +96,13 @@ struct WorldView: View {
                 allPhotos
             }
         } else {
-            Shelves().padding(.bottom, 10)
+            HStack(spacing: 12) {
+                Shelves()
+                Spacer(minLength: 0)
+                SettingsButton()
+            }
+            .id("top")
+            .padding(.bottom, 10)
         }
         if picks {
             ForEach(timeline.weekly) { topic in
@@ -148,11 +160,6 @@ struct WorldView: View {
                 answeredPhotos
             }
             if picks { practice }
-        }
-        if picks && !rows.isEmpty && !examples {
-            Button(L("新着を読む")) { model.showShelf(.latest) }
-                .buttonStyle(Press()).padding(.top, 20)
-                .accessibilityIdentifier("continue-reading")
         }
     }
 
@@ -249,6 +256,7 @@ struct WorldView: View {
             .disabled(model.working)
             .accessibilityIdentifier("answer-world-\(topic.id)")
         SharePrompt(topic: topic)
+            .labelStyle(.iconOnly)
             .frame(maxWidth: .infinity)
     }
 
@@ -487,7 +495,6 @@ private struct TopicHeading: View {
                     Text(verbatim: topic.title)
                     Spacer()
                     if topic.repeated { Text(L("再挑戦")) }
-                    Text(verbatim: "No. " + topic.cardNumber)
                     Image(systemName: "chevron.forward").font(.caption2)
                 }
                 .font(.seedSubheadline).foregroundStyle(Color.softInk)
@@ -581,8 +588,6 @@ private struct WorldRow: View {
                     .symbolEffect(.bounce, value: post.reacted && !reduce)
                 if post.reacted || post.mine {
                     if post.laughs > 0 { Text(verbatim: String(post.laughs)).monospacedDigit() }
-                } else {
-                    Text(L("笑った"))
                 }
             }
             .font(.seedSubheadline)

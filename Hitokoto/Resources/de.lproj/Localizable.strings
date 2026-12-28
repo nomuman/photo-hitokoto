@@ -26,11 +26,8 @@
 "通信できません。接続を確認し、もう一度お試しください。" = "Keine Verbindung. Prüfe das Netz und versuche es erneut.";
 "朝" = "Morgens";
 "夕" = "Abends";
-"通知はオフです。" = "Mitteilungen sind aus.";
-"予約を確認中…" = "Mitteilungen werden geprüft…";
 "iPhoneの設定で通知を許可してください。" = "Erlaube Mitteilungen in den iPhone-Einstellungen.";
 "予約を確認できませんでした。" = "Der Zeitplan konnte nicht geprüft werden. Wähle „Zeitplan aktualisieren“.";
-"%@まで%ld件を予約済み。" = "Bis %@ sind %ld Mitteilungen geplant.";
 "一部は写真なしで届きます。" = "Einige Mitteilungen kommen ohne Foto.";
 "%ld件中%ld件の予約を確認しました。" = "Von %ld Mitteilungen sind %ld eingeplant. Wähle „Zeitplan aktualisieren“.";
 "お題が届きました" = "Neues Foto";
@@ -91,11 +88,9 @@
 "写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Zweimal täglich bekommen alle dasselbe Foto aus einer Auswahl von 64 KI-Bildern. Du kannst mehrere Beiträge mit je bis zu 60 Zeichen schreiben.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Texte und Entwürfe werden auf diesem iPhone gespeichert. Die Zeit vom ersten Öffnen des Fotos bis zum Speichern zählt auch dann weiter, wenn du die App schließt.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Melde Beiträge über „…“. Für Hilfe sende Feedback über TestFlight.";
-"AI生成写真" = "KI-Foto";
 "写真を読み込めません" = "Foto nicht verfügbar";
 "ダブルタップで拡大" = "Öffnet das Foto in Großansicht";
 "最新のお題に戻る" = "Zum neuesten Foto";
-"次のお題は%@" = "Nächstes Foto um %@";
 "このひとことを削除しますか？" = "Diesen Bildtext löschen?";
 "このiPhoneから削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。" = "Der Text wird endgültig von diesem iPhone gelöscht. Bilder und Texte, die du in anderen Apps geteilt hast, bleiben dort erhalten.";
 "このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。" = "Der gespeicherte Text auf diesem iPhone und der Beitrag werden endgültig gelöscht. Du kannst die anderen Beiträge zu diesem Foto nicht mehr lesen. In anderen Apps geteilte Bilder und Texte bleiben dort erhalten.";
@@ -200,7 +195,6 @@
 "操作を受け付けられませんでした。画面を開き直してください。" = "Die Anfrage konnte nicht ausgeführt werden. Öffne diese Ansicht noch einmal.";
 "おすすめ" = "Tipps";
 "新着" = "Neu";
-"新着を読む" = "Neue Beiträge lesen";
 "別の答え" = "Andere Beiträge lesen";
 "この写真で書く" = "Selbst schreiben";
 "再挑戦" = "Neue Runde";
@@ -216,7 +210,6 @@
 "共有文をコピー" = "Text zum Teilen kopieren";
 "共有文をコピーしました" = "Text kopiert";
 "起動時におすすめを開く" = "Mit Tipps starten";
-"公開中のひとことがあるときに、おすすめから始めます。" = "Mit Empfehlungen starten, wenn du einen veröffentlichten Beitrag hast.";
 "「笑った」を押した作品が並びます。" = "Hier siehst du Beiträge und Beispiele, auf die du reagiert hast.";
 "届いた笑い" = "Erhaltene Reaktionen";
 "最初の「笑った」が届きました" = "Erste Reaktion auf diesen Beitrag";
@@ -240,15 +233,12 @@
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Deine Beiträge, Auswahl, dein Anzeigename, deine Reaktionen, Stimmen und Meldungen werden gelöscht. Blockierungen werden aufgehoben und Beiträge wieder eingeblendet. Gespeicherte Texte und Entwürfe bleiben auf diesem iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Lacher vor 21 Uhr in Japan entscheiden über die besten Beiträge pro Foto und Tag.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Wähle bis Freitag um 9 Uhr (japanischer Zeit) ein Foto für die Tipps. Wer abgestimmt hat, wird nicht angezeigt.";
-"投票しました。お題が出たら、自分のひとことを公開するとみんなの答えが読めます。" = "Deine Stimme zählt. Sobald das Foto erscheint, kannst du die anderen Beiträge dazu lesen, solange dein eigener veröffentlicht ist.";
 "今週の投票は終わりました。" = "Die Abstimmung dieser Woche ist beendet.";
 "みんなが選んだお題" = "Publikumswahl";
 "答えが届きました" = "Andere haben schon gepostet";
 "ほかの答えはまだありません" = "Noch keine weiteren Antworten";
 "戻る" = "Zurück";
 "このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Nur wer selbst einen Beitrag zu diesem Foto online hat, kann deinen lesen. Dein Beitrag ist zunächst anonym.";
-"公開中です。公開を取り消すと、このお題の投稿は読めなくなります。" = "Wenn du deinen Beitrag zurückziehst, siehst du die anderen Antworten zu diesem Foto nicht mehr. Dein Text bleibt auf diesem iPhone.";
-"公開すると、このお題の投稿が読めます" = "Veröffentliche deinen Text, um die anderen zu diesem Foto zu lesen";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Du kannst die anderen Beiträge zu einem Foto nur lesen, solange dein eigener Beitrag dazu veröffentlicht ist.";
 "公開範囲を選ぶ" = "Sichtbarkeit wählen";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Zum Veröffentlichen brauchst du ein iPhone mit Unterstützung für Apple Intelligence.";
@@ -259,7 +249,6 @@
 "「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。" = "Dieses iPhone prüft deinen Text nur, wenn du „Veröffentlichen“ wählst. Wenn KI verfügbar ist, sucht sie nach persönlichen Daten, Beleidigungen, sexuell expliziten Inhalten und Werbung.";
 "作例を読む" = "Beispiele lesen";
 "同じお題の投稿者" = "Wer mitmacht";
-"閉じても下書きが残ります" = "Entwurf gespeichert";
 "公開を取り消せたか分かりません。" = "Ob der Beitrag zurückgezogen wurde, ist unklar.";
 "投稿一覧を見る" = "Zur Beitragsliste";
 "このお題には、まだほかの投稿がありません" = "Noch keine weiteren Beiträge zu diesem Foto";
