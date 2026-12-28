@@ -4,6 +4,23 @@ struct WorldView: View {
     @Environment(Notebook.self) private var model
     @Environment(\.scenePhase) private var phase
     private var timeline: Timeline { model.timeline }
+    private var picks: Bool { timeline.shelf == .picks }
+
+    private var title: String {
+        switch timeline.shelf {
+        case .responses: L("届いた笑い")
+        case .portfolio: L("代表作")
+        default: L("世界のひとこと")
+        }
+    }
+
+    private var visible: [WorldPost] {
+        let rows = timeline.posts.filter { $0.visible(in: model.journal) }
+        if let read = timeline.alreadyRead { return rows.filter { $0.id != read && !$0.mine } }
+        guard picks else { return rows }
+        var seen = Set<Topic>()
+        return Array(rows.filter { row in row.topic.map { seen.insert($0).inserted } ?? false }.prefix(3))
+    }
 
     private var readID: Int? {
         guard model.tab == .world, timeline.canRead(in: model.journal) else { return nil }
@@ -12,37 +29,35 @@ struct WorldView: View {
         return timeline.refreshID
     }
 
+    private var locked: Topic? {
+        if let target = timeline.filter, !model.journal.hasPublishedAnswer(for: target) || timeline.lockedTopics.contains(target) { return target }
+        return timeline.canRead(in: model.journal) ? nil : model.topic
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    PageTitle(title: L("世界のひとこと")).id("top").padding(.bottom, 18)
-                    if let target = timeline.filter {
-                        HStack {
-                            Text(verbatim: target.title).font(.subheadline)
-                            Spacer()
-                            Button(L("すべてのお題")) { model.showWorld(nil) }
-                                .font(.subheadline.weight(.medium)).frame(minHeight: 44)
-                                .accessibilityIdentifier("all-photos")
+                    PageTitle(title: title).id("top")
+                    if let locked {
+                        if timeline.filter != nil {
+                            photo(locked)
+                        } else if locked.release <= model.current {
+                            DateLine(topic: locked, now: model.current) { model.topic = $0 }
+                            CaptionPhoto(topic: locked)
+                                .onChange(of: locked, initial: true) { _, topic in model.appeared(topic) }
+                            publishFirst(locked)
+                        } else {
+                            Text(Problem.future.localizedDescription)
                         }
-                        CaptionPhoto(topic: target)
-                    }
-                    if let target = timeline.filter, !model.journal.hasPublishedAnswer(for: target) || timeline.lockedTopics.contains(target) {
-                        publishFirst(target)
-                    } else if timeline.canRead(in: model.journal) {
-                        feed
-                    } else if model.topic.release <= model.current {
-                        DateLine(topic: model.topic, now: model.current) { model.topic = $0 }
-                        CaptionPhoto(topic: model.topic)
-                            .onChange(of: model.topic, initial: true) { _, topic in model.appeared(topic) }
-                        publishFirst(model.topic)
+                        practice
                     } else {
-                        Text(Problem.future.localizedDescription)
+                        reading
                     }
                 }
                 .columns()
             }
-            .onChange(of: timeline.filter) { _, _ in proxy.scrollTo("top", anchor: .top) }
+            .onChange(of: timeline.refreshID) { _, _ in proxy.scrollTo("top", anchor: .top) }
             .refreshable { await model.loadWorld(force: true) }
             .canvas()
         }
@@ -56,48 +71,152 @@ struct WorldView: View {
         }
     }
 
-    @ViewBuilder private var feed: some View {
-        let rows = timeline.posts.filter { $0.visible(in: model.journal) }
-        ForEach(Array(rows.enumerated()), id: \.element.id) { index, post in
-            if timeline.filter == nil, let topic = post.topic, index == 0 || rows[index - 1].topic != topic {
-                TopicHeading(topic: topic).padding(.top, index == 0 ? 0 : 26)
+    @ViewBuilder private var reading: some View {
+        let rows = visible
+        let practiceAvailable = model.journal.hasPublishedAnswer(for: CaptionExample.topic) &&
+            !timeline.lockedTopics.contains(CaptionExample.topic)
+        let local = practiceAvailable ? CaptionExamples.saved(in: model.journal) : []
+        let examples = practiceAvailable && (picks || timeline.filter == CaptionExample.topic) &&
+            rows.allSatisfy(\.mine) && timeline.next == nil && timeline.alreadyRead == nil
+        if let target = timeline.filter {
+            photo(target, showImage: !examples)
+        } else if timeline.shelf == .portfolio || timeline.shelf == .responses {
+            HStack {
+                backButton
+                if timeline.shelf == .portfolio, let pen = rows.first?.pen {
+                    Text(verbatim: pen).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                }
+                allPhotos
+            }
+        } else {
+            Shelves().padding(.bottom, 10)
+        }
+        if picks {
+            ForEach(timeline.weekly) { topic in
+                promptLink(topic, title: L("みんなが選んだお題"))
+            }
+        }
+        if examples { CaptionExamples() }
+        if timeline.shelf == .liked, !local.isEmpty {
+            CaptionExamples(favorites: local)
+        }
+        ForEach(Array((examples && picks ? [] : rows).enumerated()), id: \.element.id) { index, post in
+            if timeline.filter == nil, let topic = post.topic,
+               picks || index == 0 || rows[index - 1].topic != topic {
+                TopicHeading(topic: topic).padding(.top, index == 0 ? 0 : 22)
             }
             WorldRow(post: post)
+                .onAppear { if timeline.shelf == .responses { model.markSeen(post) } }
+            if picks, let topic = post.topic {
+                PromptActions(topic: topic) { model.showWorld(topic, after: post) }
+            }
             Divider()
         }
-        if !timeline.lockedTopics.isEmpty {
+        let prompts = timeline.lockedTopics.filter { !timeline.weekly.contains($0) }
+        if !prompts.isEmpty {
             lockedHint
-            ForEach(timeline.lockedTopics) { topic in
-                Button { openPrompt(topic) } label: {
-                    HStack(spacing: 14) {
-                        TopicImage(topic: topic).frame(width: 84)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(verbatim: topic.title).font(.caption).foregroundStyle(Color.softInk)
-                            Text(actionTitle(topic)).font(.subheadline.weight(.semibold))
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.forward").font(.caption).foregroundStyle(Color.softInk)
-                    }
-                    .padding(.vertical, 12).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(model.working)
-                .accessibilityIdentifier("answer-world-\(topic.id)")
+            ForEach(prompts) { topic in
+                lockedPhoto(topic)
                 Divider()
             }
         }
         if timeline.loading {
-            ProgressView().frame(maxWidth: .infinity).padding(30)
+            ProgressView().frame(maxWidth: .infinity).padding(18)
         } else if let failure = timeline.error {
-            ErrorNote(text: failure).padding(.top, 23)
+            ErrorNote(text: failure).padding(.top, 12)
             Button(L("もう一度読む")) { Task { await model.loadWorld(more: timeline.next != nil, force: true) } }
                 .frame(minHeight: 50).accessibilityIdentifier("retry-page")
-        } else if timeline.next != nil {
+        } else if !picks && timeline.next != nil {
+            if rows.isEmpty && timeline.lockedTopics.isEmpty {
+                Text(emptyMessage)
+                    .font(.subheadline).foregroundStyle(Color.softInk).padding(.top, 12)
+            }
             Button(L("もっと見る")) { Task { await model.loadWorld(more: true) } }
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .accessibilityIdentifier("next-page")
-        } else if rows.isEmpty && timeline.lockedTopics.isEmpty {
+        } else if rows.isEmpty && timeline.lockedTopics.isEmpty && !examples && (timeline.shelf != .liked || local.isEmpty) {
             empty
+        }
+        if rows.isEmpty && !examples && !timeline.loading {
+            if picks || (timeline.shelf == .latest && timeline.onlyOtherTopics) {
+                answeredPhotos
+            }
+            if picks { practice }
+        }
+        if picks && !rows.isEmpty && !examples {
+            Button(L("新着を読む")) { model.showShelf(.latest) }
+                .buttonStyle(Press()).padding(.top, 20)
+                .accessibilityIdentifier("continue-reading")
+        }
+    }
+
+    @ViewBuilder private var practice: some View {
+        let topic = CaptionExample.topic
+        if !model.journal.hasPublishedAnswer(for: topic), topic != locked, !timeline.lockedTopics.contains(topic), topic.release <= model.current {
+            promptLink(topic, title: L("作例のあるお題"), inJournal: true)
+                .accessibilityIdentifier("practice")
+        }
+    }
+
+    private var answeredPhotos: some View {
+        let answered = model.journal.published.map(\.topic).filter { !timeline.lockedTopics.contains($0) }.sorted { $0.number > $1.number }
+        return ForEach(answered.prefix(3)) { topic in
+            promptLink(topic, title: topic.title)
+                .accessibilityIdentifier("answered-\(topic.id)")
+        }
+    }
+
+    private func promptLink(_ topic: Topic, title: String, inJournal: Bool = false) -> some View {
+        Button {
+            if inJournal { model.receive(.prompt(topic)) }
+            else { model.showWorld(topic) }
+        } label: {
+            HStack(spacing: 12) {
+                TopicImage(topic: topic).frame(width: 74)
+                Text(verbatim: title).font(.subheadline.weight(.medium))
+                Spacer()
+                Image(systemName: "chevron.forward").font(.caption)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain).padding(.vertical, 9)
+    }
+
+    @ViewBuilder private var backButton: some View {
+        if model.canReturnToReading {
+            Button { model.returnToReading() } label: {
+                Image(systemName: "chevron.backward").frame(width: 44, height: 44)
+            }
+            .accessibilityIdentifier("reader-back")
+            .accessibilityLabel(L("戻る"))
+            .padding(.leading, -9)
+        }
+    }
+
+    private var allPhotos: some View {
+        Button(L("すべてのお題")) { model.showWorld(nil) }
+            .font(.subheadline.weight(.medium)).frame(minHeight: 44)
+            .accessibilityIdentifier("all-photos")
+    }
+
+    @ViewBuilder private func photo(_ topic: Topic, showImage: Bool = true) -> some View {
+        HStack {
+            backButton
+            Text(verbatim: topic.title).font(.subheadline)
+            Spacer()
+            allPhotos
+        }.frame(minHeight: 44)
+        if showImage {
+            CaptionPhoto(topic: topic)
+            if model.journal.hasPublishedAnswer(for: topic) && !timeline.lockedTopics.contains(topic) {
+                HStack {
+                    AnswerAction(topic: topic)
+                    Spacer()
+                    SharePrompt(topic: topic)
+                }
+            } else {
+                publishFirst(topic)
+            }
+            Divider()
         }
     }
 
@@ -115,6 +234,8 @@ struct WorldView: View {
             .buttonStyle(Press())
             .disabled(model.working)
             .accessibilityIdentifier("answer-world-\(topic.id)")
+        SharePrompt(topic: topic)
+            .frame(maxWidth: .infinity)
     }
 
     private func actionTitle(_ topic: Topic) -> String {
@@ -125,8 +246,29 @@ struct WorldView: View {
     }
 
     private func openPrompt(_ topic: Topic) {
-        model.appeared(topic)
-        model.page = model.journal.records[topic.id] == nil ? .compose(topic) : .visibility(topic)
+        if model.journal.records[topic.id] == nil {
+            model.compose(topic)
+        } else {
+            model.page = .visibility(topic)
+        }
+    }
+
+    private func lockedPhoto(_ topic: Topic) -> some View {
+        Button { openPrompt(topic) } label: {
+            HStack(spacing: 14) {
+                TopicImage(topic: topic).frame(width: 84)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(verbatim: topic.title).font(.caption).foregroundStyle(Color.softInk)
+                    Text(actionTitle(topic)).font(.subheadline.weight(.semibold))
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward").font(.caption).foregroundStyle(Color.softInk)
+            }
+            .padding(.vertical, 12).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.working)
+        .accessibilityIdentifier("answer-world-\(topic.id)")
     }
 
     private var empty: some View {
@@ -134,16 +276,169 @@ struct WorldView: View {
             if timeline.filter == nil {
                 Image("Print").resizable().scaledToFit().frame(maxHeight: 132).accessibilityHidden(true)
             }
-            Text(timeline.posts.isEmpty ? L("まだ投稿はありません") : L("表示できる投稿はありません"))
-                .font(.headline).accessibilityIdentifier("empty-world")
-            if #available(iOS 18, *) {
+            Text(emptyMessage).font(.headline).accessibilityIdentifier("empty-world")
+            if #available(iOS 18, *), timeline.shelf == .latest {
                 Button(L("翻訳の例を見る")) { model.page = .sample }
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("sample")
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, timeline.filter == nil ? 60 : 30)
+        .padding(.top, timeline.filter == nil ? 42 : 24)
+    }
+
+    private var emptyMessage: String {
+        if timeline.alreadyRead != nil { return L("ほかの答えはまだありません") }
+        if !timeline.posts.isEmpty { return L("表示できる投稿はありません") }
+        if timeline.onlyOtherTopics { return L("このページに読める投稿はありません。") }
+        switch timeline.shelf {
+        case .liked: return L("「笑った」を押した作品が並びます。")
+        case .responses: return L("あなたの作品に届いた「笑った」が並びます。")
+        default: return L("まだ投稿はありません")
+        }
+    }
+}
+
+private struct Shelves: View {
+    @Environment(Notebook.self) private var model
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 22) { buttons }.fixedSize(horizontal: true, vertical: false)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 22) { buttons }
+            }
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        item(.picks, L("おすすめ"))
+        item(.latest, L("新着"))
+        item(.liked, L("笑った"))
+    }
+
+    private func item(_ shelf: Shelf, _ label: String) -> some View {
+        let chosen = model.timeline.shelf == shelf
+        return Button { model.showShelf(shelf) } label: {
+            Text(label)
+                .font(.subheadline.weight(chosen ? .bold : .regular))
+                .foregroundStyle(chosen ? Color.ink : Color.softInk)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+                .overlay(alignment: .bottom) {
+                    if chosen { Rectangle().fill(Color.stamp).frame(height: 2).padding(.bottom, 3) }
+                }
+        }
+        .accessibilityIdentifier("shelf-" + shelf.rawValue)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .buttonStyle(.plain)
+    }
+}
+
+private struct AnswerAction: View {
+    @Environment(Notebook.self) private var model
+    let topic: Topic
+
+    var body: some View {
+        Button { model.receive(.prompt(topic)) } label: {
+            Label(L("自分の答えを見る"), systemImage: "book")
+                .font(.subheadline.weight(.medium))
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("my-answer-\(topic.id)")
+    }
+}
+
+private struct PromptActions: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let topic: Topic
+    let next: () -> Void
+
+    var body: some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                                              : AnyLayout(HStackLayout(spacing: 20))
+        layout {
+            Button(action: next) {
+                Label(L("別の答え"), systemImage: "arrow.triangle.2.circlepath")
+                    .font(.subheadline.weight(.medium))
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("more-answers-" + topic.id)
+            AnswerAction(topic: topic)
+        }
+        .padding(.bottom, 8)
+    }
+}
+
+struct CaptionExamples: View {
+    @Environment(Notebook.self) private var model
+    @State private var index = 0
+    var favorites = [CaptionExample]()
+    var inJournal = false
+
+    static func saved(in journal: Journal) -> [CaptionExample] {
+        CaptionExample.allCases.filter { journal.favoriteExamples?.contains($0.key) == true }
+    }
+
+    var body: some View {
+        let topic = CaptionExample.topic
+        let entries = favorites.isEmpty ? CaptionExample.allCases : favorites
+        let position = index % entries.count
+        let example = entries[position]
+        let key = example.key
+        let liked = model.journal.favoriteExamples?.contains(key) == true
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(L("作例"))
+                Spacer()
+                Text(verbatim: "\(position + 1) / \(entries.count)").monospacedDigit()
+            }
+            .font(.footnote).foregroundStyle(Color.softInk).padding(.bottom, 9)
+            if !inJournal { CaptionPhoto(topic: topic) }
+            Text(verbatim: example.text)
+                .font(.system(.title3, weight: .semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 18)
+                .accessibilityIdentifier("example")
+            HStack {
+                Menu {
+                    Button(L("作例を送る")) {
+                        do { model.page = .share(try SocialPost(example: example)) }
+                        catch { model.message = error.localizedDescription }
+                    }
+                    SharePrompt(topic: topic)
+                } label: {
+                    Label(L("SNSで共有"), systemImage: "square.and.arrow.up")
+                        .font(.subheadline).frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("share-example")
+                Spacer()
+                Button {
+                    model.note { book in
+                        var saved = book.favoriteExamples ?? []
+                        if liked { saved.remove(key) } else { saved.insert(key) }
+                        book.favoriteExamples = saved
+                    }
+                } label: {
+                    Label(L("笑った"), systemImage: liked ? "face.smiling.fill" : "face.smiling")
+                        .font(.subheadline).frame(minHeight: 44)
+                        .foregroundStyle(liked ? Color.accentInk : Color.softInk)
+                }
+                .accessibilityIdentifier("like-example")
+                .accessibilityAddTraits(liked ? .isSelected : [])
+            }
+            if entries.count > 1 {
+                if inJournal {
+                    Button(L("別の答え")) { index = (position + 1) % entries.count }
+                        .font(.subheadline.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .accessibilityIdentifier("next-example")
+                } else {
+                    PromptActions(topic: topic) { index = (position + 1) % entries.count }
+                }
+            }
+            Divider().padding(.bottom, 18)
+        }
     }
 }
 
@@ -156,6 +451,7 @@ private struct TopicHeading: View {
                 HStack {
                     Text(verbatim: topic.title)
                     Spacer()
+                    if topic.repeated { Text(L("再挑戦")) }
                     Text(verbatim: "No. " + topic.cardNumber)
                     Image(systemName: "chevron.forward").font(.caption2)
                 }
@@ -193,13 +489,22 @@ private struct WorldRow: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 18)
+            if post.featured == true, model.timeline.shelf != .portfolio {
+                Button { model.showShelf(.portfolio, author: post.author) } label: {
+                    HStack(spacing: 5) {
+                        if let pen = post.pen { Text(verbatim: pen) }
+                        Text(L("代表作"))
+                        Image(systemName: "chevron.forward").font(.caption2)
+                    }.font(.subheadline.weight(.medium)).frame(minHeight: 44)
+                }.accessibilityIdentifier("artist-" + post.id)
+            }
             if let errorText { ErrorNote(text: errorText).padding(.top, 8) }
             HStack(spacing: 12) {
                 if post.mine {
                     Text(L("自分の投稿")).font(.footnote).foregroundStyle(Color.softInk)
                 }
-                if post.best {
-                    Label(L("今日のベスト"), systemImage: "rosette")
+                if post.best || post.slotBest == true {
+                    Label(post.best ? L("今日のベスト") : L("この写真のベスト"), systemImage: "rosette")
                         .font(.footnote.weight(.medium)).foregroundStyle(Color.accentInk)
                 }
                 Spacer(minLength: 0)
@@ -242,8 +547,8 @@ private struct WorldRow: View {
                 Image(systemName: post.reacted ? "face.smiling.fill" : "face.smiling")
                     .font(.system(size: 19))
                     .symbolEffect(.bounce, value: post.reacted && !reduce)
-                if post.laughs > 0 || post.mine {
-                    Text(verbatim: String(post.laughs)).monospacedDigit()
+                if post.reacted || post.mine {
+                    if post.laughs > 0 { Text(verbatim: String(post.laughs)).monospacedDigit() }
                 } else {
                     Text(L("笑った"))
                 }
@@ -255,7 +560,7 @@ private struct WorldRow: View {
         }
         .buttonStyle(.plain)
         .disabled(post.mine || model.working || post.reacted)
-        .accessibilityLabel(L("笑った") + " " + String(post.laughs))
+        .accessibilityLabel(post.reacted || post.mine ? L("笑った") + " " + String(post.laughs) : L("笑った"))
         .accessibilityAddTraits(post.reacted ? .isSelected : [])
         .accessibilityIdentifier("laugh-\(post.id)")
     }
@@ -266,6 +571,7 @@ private struct WorldRow: View {
                 Button(L("公開を取り消す"), role: .destructive) { removing = true }
                     .accessibilityIdentifier("unpublish-world")
             } else {
+                if let topic = post.topic { SharePrompt(topic: topic) }
                 Button(L("この投稿を隠す")) { model.note { $0.hidden.insert(post.id) } }
                 Button(L("この人をブロック")) { blocking = true }
                 Button(L("通報する"), role: .destructive) { report = true }

@@ -18,6 +18,13 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    Toggle(L("起動時におすすめを開く"), isOn: Binding(
+                        get: { model.journal.opensReader == true },
+                        set: { value in model.note { $0.opensReader = value } }
+                    ))
+                    .accessibilityIdentifier("open-reader")
+                } footer: { Text(L("公開中のひとことがあるときに、おすすめから始めます。")) }
+                Section {
                     ForEach(Slot.allCases) { slot in
                         Toggle(isOn: Binding(
                             get: { selections.contains(slot) },
@@ -129,7 +136,7 @@ extension Notebook.Erasure {
 
     func details(hasLegacy: Bool) -> String {
         switch self {
-        case .world: return L("公開した投稿と「笑った」を削除します。端末の記録と下書きは残ります。")
+        case .world: return L("公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。")
         case .legacy: return L("旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。")
         case .all:
             let summary = L("投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。")
@@ -170,9 +177,9 @@ private struct AboutView: View {
             Text(L("下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。"))
             Text(L("世界")).font(.headline)
             Text(L("自分のひとことを公開している間だけ、みんなの答えが読めます。"))
-            Text(L("同じお題に投稿した人にひとことが表示されます。名前と保存までの時間は表示されません。"))
+            Text(L("同じお題で公開中の人が読めます。公開名は選んだ代表作にだけ表示します。考えた時間は非公開です。"))
             Text(L("AIが使えるときは、公開前に個人情報や暴言、露骨な性的表現、宣伝などを確認します。判定はこのiPhone内で行います。"))
-            Text(L("日本時間21時までに「笑った」を最も多く集めた投稿が、その日のベストです。"))
+            Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
             Text(L("問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。"))
         }
         .pageScroll()

@@ -28,7 +28,7 @@ struct Composer: View {
     }
 
     private var disabled: Bool {
-        text.clean.isEmpty || text.clean.count > 40 || submitting || model.working || (publish && rejection != nil)
+        text.clean.isEmpty || text.clean.count > CaptionLimit.characters || submitting || model.working || (publish && rejection != nil)
     }
 
     var body: some View {
@@ -127,20 +127,20 @@ struct Composer: View {
     private var characterCount: some View {
         let count = text.clean.count
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if count > 40 {
-                Text(L("あと%ld文字減らしてください", count - 40))
+            if count > CaptionLimit.characters {
+                Text(L("あと%ld文字減らしてください", count - CaptionLimit.characters))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("excess-characters")
             }
             Spacer(minLength: 0)
-            if count <= 40 || !type.isAccessibilitySize {
-                Text(verbatim: "\(count) / 40")
+            if count <= CaptionLimit.characters || !type.isAccessibilitySize {
+                Text(verbatim: "\(count) / \(CaptionLimit.characters)")
                     .fixedSize()
-                    .accessibilityLabel(L("%ld文字、上限40文字", count))
+                    .accessibilityLabel(L("%ld文字、上限60文字", count))
             }
         }
         .font(.footnote.monospacedDigit())
-        .foregroundStyle(count > 40 ? Color.accentInk : Color.softInk)
+        .foregroundStyle(count > CaptionLimit.characters ? Color.accentInk : Color.softInk)
     }
 
     @ViewBuilder private var audience: some View {

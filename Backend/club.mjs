@@ -25,7 +25,7 @@ function id(value) {
   return value
 }
 
-const counter = new Intl.Segmenter('ja', { granularity: 'grapheme' })
+export const counter = new Intl.Segmenter('ja', { granularity: 'grapheme' })
 
 export function validated(value, max) {
   requireValue(typeof value === 'string' && value.length <= max * 16)

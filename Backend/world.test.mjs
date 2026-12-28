@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID, randomBytes } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import { promptPage } from './prompt.mjs'
 import { worldAction, setupWorld, reviewWorld, publicCaption } from './world.mjs'
 
 const day = '2026-12-27'
@@ -15,16 +16,27 @@ function world(t) {
     return { toArray: () => rows }
   } }
   setupWorld(sql)
-  function send(user, input, now = time(19)) {
+  function send(user, input, now = time(19), version = 2) {
     db.exec('BEGIN')
     try {
-      const value = user === 'review' ? reviewWorld(sql, input, now) : worldAction(sql, user, input, now)
+      const value = user === 'review' ? reviewWorld(sql, input, now) : worldAction(sql, user, input, now, version)
       db.exec('COMMIT')
       return value
     } catch (err) {
       db.exec('ROLLBACK')
       throw err
     }
+  }
+  send.v3 = (user,input,now) => send(user,input,now,3)
+  send.plan = (user, shelf) => {
+    const steps = []
+    worldAction({ exec(query, ...values) {
+      if (query.startsWith('SELECT ') && query.includes(' AS reacted')) {
+        steps.push(...db.prepare('EXPLAIN QUERY PLAN ' + query).all(...values).map(row => row.detail))
+      }
+      return sql.exec(query, ...values)
+    } }, user, {action:'feed',shelf}, time(19), 3)
+    return steps
   }
   return send
 }
@@ -253,4 +265,369 @@ test('rank across photos follows only eligible, visible posts after removal, res
   assert.deepEqual(best(), [[2,true]])
   send('c', {action:'erase'}, time(22))
   assert.deepEqual(best(), [[1,false]])
+})
+
+test('older readers keep their 40-character page, modern clients preserve 60 graphemes', t => {
+  const send = world(t)
+  const old = send('one', caption('A')).post
+  const long = caption('👨‍👩‍👧‍👦'.repeat(60))
+  assert.throws(() => send('two', {...long,message:'あ'.repeat(41)}), /length/)
+  assert.throws(() => send('two', long), /invalid/)
+  assert.throws(() => send.v3('two', {...long, message:long.message+'a'}), /length/)
+  const post = send.v3('two', long).post
+  const feed = {action:'feed'}
+  assert.deepEqual(send('one',feed).items.map(x=>x.id),[old])
+  assert.deepEqual(send.v3('one',feed).items.map(x=>x.message),[long.message,'A'])
+  assert.equal(send.v3('one',{...feed,day,slot:9}).items[0].ticket,null)
+  send.v3('one',{action:'laugh',post})
+  assert.equal(send.v3('one',{...feed,shelf:'liked'}).items[0].message,long.message)
+  send('two',{action:'withdraw',ticket:long.ticket})
+  assert.deepEqual(send.v3('one',{...feed,shelf:'liked'}).items,[])
+})
+
+test('reader collection and first reactions are private, paged, and respect moderation and erasure', t => {
+  const send = world(t)
+  const v3 = send.v3
+  const liked = {action:'feed',shelf:'liked'}
+  const responses = {action:'feed',shelf:'responses'}
+  for (const user of ['reader','other']) v3(user, caption(user))
+  const ids = Array.from({length:23},(_,i)=>v3('author'+i,caption('line'+i)).post)
+  for (const post of ids) v3('reader',{action:'laugh',post})
+  v3('other',{action:'laugh',post:ids[0]})
+  const first = v3('reader', liked)
+  assert.equal(first.items.length,20)
+  assert.ok(first.next>0)
+  assert.deepEqual(v3('reader',{...liked,before:first.next}).items.map(x=>x.id),ids.slice(0,3).reverse())
+  assert.ok(first.items.every(p=>p.reacted&&!p.ticket))
+  assert.deepEqual(v3('other',liked).items.map(x=>x.id),[ids[0]])
+  assert.deepEqual(v3('author0',responses).items.map(x=>[x.id,x.laughs]),[[ids[0],2]])
+  assert.deepEqual(v3('other', responses).items,[])
+  assert.throws(()=>v3('other',{...liked,author:ids[0]}))
+  v3('reader',{action:'report',post:ids[0],reason:'spam'})
+  assert.deepEqual(v3('other',liked).items,[])
+  assert.deepEqual(v3('author0',responses).items,[])
+  send('review',{action:'restore',post:ids[0]})
+  v3('reader',{action:'erase'})
+  assert.deepEqual(v3('author1',responses).items,[])
+  assert.equal(v3('author0',responses).items[0].laughs,1)
+})
+
+test('withdrawal, suspension and review close every collection without exposing a name or body', t => {
+  const send = world(t)
+  const v3 = send.v3
+  const morning = caption('公園の白いベンチ')
+  const { post } = v3('author', morning)
+  const pen = '白い鳥'
+  v3('author', { action: 'showcase', works: [post], pen })
+  const author = v3('author', { action: 'feed' }).items[0].author
+  v3('reader', caption('別の回', { slot: 18 }))
+  const mine = caption('赤いベンチ')
+  const { post: mineID } = v3('reader', mine)
+  const feeds = [{}, { day, slot: 9 }, { shelf: 'liked' }, { shelf: 'picks' }, { shelf: 'portfolio', author }]
+  const page = args => v3('reader', { action: 'feed', ...args }, time(22))
+  const expectAccess = open => {
+    for (const args of feeds) {
+      const result = page(args)
+      assert.equal(result.items.some(row => row.id === post && row.message === morning.message && row.pen === pen), open)
+      if (!open) {
+        for (const value of [morning.message, author, pen, post]) assert.ok(!JSON.stringify(result).includes(value))
+      }
+    }
+    if (!open) {
+      assert.throws(() => v3('reader', { action: 'laugh', post }), /locked|suspended/)
+      assert.throws(() => v3('reader', { action: 'report', post, reason: 'spam' }), /locked|suspended/)
+      assert.deepEqual(send('reader', { action: 'feed', day, slot: 9 }, time(22)).items, [])
+    }
+  }
+  v3('reader', { action: 'laugh', post })
+  expectAccess(true)
+  v3('author', { action: 'report', post: mineID, reason: 'other' })
+  expectAccess(false)
+  send('review', { action: 'restore', post: mineID })
+  expectAccess(true)
+  v3('reader', { action: 'withdraw', ticket: mine.ticket })
+  expectAccess(false)
+  const again = v3('reader', caption('別の回答')).post
+  expectAccess(true)
+  v3('author', { action: 'report', post: again, reason: 'other' })
+  send('review', { action: 'suspend', post: again })
+  expectAccess(false)
+})
+
+test('each slot wins independently, with deterministic picks, equal daily ties and no zero-score winners',t=>{
+  const send=world(t), post=(who,slot)=>send.v3(who,caption(who,{slot})).post
+  for (const user of ['r1','r2','r3','r4','view']) {
+    post(user,9)
+    post(user,18)
+  }
+  const a=post('a',9), b=post('b',18), c=post('c',18)
+  for(const [u,p] of [['r1',a],['r2',a],['r1',b],['r2',c]]) send.v3(u,{action:'laugh',post:p})
+  const read=h=>send.v3('view',{action:'feed',shelf:'picks'},time(h)).items
+  assert.ok(read(20).every(x=>!x.best&&!x.slotBest))
+  assert.deepEqual(read(21).map(x=>x.id),[b,a])
+  const rows=send.v3('view',{action:'feed'},time(21)).items
+  assert.ok(rows.slice(3).every(x=>!x.best&&!x.slotBest))
+  assert.deepEqual(rows.slice(0,3).map(x=>[x.slotBest,x.best]),[[true,false],[true,false],[true,true]])
+  send.v3('r3',{action:'laugh',post:c},time(21))
+  assert.deepEqual(read(22).map(x=>x.id),[b,a])
+  send.v3('r4',{action:'report',reason:'abuse',post:b},time(22))
+  assert.deepEqual(read(22).map(x=>x.id),[c,a])
+})
+
+test('an author chooses up to three visible works explicitly, with optional name and revocation', t=>{
+  const send=world(t), v3=send.v3
+  const now=Date.parse('2026-12-30T21:00:00+09:00')
+  const all=[0,1,2,3].map(i=>caption('自作'+i,{day:'2026-12-'+(27+i)}))
+  for (const {day} of all) v3('reader', caption('Reader', {day}), now)
+  v3('b', caption('Partial', {day:all[1].day}), now)
+  const ids=all.map(v=>v3('a',v,now).post)
+  const input={action:'showcase',works:ids.slice(0,3),pen:'小鳥'}
+  const owner=v3('a',{action:'feed'},now).items[0].author
+  const query={action:'feed',shelf:'portfolio',author:owner}
+  assert.equal(v3('reader',query,now).items.length,0)
+  assert.throws(()=>v3('b',input,now))
+  assert.throws(()=>v3('a',{...input,pen:'@private'},now))
+  assert.throws(()=>v3('a',{...input,works:ids},now))
+  assert.throws(()=>v3('a',{...input,works:[ids[0],ids[0]]},now))
+  assert.equal(v3('a',input,now).ok,true)
+  assert.equal(v3('reader',query,now).items.length,3)
+  assert.deepEqual(v3('b',query,now).items.map(row=>row.id),[ids[1]])
+  assert.deepEqual(v3('b',query,now).locked,[])
+  assert.ok(v3('reader',query,now).items.every(x=>x.pen==='小鳥' && x.featured && !x.ticket))
+  assert.equal(v3('reader',{action:'feed'},now).items[0].pen,null)
+  assert.equal(send('reader',{action:'feed'},now).items[1].pen,undefined)
+  v3('a',{action:'withdraw',ticket:all[0].ticket},now)
+  v3('b',{action:'report',post:ids[1],reason:'other'},now)
+  assert.deepEqual(v3('reader',query,now).items.map(x=>x.id),[ids[2]])
+  assert.throws(()=>v3('a',input,now))
+  v3('a',{...input,works:[ids[2]],pen:''},now)
+  assert.equal(v3('reader',query,now).items[0].pen,null)
+  v3('a',{action:'showcase',works:[]},now)
+  assert.deepEqual(v3('reader',query,now).items,[])
+})
+
+test('staff can check a reported public name but restoring its caption does not reattach it', t => {
+  const send = world(t)
+  send.v3('reader', caption('一言'))
+  const { post } = send.v3('author', caption('お題への回答'))
+  const selection = { action: 'showcase', works: [post], pen: '小鳥' }
+  send.v3('author', selection)
+  send.v3('reader', { action: 'report', post, reason: 'privacy' })
+  assert.ok(send.v3('reader', { action: 'feed' }).items.every(row => row.id !== post))
+  const [report] = send('review', { action: 'queue' })
+  assert.equal(report.pen, '小鳥')
+  assert.equal(report.ticket, undefined)
+  send('review', { action: 'restore', post })
+  const [restored] = send.v3('reader', { action: 'feed' }).items
+  assert.equal(restored.id, post)
+  assert.equal(restored.featured, false)
+  assert.equal(restored.pen, null)
+  assert.deepEqual(send.v3('author', { action: 'feed', shelf: 'portfolio' }).items, [])
+  send.v3('author', selection)
+  assert.equal(send.v3('reader', { action: 'feed' }).items[0].pen, '小鳥')
+})
+
+test('erasing the only reporter forgets the report without losing review of a held showcase', t => {
+  const send = world(t)
+  send.v3('reader', caption('もう一言'))
+  const data = caption('別の景色に見えてきました')
+  const { post } = send.v3('author', data)
+  send.v3('author', { action: 'showcase', works: [post], pen: '小鳥' })
+  send.v3('reader', { action: 'report', post, reason: 'privacy' })
+  send.v3('reader', { action: 'erase' })
+  assert.equal(send.v3('author', { action: 'status', ticket: data.ticket }).state, 'held')
+  assert.deepEqual(send.v3('guest', { action: 'feed' }).items, [])
+  assert.deepEqual(send('review', { action: 'queue' }).map(row => ({ ...row })), [
+    { id: post, day, slot: 9, message: data.message, pen: '小鳥', reason: null, sent: null }
+  ])
+  send('review', { action: 'restore', post })
+  assert.deepEqual(send('review', { action: 'queue' }), [])
+  const [restored] = send.v3('author', { action: 'feed' }).items
+  assert.equal(restored.featured, false)
+  assert.equal(restored.pen, null)
+})
+
+test('other reports remain actionable once and review ends on withdrawal or a final decision', t => {
+  const send = world(t)
+  for (const decision of ['withdraw', 'remove', 'suspend']) {
+    for (const number of ['first-', 'second-', 'third-']) send(number + decision, caption('参加者'))
+    const data = caption('新しい一言')
+    const { post } = send(decision, data)
+    send('first-' + decision, { action: 'report', post, reason: 'abuse' })
+    send('second-' + decision, { action: 'report', post, reason: 'spam' })
+    send('first-' + decision, { action: 'erase' })
+    assert.deepEqual(send('review', { action: 'queue' }).map(row => row.reason), ['spam'])
+    send('second-' + decision, { action: 'erase' })
+    assert.deepEqual(send('review', { action: 'queue' }).map(row => row.reason), [null])
+    send('third-' + decision, { action: 'report', post, reason: 'other' })
+    assert.deepEqual(send('review', { action: 'queue' }).map(row => row.reason), ['other'])
+    send('third-' + decision, { action: 'erase' })
+    if (decision === 'withdraw') send(decision, { action: 'withdraw', ticket: data.ticket })
+    else send('review', { action: decision, post })
+    assert.deepEqual(send('review', { action: 'queue' }), [])
+    assert.deepEqual(send.v3('guest', { action: 'feed' }).items, [])
+  }
+})
+
+test('weekly preview allows one vote but no early answers, closes Friday and highlights released winners only', t=>{
+  const {v3}=world(t)
+  const now=Date.parse('2026-12-28T09:00:00+09:00')
+  const week={action:'week'}
+  assert.deepEqual(v3('guest',week,now-1).choices,[])
+  const options=v3('guest',week,now).choices
+  assert.equal(options.length,3)
+  const friday=now+4*86400000
+  assert.deepEqual(options.map(c=>[c.day,c.slot]),[['2027-01-01',9],['2027-01-01',18],['2027-01-02',9]])
+  const weekly=(user,time)=>v3(user,{action:'feed',shelf:'picks'},time).weekly
+  assert.equal(v3('guest',week,now).voting,true)
+  assert.equal(v3('guest',week,friday).voting,false)
+  assert.equal(new Set(options.map(x=>x.day+x.slot)).size,3)
+  const choose={action:'choose',day:options[0].day,slot:options[0].slot}
+  assert.throws(()=>v3('reader',{...choose,slot:17},now))
+  const once=v3('reader',choose,now)
+  assert.equal(once.choices.filter(c=>c.mine).length,1)
+  assert.equal(v3('reader',choose,now).choices[0].count,1)
+  assert.ok(v3('guest',week,now).choices.every(c=>!c.mine&&c.count===0))
+  assert.throws(()=>v3('new',choose,friday),/closed/)
+  assert.throws(()=>v3('new',caption('too soon',{day:choose.day}),friday-1),/future/)
+  assert.throws(()=>v3('new',{...choose,action:'feed'},friday-1),/future/)
+  const second={...choose,slot:18}
+  v3('other',second,friday-1)
+  assert.deepEqual(weekly('other',friday-1),[])
+  assert.deepEqual(weekly('other',friday).map(c=>c.slot),[9])
+  assert.deepEqual(weekly('other',friday+9*3600000).map(c=>c.slot),[9,18])
+  const answer=caption('hello',{day:choose.day})
+  v3('new',answer,friday)
+  assert.ok(v3('reader',week,friday).choices[0].answered)
+  const locked = v3('reader', {action:'feed',day:choose.day,slot:9},friday)
+  assert.deepEqual(locked.items,[])
+  assert.deepEqual(locked.locked,[{day:choose.day,slot:9}])
+  assert.ok(!v3('guest',week,friday).choices[0].answered)
+  v3('new',{action:'withdraw',ticket:answer.ticket},friday)
+  assert.ok(!v3('reader',week,friday).choices[0].answered)
+  assert.throws(()=>v3('reader',{...choose,day:options[1].day,slot:options[1].slot},now),/conflict/)
+  assert.throws(()=>v3('other',choose,now+7*86400000))
+  v3('reader',{action:'erase'},friday)
+  assert.deepEqual(weekly('other',friday),[])
+  assert.equal(v3('guest',week,friday).choices[0].count,0)
+})
+
+test('weekly replies exclude the voter and follow other authors’ withdrawals and reports', t => {
+  const send = world(t)
+  const v3 = send.v3
+  const start = Date.parse('2026-12-28T09:00:00+09:00')
+  const open = Date.parse('2027-01-01T09:00:00+09:00')
+  const topic = { day: '2027-01-01', slot: 9 }
+  const replied = () => v3('voter', { action: 'week' }, open).choices[0].answered
+  v3('voter', { action: 'choose', ...topic }, start)
+  v3('voter', caption('自分の回答', topic), open)
+  assert.equal(replied(), false)
+  const other = caption('別の人の回答', topic)
+  const { post } = v3('author', other, open)
+  assert.equal(replied(), true)
+  v3('voter', { action: 'report', post, reason: 'other' }, open)
+  assert.equal(replied(), false)
+  send('review', { action: 'restore', post }, open)
+  assert.equal(replied(), true)
+  v3('author', { action: 'withdraw', ticket: other.ticket }, open)
+  assert.equal(replied(), false)
+})
+
+test('v3 HTTP and v2 use the same identity without disclosing long answers or private context',async t=>{
+  const base = process.env.HITOKOTO_BASE ?? 'http://127.0.0.1:8797'
+  if (!/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(base)) return t.skip('Local only')
+  const account = () => 'Bearer '+randomBytes(32).toString('hex')
+  const a=account(), b=account()
+  const call = async (user, input, route = 'v3') => {
+    const response = await fetch(base+'/'+route,{method:'POST',headers:{authorization:user,'content-type':'application/json'},body:JSON.stringify(input)})
+    assert.match(response.headers.get('cache-control'),/no-store/)
+    const body=await response.json()
+    assert.equal(response.status,200,JSON.stringify([input.action,body.error]))
+    return body
+  }
+  t.after(async()=>{for(const u of [a,b]) await call(u,{action:'erase'})})
+  const long = caption('👨‍👩‍👧‍👦'.repeat(60))
+  const {post}=await call(a,long)
+  assert.deepEqual((await call(b,{action:'feed',day,slot:9})).items, [])
+  await call(b,caption('旧版の回答'),'v2')
+  assert.equal((await call(a,{action:'status',ticket:long.ticket},'v2')).post,post)
+  assert.ok(!(await call(b,{action:'feed'},'v2')).items.some(x=>x.id===post))
+  assert.equal((await call(b,{action:'feed'})).items.find(x=>x.id===post).message,long.message)
+  await call(a,{action:'showcase',works:[post],pen:'平社員'})
+  await call(b,{action:'laugh',post})
+  const [item]=(await call(b,{action:'feed',shelf:'liked'})).items
+  assert.equal(item.pen,'平社員')
+  assert.equal(item.ticket,null)
+  assert.equal((await call(a,{action:'feed',shelf:'responses'})).items[0].laughs,1)
+  const week=await call(a,{action:'week'})
+  if(week.voting){
+    const c=week.choices[0]
+    const vote=await call(a,{action:'choose',day:c.day,slot:c.slot})
+    assert.ok(vote.choices[0].mine)
+    assert.ok(!(await call(b,{action:'week'})).choices[0].mine)
+  }
+  await call(a,{action:'withdraw',ticket:long.ticket},'v2')
+  assert.equal((await call(b,{action:'feed',shelf:'liked'})).items.length,0)
+  const page=await fetch(base+'/photo/0.18',{headers:{'Accept-Language':'ja-JP'}})
+  assert.equal(page.headers.get('Content-Language'),'ja')
+  assert.equal(page.headers.get('Vary'),'Accept-Language')
+  assert.equal(page.headers.get('Cache-Control'),'no-store')
+  assert.equal(page.status,200)
+  assert.match(await page.text(), /hitokoto:\/\/photo\/0.18/)
+  for (const path of ['00.18','0.19','299999.18','0.18%2Fextra']) assert.equal((await fetch(base+'/photo/'+path)).status,404)
+})
+
+test('a prompt link opens only when released, matching the number on the offline card', () => {
+  assert.equal(promptPage('/photo/0.9', 'ja', time('09')-1), null)
+  assert.equal(promptPage('/photo/0.18', 'ja', time('18')-1), null)
+  const morning = promptPage('/photo/0.9', null, time('09'))
+  assert.match(morning.body, /No\. 001/)
+  assert.match(morning.body, /「自分だけ」/)
+  assert.match(morning.body, /同じお題に一言を公開している間/)
+  assert.doesNotMatch(morning.body, /保存しても、同じお題の答えが読めます/)
+  assert.match(promptPage('/photo/0.9', 'en', time('09')).body, /keep yours published for this prompt/)
+  assert.match(morning.body, /送ってくれた人/)
+  assert.match(promptPage('/photo/0.18','ja',time('18')).body, /No\. 002/)
+  assert.match(promptPage('/photo/32.9','ja',time('09')+32*86400000).body, /No\. 065/)
+})
+
+test('shared prompts use supported localized instructions with no tracking or reply upload', () => {
+  const languages = {
+    'ja-JP':'ja', 'en-GB':'en', 'ko-KR':'ko', 'zh-CN':'zh-Hans', 'zh-Hant':'zh-Hant',
+    'zh-TW':'zh-Hant', 'zh-HK':'zh-Hant', 'zh-Hans-HK':'zh-Hans', 'es-419':'es', 'pt-BR':'pt',
+    'id-ID':'id', 'ar-EG':'ar', 'fr-CA':'fr', 'de-DE':'de', 'it-IT':'it',
+    'ja;q=0.2,en;q=0.8':'en', 'it;q=0,ko;q=0.1':'ko', 'nl,en;q=0.4':'en', '*':'ja'
+  }
+  for (const [header,lang] of Object.entries(languages)) {
+    const page = promptPage('/photo/0.18',header,time('18'))
+    assert.equal(page.lang,lang)
+    assert.ok(page.body.includes('lang="' + lang + '"'))
+    assert.ok(page.body.includes('dir="' + (lang === 'ar' ? 'rtl' : 'ltr') + '"'))
+    assert.equal(page.body.match(/href="[^"]*"/g).join(''), 'href="hitokoto://photo/0.18"')
+    assert.doesNotMatch(page.body, /<img|<script|<form|<input|https?:|undefined|src=/i)
+  }
+})
+
+test('picks use one caption per photo even when no voting has closed', t => {
+  const send = world(t)
+  send.v3('a', caption('morning'))
+  send.v3('a', caption('first evening', { slot:18 }))
+  const second = send.v3('b', caption('second evening', { slot:18 })).post
+  send.v3('reader', caption('回答'))
+  send.v3('reader', caption('別の回答', {slot:18}))
+  const picks = send.v3('reader', {action:'feed', shelf:'picks'})
+  assert.deepEqual(picks.items.map(row => row.message), ['second evening','morning'])
+  assert.equal(picks.next, null)
+  send.v3('reader', {action:'report', post:second, reason:'spam'})
+  assert.deepEqual(send.v3('reader', {action:'feed', shelf:'picks'}).items.map(row => row.message), ['first evening','morning'])
+})
+
+test('personal collections use their owner index before looking up a caption', t => {
+  const send = world(t)
+  send.v3('reader', caption('回答'))
+  for (const [shelf, index] of [['portfolio','byArtist'],['liked','reactionsByWriter'],['responses','byRecipient']]) {
+    const steps = send.plan('reader', shelf)
+    assert.ok(steps[0].includes(index), JSON.stringify(steps))
+    assert.ok(!steps.some(step => step.includes('SCAN c')), JSON.stringify(steps))
+  }
 })

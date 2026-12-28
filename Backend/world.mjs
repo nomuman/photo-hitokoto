@@ -1,4 +1,4 @@
-import { ClubError, schedule, validated } from './club.mjs'
+import { ClubError, schedule, validated, counter } from './club.mjs'
 
 const schema = [
   'CREATE TABLE IF NOT EXISTS writers (id TEXT PRIMARY KEY, credential TEXT NOT NULL UNIQUE, suspended INTEGER NOT NULL DEFAULT 0)',
@@ -10,8 +10,17 @@ const schema = [
   'CREATE INDEX IF NOT EXISTS reactionsByWriter ON reactions(writer)',
   'CREATE TABLE IF NOT EXISTS reports (post TEXT NOT NULL REFERENCES captions(id) ON DELETE CASCADE, reporter TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE, reason TEXT NOT NULL, sent INTEGER NOT NULL, resolved INTEGER, PRIMARY KEY(post, reporter))',
   'CREATE INDEX IF NOT EXISTS reportsByWriter ON reports(reporter)',
+  'CREATE TABLE IF NOT EXISTS pendingReviews (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS retired (credential TEXT NOT NULL, ticket TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY(credential, ticket))',
-  'CREATE INDEX IF NOT EXISTS expires ON retired(until)'
+  'CREATE INDEX IF NOT EXISTS expires ON retired(until)',
+  'CREATE INDEX IF NOT EXISTS slotLeaders ON captions(day,slot,held,score DESC,seq)',
+  'CREATE TABLE IF NOT EXISTS extended (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE)',
+  'CREATE TABLE IF NOT EXISTS showcase (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE,writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE,pen TEXT)',
+  'CREATE INDEX IF NOT EXISTS byArtist ON showcase(writer)',
+  'CREATE TABLE IF NOT EXISTS notices (seq INTEGER PRIMARY KEY AUTOINCREMENT,post TEXT NOT NULL UNIQUE REFERENCES captions(id) ON DELETE CASCADE,writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE)',
+  'CREATE INDEX IF NOT EXISTS byRecipient ON notices(writer,seq DESC)',
+  'CREATE TABLE IF NOT EXISTS selections (writer TEXT PRIMARY KEY REFERENCES writers(id) ON DELETE CASCADE,week TEXT NOT NULL,day TEXT NOT NULL,slot INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS weeklyTotals (week TEXT NOT NULL,day TEXT NOT NULL,slot INTEGER NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(week,day,slot))'
 ]
 
 export function setupWorld(sql) {
@@ -33,40 +42,168 @@ function photo(input, now) {
   check(input.slot !== 18 || now >= evening, 'future')
 }
 
-export function publicCaption(value) {
-  const message = validated(value, 40)
+export function publicCaption(value, max = 60) {
+  const message = validated(value, max)
   const line = message.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s]/gu, '')
   check(!/[@＠]|(?:\p{Nd}[-().ー–−]*){9,}|(?:\w+\.)+(?:com|net|org|jp|io|app|dev|co|me|xyz|ru|cn)(?:$|[/?#])|(?:kill|hurt)yourself|(?:i[l’']*|iwill)killyou|gokillyourself|自殺しろ|ぶっ殺|自害しろ|去死|杀了你|殺了你|죽어라|죽여버|mátate|vamatart[eé]|vaimorrer|tötedich|tue-toi|くたばれ/u.test(line), 'content')
   return message
 }
 
 const pageSize = 20
+const dayMS = 86_400_000
+const monday = Date.parse('2026-12-28T09:00:00+09:00')
+const dayKey = timestamp => new Date(timestamp + 9 * 3600000).toISOString().slice(0, 10)
+
+function weekStart(now) {
+  return monday + Math.floor((now - monday) / (7 * dayMS)) * 7 * dayMS
+}
+
+function thisWeek(all, reader, now) {
+  if (now < monday) return { choices: [], voting: false }
+  const start = weekStart(now)
+  const week = dayKey(start)
+  const friday = start + 4 * dayMS
+  const voting = now < friday
+  const [mine] = all('SELECT day,slot FROM selections WHERE writer=? AND week=?', reader, week)
+  const totals = voting && !mine ? [] : all('SELECT day,slot,total FROM weeklyTotals WHERE week=? LIMIT 3', week)
+  const choices = [[friday, 9], [friday, 18], [friday + dayMS, 9]].map(([date, slot]) => {
+    const day = dayKey(date)
+    const count = totals.find(t => t.day === day && t.slot === slot)?.total ?? 0
+    const selected = mine?.day === day && mine.slot === slot
+    const answered = selected && !voting && all(
+      'SELECT 1 FROM captions WHERE day=? AND slot=? AND held=0 AND writer<>? LIMIT 1', day, slot, reader).length > 0
+    return { day, slot, count, mine: selected, answered }
+  })
+  return { week, choices, voting }
+}
+
+function winningPrompts(all, now) {
+  const start = weekStart(now)
+  if (now < monday || now < start + 4 * dayMS) return []
+  const rows = all('SELECT day,slot,total FROM weeklyTotals WHERE week=? AND total>0 ORDER BY total DESC,day,slot LIMIT 3', dayKey(start))
+  return rows.filter(row => row.total === rows[0].total && Date.parse(row.day + 'T00:00:00+09:00') + row.slot * 3600000 <= now)
+    .map(({day,slot,total}) => ({day,slot,count:total,mine:false}))
+}
+
+function forgetSelection(exec, reader) {
+  exec('UPDATE weeklyTotals SET total=total-1 WHERE (week,day,slot) IN (SELECT week,day,slot FROM selections WHERE writer=?)', reader)
+  exec('DELETE FROM selections WHERE writer=?', reader)
+}
+
+function choose(all, exec, reader, input, now) {
+  const { week, choices, voting } = thisWeek(all, reader, now)
+  check(voting, 'closed', 409)
+  const choice = choices.find(c => c.day === input.day && c.slot === input.slot)
+  check(choice)
+  if (!choice.mine) {
+    check(!choices.some(c => c.mine), 'conflict', 409)
+    forgetSelection(exec, reader)
+    exec('INSERT INTO selections(writer,week,day,slot) VALUES(?,?,?,?)', reader, week, choice.day, choice.slot)
+    exec('INSERT INTO weeklyTotals VALUES(?,?,?,1) ON CONFLICT(week,day,slot) DO UPDATE SET total=total+1', week, choice.day, choice.slot)
+    return thisWeek(all, reader, now)
+  }
+  return { week, choices, voting }
+}
+
+function showcase(one, exec, reader, input) {
+  const works = input.works
+  check(Array.isArray(works) && works.length <= 3 && new Set(works).size === works.length)
+  const pen = input.pen === undefined || input.pen === '' ? null : publicCaption(input.pen, 16)
+  for (const id of works) {
+    check(one('SELECT 1 FROM captions WHERE writer=? AND id=? AND held=0', reader, uuid(id)), 'gone', 404)
+  }
+  exec('DELETE FROM showcase WHERE writer=?', reader)
+  for (const id of works) exec('INSERT INTO showcase VALUES(?,?,?)', id, reader, pen)
+  return { ok: true }
+}
+
+function bestOfSlots(all, now) {
+  const result = []
+  const closed = now - 21 * 3600000
+  for (let offset = 0; offset < 3 && result.length < 3; offset++) {
+    const day = dayKey(closed - offset * dayMS)
+    for (const slot of [18, 9]) {
+      const [top] = all('SELECT seq FROM captions WHERE day=? AND slot=? AND held=0 AND score>0 ORDER BY score DESC,seq LIMIT 1', day, slot)
+      if (top) result.push(top.seq)
+      if (result.length === 3) break
+    }
+  }
+  return result
+}
 
 function published(all, reader, day, slot) {
   return !!reader && all('SELECT 1 FROM captions WHERE writer=? AND day=? AND slot=? AND held=0', reader, day, slot).length > 0
 }
 
-function readPage(all, reader, input, now) {
+function readPage(all, reader, input, now, modern) {
   const before = input.before ?? Number.MAX_SAFE_INTEGER
   check(Number.isSafeInteger(before) && before > 0)
   const filtered = input.day !== undefined || input.slot !== undefined
-  if (filtered) photo(input, now)
-  if (filtered && !published(all, reader, input.day, input.slot)) {
-    return { items: [], next: null, locked: [{ day: input.day, slot: input.slot }] }
+  const shelf = input.shelf ?? 'latest'
+  check(['latest', 'picks', 'liked', 'responses', 'portfolio'].includes(shelf))
+  check(modern || shelf === 'latest')
+  check(!filtered || shelf === 'latest')
+  check(input.author === undefined || shelf === 'portfolio')
+  if (filtered) {
+    photo(input, now)
+    if (!published(all, reader, input.day, input.slot)) {
+      return { items: [], next: null, locked: [{ day: input.day, slot: input.slot }] }
+    }
   }
   if (!reader) return { items: [], next: null, locked: [] }
-  const condition = filtered ? ' AND c.day=? AND c.slot=?' : ''
-  const params = filtered ? [input.day, input.slot] : []
+  let source = 'captions c'
+  let cursor = 'c.seq'
+  let condition = 'c.held=0'
+  const params = []
+  let limit = pageSize
+  let ranked = false
+  if (!modern) condition += ' AND NOT EXISTS (SELECT 1 FROM extended WHERE post=c.id)'
+  if (filtered) {
+    condition += ' AND c.day=? AND c.slot=?'
+    params.push(input.day, input.slot)
+  } else if (shelf === 'liked') {
+    cursor = 'r.rowid'
+    source = 'reactions r CROSS JOIN captions c ON r.post=c.id'
+    condition += ' AND r.writer=?'
+    params.push(reader)
+  } else if (shelf === 'responses') {
+    cursor = 'n.seq'
+    source = 'notices n CROSS JOIN captions c ON n.post=c.id'
+    condition += ' AND n.writer=? AND c.writer=? AND c.laughs>0'
+    params.push(reader, reader)
+  } else if (shelf === 'portfolio') {
+    source = 'showcase p CROSS JOIN captions c ON p.post=c.id'
+    condition += ' AND p.writer=?'
+    params.push(input.author === undefined ? reader : uuid(input.author))
+    limit = 3
+  } else if (shelf === 'picks') {
+    const picks = bestOfSlots(all, now)
+    ranked = picks.length > 0
+    if (!ranked) {
+      const recent = all(
+        'SELECT COALESCE(max(CASE WHEN writer<>? THEN seq END),max(seq)) AS chosen ' +
+        'FROM (SELECT day,slot,seq,writer FROM captions WHERE held=0 ORDER BY seq DESC LIMIT 20) ' +
+        'GROUP BY day,slot ORDER BY max(seq) DESC LIMIT 3', reader)
+      picks.push(...recent.map(item => item.chosen))
+    }
+    if (picks.length) {
+      condition += ' AND c.seq IN (' + picks.map(() => '?').join(',') + ')'
+      params.push(...picks)
+    }
+    limit = 3
+  }
+  const extra = shelf === 'portfolio' ? ', p.pen,1 AS featured' : modern ? ', s.pen,s.post IS NOT NULL AS featured' : ''
+  const join = modern && shelf !== 'portfolio' ? ' LEFT JOIN showcase s ON s.post=c.id' : ''
+  const order = ranked ? 'c.day DESC,c.slot DESC,c.seq DESC' : cursor + ' DESC'
   const rows = all(
-    'SELECT c.seq,c.id,c.writer AS author,c.day,c.slot,c.message,' +
-    ' CASE WHEN c.writer=? THEN c.ticket END AS ticket,' +
-    ' c.laughs,c.score,' +
-    ' EXISTS (SELECT 1 FROM reactions WHERE post=c.id AND writer=?) AS reacted' +
-    ' FROM captions c WHERE c.held=0 AND c.seq < ?' + condition +
-    ' ORDER BY c.seq DESC LIMIT ?', reader, reader, before, ...params, pageSize + 1)
-  const more = rows.length > pageSize
+    'SELECT ' + cursor + ' AS seq,c.id,c.writer AS author,c.day,c.slot,c.message,' +
+    ' CASE WHEN c.writer=? THEN c.ticket END AS ticket,c.laughs,c.score,' +
+    ' EXISTS (SELECT 1 FROM reactions WHERE post=c.id AND writer=?) AS reacted' + extra +
+    ' FROM ' + source + join + ' WHERE ' + condition + ' AND ' + cursor + ' < ?' +
+    ' ORDER BY ' + order + ' LIMIT ?', reader, reader, ...params, before, limit + 1)
+  const more = rows.length > limit
   if (more) rows.pop()
-  const next = more ? rows[rows.length - 1].seq : null
+  const next = more && limit === pageSize ? rows[rows.length - 1].seq : null
   const items = []
   const locked = []
   const access = new Map()
@@ -77,32 +214,45 @@ function readPage(all, reader, input, now) {
       const key = day + '/' + slot
       if (!access.has(key)) {
         access.set(key, published(all, reader, day, slot))
-        if (!access.get(key)) locked.push({ day, slot })
+        if (!access.get(key) && shelf !== 'portfolio') locked.push({ day, slot })
       }
       if (!access.get(key)) continue
     }
     delete item.seq
     item.reacted = Boolean(item.reacted)
     const { close } = schedule(item.day, now)
-    if (item.score > 0 && now >= close && !scores.has(item.day)) {
-      const [best] = all('SELECT score FROM captions WHERE day=? AND held=0 ORDER BY score DESC LIMIT 1', item.day)
-      scores.set(item.day, best.score)
+    const slotKey = item.day + '.' + item.slot
+    if (item.score > 0 && now >= close) {
+      if (!scores.has(item.day)) {
+        const [best] = all('SELECT score FROM captions WHERE day=? AND held=0 ORDER BY score DESC LIMIT 1', item.day)
+        scores.set(item.day, best.score)
+      }
+      if (modern && !scores.has(slotKey)) {
+        const [best] = all('SELECT score FROM captions WHERE day=? AND slot=? AND held=0 ORDER BY score DESC LIMIT 1', item.day, item.slot)
+        scores.set(slotKey, best.score)
+      }
     }
     item.best = item.score === scores.get(item.day)
+    if (modern) {
+      item.featured = Boolean(item.featured)
+      item.slotBest = item.score === scores.get(slotKey)
+    }
     delete item.score
     items.push(item)
   }
-  return { items, next, locked }
+  return shelf === 'picks' ? { items, next, locked, weekly: winningPrompts(all, now) } : { items, next, locked }
 }
 
-export function worldAction(sql, credential, input, now) {
+export function worldAction(sql, credential, input, now, version = 2) {
+  const modern = version === 3
   const exec = (query, ...params) => sql.exec(query, ...params)
   const all = (query, ...params) => exec(query, ...params).toArray()
   const one = (query, ...params) => all(query, ...params)[0]
   const { action } = input
   const account = one('SELECT id,suspended FROM writers WHERE credential=?', credential)
   const reader = account?.id ?? ''
-  if (action === 'feed') return readPage(all, account?.suspended ? '' : reader, input, now)
+  if (action === 'feed') return readPage(all, account?.suspended ? '' : reader, input, now, modern)
+  if (modern && action === 'week') return thisWeek(all, reader, now)
   if (action === 'status') {
     const row = one('SELECT id,held FROM captions WHERE writer=? AND ticket=?', reader, uuid(input.ticket))
     return row ? { state: row.held ? 'held' : 'public', post: row.id } : { state: 'absent' }
@@ -120,6 +270,8 @@ export function worldAction(sql, credential, input, now) {
   if (action === 'erase') {
     retire('*')
     exec('UPDATE captions SET laughs=laughs-1, score=score-r.eligible FROM reactions r WHERE r.writer=? AND captions.id=r.post', reader)
+    forgetSelection(exec, reader)
+    exec('INSERT OR IGNORE INTO pendingReviews(post) SELECT post FROM reports WHERE reporter=? AND resolved IS NULL', reader)
     exec('DELETE FROM writers WHERE id=?', reader)
     return { ok: true }
   }
@@ -131,11 +283,13 @@ export function worldAction(sql, credential, input, now) {
     exec('INSERT INTO writers(id,credential) VALUES(?,?)', id, credential)
     return id
   }
+  if (modern && action === 'choose') return choose(all, exec, writer(), input, now)
+  if (modern && action === 'showcase') return showcase(one, exec, reader, input)
   if (action === 'publish') {
     const ticket = uuid(input.ticket)
     check(!one('SELECT 1 FROM retired WHERE credential=? AND ticket=? AND until>?', credential, ticket, now), 'retired', 409)
     photo(input, now)
-    const message = publicCaption(input.message)
+    const message = publicCaption(input.message, modern ? 60 : 40)
     const author = writer()
     const previous = one('SELECT * FROM captions WHERE writer=? AND (ticket=? OR (day=? AND slot=?))', author, ticket, input.day, input.slot)
     if (previous) {
@@ -145,6 +299,7 @@ export function worldAction(sql, credential, input, now) {
     const post = crypto.randomUUID()
     exec('INSERT INTO captions(id,writer,ticket,day,slot,message,sent) VALUES(?,?,?,?,?,?,?)',
       post, author, ticket, input.day, input.slot, message, now)
+    if (modern && [...counter.segment(message)].length > 40) exec('INSERT INTO extended VALUES(?)', post)
     return { state: 'public', post }
   }
   check(action === 'laugh' || action === 'report')
@@ -166,22 +321,38 @@ export function worldAction(sql, credential, input, now) {
   const eligible = now < schedule(item.day, now).close ? 1 : 0
   const added = one('INSERT OR IGNORE INTO reactions VALUES(?,?,?) RETURNING post', post, reader, eligible)
   if (added) exec('UPDATE captions SET laughs=laughs+1, score=score+? WHERE id=?', eligible, post)
+  if (added && !item.laughs) {
+    exec('INSERT OR REPLACE INTO notices(post,writer) VALUES(?,?)', post, item.writer)
+  }
   return { ok: true, laughs: item.laughs + (added ? 1 : 0) }
 }
 
 export function reviewWorld(sql, decision, now) {
   if (decision.action === 'queue') {
-    return sql.exec('SELECT c.id,c.day,c.slot,c.message,r.reason,r.sent FROM reports r JOIN captions c ON c.id=r.post WHERE r.resolved IS NULL ORDER BY r.sent LIMIT 20').toArray()
+    return sql.exec(
+      'WITH pending AS (SELECT post,reason,sent FROM reports WHERE resolved IS NULL UNION ALL ' +
+      'SELECT p.post,NULL,NULL FROM pendingReviews p WHERE NOT EXISTS ' +
+      '(SELECT 1 FROM reports WHERE post=p.post AND resolved IS NULL)) ' +
+      'SELECT c.id,c.day,c.slot,c.message,s.pen,r.reason,r.sent FROM pending r ' +
+      'JOIN captions c ON c.id=r.post LEFT JOIN showcase s ON s.post=c.id ' +
+      'ORDER BY COALESCE(r.sent,c.sent),c.id LIMIT 20').toArray()
   }
   const post = uuid(decision.post)
   check(['restore', 'remove', 'suspend'].includes(decision.action))
-  check(sql.exec('SELECT id FROM captions WHERE id=? AND held=1', post).toArray().length === 1, 'gone', 404)
+  const [caption] = sql.exec('SELECT writer FROM captions WHERE id=? AND held=1', post).toArray()
+  check(caption, 'gone', 404)
   if (decision.action === 'suspend') {
-    sql.exec('UPDATE writers SET suspended=1 WHERE id=(SELECT writer FROM captions WHERE id=?)', post)
-    sql.exec('UPDATE captions SET held=1 WHERE writer=(SELECT writer FROM captions WHERE id=?)', post)
-  } else if (decision.action === 'restore') {
-    sql.exec('UPDATE captions SET held=0 WHERE id=? AND writer IN (SELECT id FROM writers WHERE suspended=0)', post)
+    forgetSelection((query, ...params) => sql.exec(query, ...params), caption.writer)
+    sql.exec('DELETE FROM showcase WHERE writer=?', caption.writer)
+    sql.exec('UPDATE writers SET suspended=1 WHERE id=?', caption.writer)
+    sql.exec('UPDATE captions SET held=1 WHERE writer=?', caption.writer)
+  } else {
+    sql.exec('DELETE FROM showcase WHERE post=?', post)
+    if (decision.action === 'restore') {
+      sql.exec('UPDATE captions SET held=0 WHERE id=? AND writer IN (SELECT id FROM writers WHERE suspended=0)', post)
+    }
   }
+  sql.exec('DELETE FROM pendingReviews WHERE post=?', post)
   sql.exec('UPDATE reports SET resolved=? WHERE post=? AND resolved IS NULL', now, post)
   return { ok: true }
 }

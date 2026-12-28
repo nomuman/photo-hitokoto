@@ -8,43 +8,67 @@ struct SocialPost: Identifiable {
     let body: String
 
     static func body(for record: Record) -> String {
-        record.text + "\n\n" + hashtags
+        record.text + "\n\n" + hashtags + "\n" + record.topic.link.absoluteString
     }
 
     @MainActor
     init(_ record: Record) throws {
-        id = record.id
-        body = Self.body(for: record)
-        guard let path = record.topic.imageURL?.path(), let photo = UIImage(contentsOfFile: path) else {
+        try self.init(topic: record.topic, caption: record.text, id: record.id, body: Self.body(for: record))
+    }
+
+    @MainActor
+    init(prompt topic: Topic, now: Date = Date()) throws {
+        guard topic.release <= now else { throw Problem.future }
+        try self.init(topic: topic, caption: nil, id: "prompt-" + topic.id, body: topic.link.absoluteString)
+    }
+
+    @MainActor
+    init(example: CaptionExample, now: Date = Date()) throws {
+        let topic = CaptionExample.topic
+        guard topic.release <= now else { throw Problem.future }
+        let label = L("作例")
+        let body = label + "\n" + example.text + "\n\n" + Self.hashtags + "\n" + topic.link.absoluteString
+        try self.init(topic: topic, caption: example.text, id: example.key, body: body, exampleLabel: label)
+    }
+
+    @MainActor
+    private init(topic: Topic, caption line: String?, id: String, body: String, exampleLabel: String? = nil) throws {
+        self.id = id
+        self.body = body
+        guard let path = topic.imageURL?.path(), let photo = UIImage(contentsOfFile: path) else {
             throw Problem.artwork
         }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
         format.preferredRange = .standard
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 1200), format: format)
+        let canvasHeight: CGFloat = line == nil ? 1014 : 1200
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: canvasHeight), format: format)
         let ink = UIColor(white: 0.095, alpha: 1)
         let vermilion = UIColor(red: 0.87, green: 0.22, blue: 0.10, alpha: 1)
-        let caption = try Self.typeset(record.text, color: ink)
+        let caption = try line.map { try Self.typeset($0, color: ink) }
         image = renderer.image { context in
             UIColor(red: 1, green: 0.994, blue: 0.978, alpha: 1).setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 1200, height: 1200))
+            context.fill(CGRect(x: 0, y: 0, width: 1200, height: canvasHeight))
             let ratio = min(1120 / photo.size.width, 840 / photo.size.height)
             let width = photo.size.width * ratio
             let height = photo.size.height * ratio
             photo.draw(in: CGRect(x: (1200 - width) / 2, y: 460 - height / 2, width: width, height: height))
-            caption.text.draw(with: caption.frame, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            if let caption {
+                caption.text.draw(with: caption.frame, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            }
+            let ruleY = canvasHeight - 94
             UIColor(white: 0.82, alpha: 1).setFill()
-            context.fill(CGRect(x: 40, y: 1106, width: 1120, height: 2))
+            context.fill(CGRect(x: 40, y: ruleY, width: 1120, height: 2))
             vermilion.setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 42, y: 1141, width: 23, height: 23))
-            (Self.hashtags as NSString).draw(at: CGPoint(x: 81, y: 1134),
+            context.cgContext.fillEllipse(in: CGRect(x: 42, y: ruleY + 35, width: 23, height: 23))
+            (Self.hashtags as NSString).draw(at: CGPoint(x: 81, y: ruleY + 28),
                 withAttributes: [.font: UIFont.systemFont(ofSize: 30, weight: .semibold), .foregroundColor: ink])
-            let mark = "No. " + record.topic.cardNumber + "   /   " + L("AI生成写真")
+            let mark = (exampleLabel.map { $0 + "   /   " } ?? "") + "No. " + topic.cardNumber + "   /   " + L("AI生成写真")
             let style: [NSAttributedString.Key: Any] = [.font: UIFont.monospacedDigitSystemFont(ofSize: 27, weight: .regular),
                                                         .foregroundColor: UIColor(white: 0.34, alpha: 1)]
             let size = (mark as NSString).size(withAttributes: style)
-            (mark as NSString).draw(at: CGPoint(x: 1160 - size.width, y: 1136), withAttributes: style)
+            (mark as NSString).draw(at: CGPoint(x: 1160 - size.width, y: ruleY + 30), withAttributes: style)
         }
     }
 

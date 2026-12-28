@@ -9,7 +9,7 @@ enum Page: Identifiable {
     case compose(Topic)
     case visibility(Topic)
     case photo(Topic)
-    case sample
+    case sample, weekly, showcase
     case share(SocialPost)
 
     var id: String {
@@ -18,6 +18,8 @@ enum Page: Identifiable {
         case .compose(let topic): "compose" + topic.id
         case .visibility(let topic): "visibility" + topic.id
         case .photo(let topic): "photo" + topic.id
+        case .weekly: "weekly"
+        case .showcase: "showcase"
         case .sample: "sample"
         case .share(let post): "share" + post.id
         }
@@ -25,7 +27,7 @@ enum Page: Identifiable {
 }
 
 enum Incoming {
-    case notice(Topic)
+    case notice(Topic), prompt(Topic)
 }
 
 @MainActor
@@ -35,11 +37,10 @@ final class Notebook {
     let api: WorldAPI
     private let moderator: CaptionModerator
     let timeline = Timeline()
-    private(set) var journal = Journal() {
-        didSet {
-            if oldValue.records != journal.records { timeline.invalidate() }
-        }
-    }
+    let feedback = Timeline()
+    private var readerPath = [Timeline.Location]()
+    var canReturnToReading: Bool { !readerPath.isEmpty }
+    private(set) var journal = Journal()
     private(set) var readError = false
     private(set) var current = Date()
     private(set) var working = false
@@ -56,15 +57,27 @@ final class Notebook {
         self.api = api
         self.moderator = moderator
         load()
+        feedback.select(nil, shelf: .responses)
+        timeline.select(nil, shelf: .picks)
+        if !readError && journal.startsWithReader { tab = .world }
     }
 
     func load() {
         do {
-            journal = try file.load()
+            applyJournal(try file.load())
             readError = false
         } catch {
             readError = true
         }
+    }
+
+    private func applyJournal(_ next: Journal) {
+        if journal.records != next.records {
+            let allowed = Set(next.records.values.lazy.map(\.topic).filter(next.hasPublishedAnswer(for:)))
+            timeline.setPublications(allowed)
+            feedback.setPublications(allowed)
+        }
+        journal = next
     }
 
     @discardableResult
@@ -74,7 +87,7 @@ final class Notebook {
         let result = try transform(&next)
         if journal != next {
             try file.write(next)
-            journal = next
+            applyJournal(next)
         }
         return result
     }
@@ -103,9 +116,9 @@ final class Notebook {
         queued = nil
         tick()
         switch event {
-        case .notice(let target):
+        case .notice(let target), .prompt(let target):
             guard target.release <= current else { message = Problem.future.localizedDescription; return }
-            note { $0.notificationOpens.insert(target.id) }
+            if case .notice = event { note { $0.notificationOpens.insert(target.id) } }
             tab = .today
             topic = target
             appeared(target)
@@ -123,6 +136,7 @@ final class Notebook {
         do { try await perform() }
         catch let failure as ServerFailure where ["locked", "suspended", "retired"].contains(failure.error) {
             timeline.invalidate()
+            feedback.invalidate()
             throw failure
         }
         successCount += 1
@@ -137,7 +151,7 @@ final class Notebook {
                 guard journal.drafts[target.id] == draft else { throw Problem.changed }
             }
             let record = try change { try $0.save(text, for: target, at: submitted, publish: publish) }
-            if tab == .world { timeline.select(target) }
+            if tab == .world, timeline.filter != target { showWorld(target) }
             if let link = record.publication {
                 try await sendPublic(record, link: link)
             }
@@ -170,7 +184,7 @@ final class Notebook {
             let result: PublicStatus = try await api.send(.publish(record, ticket: link.ticket))
             guard result.state != .absent else { throw Problem.unknownPublication }
             try apply(result, to: record, link: link)
-        } catch let failure as ServerFailure where ["content","invalid","future","length","limit","suspended","conflict","retired"].contains(failure.error) {
+        } catch let failure as ServerFailure where ["content","invalid","future","length","limit","suspended","conflict","retired","unsupported"].contains(failure.error) {
             try change { try $0.setPublication(nil, for: record) }
             throw failure
         } catch Problem.credential {
@@ -188,8 +202,11 @@ final class Notebook {
         updated.state = status.state == .published ? .visible : .held
         updated.post = post
         try change { try $0.setPublication(updated, for: record) }
-        if timeline.lockedTopics.contains(record.topic) { timeline.invalidate() }
-        if tab == .world, updated.state == .visible { timeline.select(record.topic) }
+        if tab == .world, updated.state == .visible, timeline.filter != record.topic {
+            showWorld(record.topic)
+        }
+        timeline.invalidate()
+        feedback.invalidate()
     }
 
     func check(_ record: Record) async throws {
@@ -201,6 +218,7 @@ final class Notebook {
                 if link.state == .pending { try await retract(ticket: link.ticket) }
                 try change { try $0.setPublication(nil, for: current) }
                 timeline.remove(ticket: link.ticket)
+                feedback.remove(ticket: link.ticket)
             } else {
                 try apply(result, to: current, link: link)
             }
@@ -211,6 +229,7 @@ final class Notebook {
         let receipt: Receipt = try await api.send(Command(action: .withdraw, ticket: ticket))
         guard receipt.ok else { throw Problem.changed }
         timeline.remove(ticket: ticket)
+        feedback.remove(ticket: ticket)
     }
 
     private func withdrawPublic(_ record: Record) async throws {
@@ -245,13 +264,90 @@ final class Notebook {
         }
     }
 
-    func showWorld(_ target: Topic?) {
-        timeline.select(target)
+    private func rememberReader(continuing: Bool) {
+        guard tab == .world, continuing else { readerPath = []; return }
+        if let earlier = readerPath.firstIndex(of: timeline.location) {
+            readerPath.removeSubrange(earlier...)
+        }
+        readerPath.append(timeline.location)
+    }
+
+    func returnToReading() {
+        guard let back = readerPath.popLast() else { return }
+        timeline.select(back.photo, shelf: back.shelf, author: back.author, after: back.readID)
+        tab = .world
+    }
+
+    func showShelf(_ shelf: Shelf, author: String? = nil) {
+        rememberReader(continuing: shelf == .portfolio)
+        timeline.select(nil, shelf: shelf, author: author)
+        tab = .world
+    }
+
+    func compose(_ target: Topic) {
+        guard page == nil, !working, target.release <= Date(), journal.records[target.id] == nil else { return }
+        topic = target
+        appeared(target)
+        page = .compose(target)
+    }
+
+    var unreadLaughs: Set<Topic> {
+        Set(feedback.posts.compactMap { post in
+            guard post.laughs > 0, let topic = post.topic,
+                  let record = journal.records[topic.id], record.isPublished,
+                  record.publication?.post == post.id, record.publication?.ticket == post.ticket,
+                  journal.seenLaughs?.contains(post.id) != true else { return nil }
+            return topic
+        })
+    }
+
+    func markSeen(_ post: WorldPost) {
+        guard post.mine, post.laughs > 0, journal.seenLaughs?.contains(post.id) != true else { return }
+        note { $0.seenLaughs = ($0.seenLaughs ?? []).union([post.id]) }
+    }
+
+    func saveShowcase(works: Set<String>, pen: String) async throws {
+        try await exclusive {
+            let published = Set(journal.published.compactMap { $0.publication?.post })
+            guard works.count <= 3, works.isSubset(of: published) else { throw Problem.changed }
+            let name = works.isEmpty || pen.clean.isEmpty ? nil : try pen.checkedCaption(forPublic: true)
+            guard (name?.count ?? 0) <= 16, (name?.utf16.count ?? 0) <= 256 else { throw Problem.invalid }
+            let receipt: Receipt = try await api.send(Command(action: .showcase, pen: name, works: works.sorted()))
+            guard receipt.ok else { throw Problem.changed }
+            timeline.invalidate()
+            feedback.invalidate()
+        }
+    }
+
+    func weeklyChoices() async throws -> WeeklyBallot {
+        let ballot: WeeklyBallot = try await api.send(Command(action: .week))
+        try ballot.validate()
+        return ballot
+    }
+
+    func choose(_ topic: Topic) async throws -> WeeklyBallot {
+        var result: WeeklyBallot?
+        try await exclusive {
+            guard topic.release > Date() else { throw ServerFailure(error: "closed") }
+            try change { $0.worldActivity = true }
+            let ballot: WeeklyBallot = try await api.send(Command(action: .choose, day: topic.dayKey, slot: topic.slot))
+            try ballot.validate()
+            guard ballot.selected == topic else { throw Problem.changed }
+            result = ballot
+            try change { $0.weeklyTopic = topic }
+        }
+        guard let result else { throw Problem.changed }
+        return result
+    }
+
+    func showWorld(_ target: Topic?, after post: WorldPost? = nil) {
+        rememberReader(continuing: target != nil)
+        timeline.select(target, after: post?.id)
         tab = .world
     }
 
     func loadWorld(more: Bool = false, force: Bool = false) async {
-        await timeline.load(api, journal: journal, more: more, force: force)
+        await timeline.load(api, more: more, force: force)
     }
 
     func withdraw(_ post: WorldPost) async throws {
@@ -305,7 +401,10 @@ final class Notebook {
             if mode != .legacy && (journal.usesWorld || online) {
                 let receipt: Receipt = try await api.send(Command(action: .erase))
                 guard receipt.ok else { throw Problem.changed }
+                readerPath = []
+                timeline.select(nil)
                 timeline.invalidate()
+                feedback.invalidate()
                 try change { $0.clearWorld() }
                 try await api.clearIdentity()
             }

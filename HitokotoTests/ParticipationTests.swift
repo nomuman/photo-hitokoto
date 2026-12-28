@@ -1,0 +1,547 @@
+import UIKit
+import XCTest
+@testable import Hitokoto
+
+final class ParticipationTests: XCTestCase {
+    private let first = Topic(day: 0, slot: .morning)
+    private let second = Topic(day: 0, slot: .evening)
+
+    private func folder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return folder
+    }
+
+    @MainActor
+    func testInitialScreenPreferenceAndPriorJournals() throws {
+        let file = JournalFile(directory: try folder())
+        let newReader = Notebook(file: file)
+        XCTAssertEqual(newReader.tab, .today)
+        XCTAssertEqual(newReader.timeline.shelf, .picks)
+        newReader.note { $0.opensReader = true }
+        XCTAssertEqual(Notebook(file: file).tab, .today)
+        newReader.note { $0.opensReader = false }
+        XCTAssertEqual(Notebook(file: file).tab, .today)
+        var old = Journal()
+        old.nickname = "過去の名前"
+        old.drafts[first.id] = "考え中"
+        old.hasJoined = true
+        try file.write(old)
+        let reopened = Notebook(file: file)
+        XCTAssertFalse(reopened.readError)
+        XCTAssertEqual(reopened.tab, .today)
+        XCTAssertEqual(reopened.journal, old)
+        reopened.note { $0.opensReader = true }
+        XCTAssertEqual(Notebook(file: file).tab, .today)
+        let privateRecord = try reopened.change { try $0.save("一言", for: second, at: second.release) }
+        XCTAssertEqual(Notebook(file: file).tab, .today)
+        XCTAssertFalse(reopened.journal.usesWorld)
+        XCTAssertTrue(reopened.journal.published.isEmpty)
+        try reopened.change {
+            try $0.setPublication(Publication(state: .visible, post: UUID().uuidString), for: privateRecord)
+        }
+        XCTAssertEqual(Notebook(file: file).tab, .world)
+        try reopened.change { try $0.setPublication(nil, for: privateRecord) }
+        XCTAssertEqual(Notebook(file: file).tab, .today)
+    }
+
+    func testOnlyCanonicalLinksReturnToTheSharedPhoto() throws {
+        for topic in [first, second, Topic(day: 32, slot: .morning)] {
+            XCTAssertEqual(Topic(link: topic.link), topic)
+            XCTAssertEqual(Topic(link: URL(string: "hitokoto://photo/" + topic.id)!), topic)
+        }
+        let base = WorldAPI.origin.absoluteString
+        for raw in [
+            "hitokoto://photo/01.9", "hitokoto://photo/0.9#extra", "hitokoto://other/0.9",
+            "hitokoto://photo/0.9?post=abc", "hitokoto://name@photo/0.9", "hitokoto://photo/0.%39",
+            "https://example.org/photo/0.9", base + "/photo/-1.9", base + "/photo/0.9/",
+            base + "/photo/0.19", base + "/photo/0.9?name=test", base + "/invite"
+        ] { XCTAssertNil(Topic(link: try XCTUnwrap(URL(string: raw))), raw) }
+        XCTAssertFalse(Topic(day: 31, slot: .evening).repeated)
+        XCTAssertTrue(Topic(day: 32, slot: .morning).repeated)
+    }
+
+    @MainActor
+    func testLinkWaitsForOpenComposerAndNeverPublishes() throws {
+        let model = Notebook(file: JournalFile(directory: try folder()))
+        model.page = .compose(first)
+        model.note { $0.drafts[first.id] = "続きはあとで" }
+        model.receive(.prompt(second))
+        XCTAssertEqual(model.page?.id, "compose" + first.id)
+        model.page = nil
+        model.resumeEvent()
+        XCTAssertEqual(model.topic, second)
+        XCTAssertEqual(model.tab, .today)
+        XCTAssertTrue(model.journal.notificationOpens.isEmpty)
+        XCTAssertEqual(model.journal.drafts[first.id], "続きはあとで")
+        XCTAssertTrue(model.journal.records.isEmpty)
+        XCTAssertFalse(model.journal.usesWorld)
+        model.receive(.prompt(Topic.next(at: Date())))
+        XCTAssertEqual(model.topic, second)
+        XCTAssertNotNil(model.message)
+    }
+
+    @MainActor
+    func testSendingOnlyAPromptExcludesPrivateTextAndRefusesAnEarlyPreview() throws {
+        var journal = Journal()
+        journal.nickname = "公開しない名前"
+        let record = try journal.save("秘密の答え", for: second, at: second.release)
+        let prompt = try SocialPost(prompt: second, now: second.release)
+        XCTAssertEqual(prompt.body, second.link.absoluteString)
+        XCTAssertFalse(prompt.body.contains(record.text))
+        XCTAssertFalse(prompt.body.contains(journal.nickname))
+        XCTAssertFalse(prompt.body.contains(record.id))
+        XCTAssertEqual(prompt.image.size, CGSize(width: 1200, height: 1014))
+        XCTAssertThrowsError(try SocialPost(prompt: second, now: first.release))
+        let attachment = XCTAttachment(image: prompt.image)
+        attachment.name = "30-Prompt"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    func testSharingAnExampleCreditsItAndContainsOnlyTheChosenLine() throws {
+        let topic = CaptionExample.topic
+        for sample in CaptionExample.allCases {
+            XCTAssertThrowsError(try SocialPost(example: sample, now: topic.release.addingTimeInterval(-1)))
+            let post = try SocialPost(example: sample, now: topic.release)
+            XCTAssertEqual(post.body, L("作例") + "\n" + sample.text + "\n\n" + SocialPost.hashtags + "\n" + topic.link.absoluteString)
+            XCTAssertFalse(post.body.contains(sample.key))
+            XCTAssertEqual(post.image.size, CGSize(width: 1200, height: 1200))
+            let attachment = XCTAttachment(image: post.image)
+            attachment.name = "31-Example-\(sample.rawValue)"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
+    @MainActor
+    func testBothSharedImagesKeepTheFooterBelowThePhotoAndCaption() throws {
+        var book = Journal()
+        let record = try book.save(String(repeating: "笑", count: 60), for: second, at: second.release)
+        for post in [try SocialPost(prompt: second, now: second.release), try SocialPost(record)] {
+            let image = try XCTUnwrap(post.image.cgImage)
+            let center = CGRect(x: 52, y: image.height - 48, width: 2, height: 2)
+            XCTAssertGreaterThan(center.minY, 880)
+            let mark = try XCTUnwrap(image.cropping(to: center))
+            let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                                                  bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(mark, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            let channels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            XCTAssertGreaterThan(channels[0], 180)
+            XCTAssertLessThan(channels[1], 100)
+            XCTAssertLessThan(channels[2], 100)
+        }
+    }
+
+    func testOldServersAreOnlyUsedForStatusAndRemoval() {
+        for action in [Command.Action.status, .withdraw, .erase] {
+            XCTAssertTrue(Command(action: action).compatibleWithV2)
+        }
+        for action in [Command.Action.publish, .feed, .report, .laugh, .choose, .week, .showcase] {
+            XCTAssertFalse(Command(action: action).compatibleWithV2)
+        }
+        for shelf in Shelf.allCases {
+            XCTAssertFalse(Command.page(for: nil, before: nil, shelf: shelf).compatibleWithV2)
+        }
+    }
+
+    func testWeeklyChoiceValidationAndTies() throws {
+        let a = WeeklyChoice(day: "2027-01-01", slot: .morning, count: 2, mine: true)
+        let b = WeeklyChoice(day: "2027-01-01", slot: .evening, count: 2, mine: false)
+        let c = WeeklyChoice(day: "2027-01-02", slot: .morning, count: 1, mine: false)
+        let ballot = WeeklyBallot(choices: [a, b, c], voting: true)
+        try ballot.validate(now: Topic(day: 1, slot: .morning).release)
+        XCTAssertEqual(ballot.selected, Topic(day: 5, slot: .morning))
+        XCTAssertEqual(ballot.leaders, [a, b])
+        XCTAssertThrowsError(try ballot.validate(now: second.release))
+        XCTAssertThrowsError(try WeeklyBallot(choices: [a, a, b], voting: true).validate(now: Topic(day: 1, slot: .morning).release))
+        let friday = Topic(day: 5, slot: .morning).release
+        XCTAssertThrowsError(try ballot.validate(now: friday))
+        try WeeklyBallot(choices: [a, b, c], voting: false).validate(now: friday)
+    }
+
+    @MainActor
+    func testReaderCanRetracePhotoAndAuthorWithoutCachingDeletedText() throws {
+        let model = Notebook(file: JournalFile(directory: try folder()))
+        model.showShelf(.liked)
+        model.showShelf(.portfolio, author: "writer")
+        model.showWorld(second)
+        XCTAssertTrue(model.canReturnToReading)
+        model.returnToReading()
+        XCTAssertEqual(model.timeline.shelf, .portfolio)
+        XCTAssertEqual(model.timeline.author, "writer")
+        XCTAssertTrue(model.timeline.posts.isEmpty)
+        model.returnToReading()
+        XCTAssertEqual(model.timeline.shelf, .liked)
+        XCTAssertFalse(model.canReturnToReading)
+        model.showWorld(second)
+        model.showShelf(.latest)
+        XCTAssertFalse(model.canReturnToReading)
+    }
+
+    @MainActor
+    func testShelfTransitionDiscardsOtherReadersResults() {
+        let timeline = Timeline()
+        timeline.select(nil, shelf: .portfolio, author: "one")
+        let generation = timeline.refreshID
+        timeline.select(nil, shelf: .portfolio, author: "two")
+        XCTAssertGreaterThan(timeline.refreshID, generation)
+        timeline.select(first)
+        XCTAssertNil(timeline.author)
+        XCTAssertEqual(timeline.filter, first)
+        XCTAssertEqual(timeline.shelf, .latest)
+        XCTAssertNil(timeline.next)
+    }
+
+    #if HITOKOTO_LOCAL_WORLD && DEBUG && targetEnvironment(simulator)
+    @MainActor
+    func testPublishingEachSlotIsRequiredAcrossShelvesAndDeletionClearsCachedAnswers() async throws {
+        let home = try folder()
+        let author = Notebook(file: JournalFile(directory: home.appending(path: "writer")), api: WorldAPI(account: UUID().uuidString), moderator: CaptionModerator { _ in .allow })
+        let reader = Notebook(file: JournalFile(directory: home.appending(path: "reader")), api: WorldAPI(account: UUID().uuidString), moderator: CaptionModerator { _ in .allow })
+        try XCTSkipUnless(WorldAPI.service.host == "127.0.0.1")
+        let accounts = [author.api, reader.api]
+        addTeardownBlock {
+            for api in accounts {
+                guard await api.hasIdentity() else { continue }
+                let result: Receipt = try await api.send(Command(action: .erase))
+                XCTAssertTrue(result.ok)
+                try await api.clearIdentity()
+            }
+        }
+        try await author.save("朝だけの投稿", for: first, publish: true)
+        try await author.save("夕方だけの投稿", for: second, publish: true)
+        let works = Set(author.journal.published.compactMap { $0.publication?.post })
+        try await author.saveShowcase(works: works, pen: "作者")
+        reader.note { $0.drafts[first.id] = "下書き" }
+        reader.showWorld(first)
+        await reader.timeline.load(reader.api)
+        XCTAssertFalse(reader.journal.hasPublishedAnswer(for: first))
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        try await reader.save("自分の朝", for: first, publish: false)
+        XCTAssertFalse(reader.journal.usesWorld)
+        XCTAssertFalse(reader.journal.hasPublishedAnswer(for: second))
+        XCTAssertFalse(reader.journal.hasPublishedAnswer(for: first))
+        try await reader.publish(try XCTUnwrap(reader.journal.records[first.id]))
+        reader.showShelf(.latest)
+        await reader.timeline.load(reader.api)
+        let one = try XCTUnwrap(reader.timeline.posts.first { $0.message == "朝だけの投稿" })
+        XCTAssertFalse(reader.timeline.posts.contains { $0.topic == second })
+        try await reader.laugh(one)
+        reader.showWorld(second)
+        await reader.timeline.load(reader.api)
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        try await reader.save("自分の夕方", for: second, publish: true)
+        try await reader.makePrivate(try XCTUnwrap(reader.journal.records[second.id]))
+        XCTAssertFalse(reader.journal.hasPublishedAnswer(for: second))
+        await reader.timeline.load(reader.api)
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        try await reader.publish(try XCTUnwrap(reader.journal.records[second.id]))
+        XCTAssertTrue(reader.journal.hasPublishedAnswer(for: second))
+        await reader.timeline.load(reader.api)
+        let two = try XCTUnwrap(reader.timeline.posts.first { $0.message == "夕方だけの投稿" })
+        try await reader.laugh(two)
+        reader.showShelf(.portfolio, author: one.author)
+        await reader.timeline.load(reader.api)
+        XCTAssertEqual(Set(reader.timeline.posts.map(\.id)), works)
+        try await reader.delete(try XCTUnwrap(reader.journal.records[first.id]))
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        XCTAssertFalse(one.visible(in: reader.journal))
+        XCTAssertTrue(two.visible(in: reader.journal))
+        for shelf in [Shelf.latest, .picks, .liked, .portfolio] {
+            reader.showShelf(shelf, author: shelf == .portfolio ? one.author : nil)
+            await reader.timeline.load(reader.api)
+            XCTAssertNil(reader.timeline.error)
+            XCTAssertTrue(reader.timeline.posts.allSatisfy { $0.topic == second })
+            if shelf == .liked || shelf == .portfolio { XCTAssertTrue(reader.timeline.lockedTopics.isEmpty) }
+            if shelf != .picks { XCTAssertTrue(reader.timeline.posts.contains { $0.id == two.id }) }
+        }
+        reader.showWorld(first)
+        await reader.timeline.load(reader.api)
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        try await reader.delete(try XCTUnwrap(reader.journal.records[second.id]))
+        reader.showShelf(.liked)
+        await reader.timeline.load(reader.api)
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        XCTAssertFalse(try reader.file.load().hasPublishedAnswer(for: second))
+    }
+
+    @MainActor
+    func testTwoPeopleReactRevisitShowOnlyChosenWorkAndWithdraw() async throws {
+        let dir = try folder()
+        try XCTSkipUnless(WorldAPI.service.host == "127.0.0.1")
+        let author = Notebook(file: JournalFile(directory: dir.appending(path: "one")), api: WorldAPI(account: UUID().uuidString), moderator: CaptionModerator { _ in .allow })
+        let reader = Notebook(file: JournalFile(directory: dir.appending(path: "two")), api: WorldAPI(account: UUID().uuidString), moderator: CaptionModerator { _ in .allow })
+        let apis = [author.api, reader.api]
+        addTeardownBlock {
+            for api in apis {
+                if await api.hasIdentity() {
+                    let receipt: Receipt = try await api.send(Command(action: .erase))
+                    XCTAssertTrue(receipt.ok)
+                    try await api.clearIdentity()
+                }
+            }
+        }
+
+        author.note { $0.nickname = "以前の名前" }
+        let phrase = String(repeating: "絵", count: 59) + "👩‍🚀"
+        try await author.save(phrase, for: first, publish: true)
+        try await author.save("内緒のひとこと", for: second, publish: false)
+        let published = try XCTUnwrap(author.journal.records[first.id])
+        let id = try XCTUnwrap(published.publication?.post)
+        reader.showWorld(first)
+        await reader.timeline.load(reader.api)
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        try await reader.save("別の答え", for: first, publish: false)
+        await reader.timeline.load(reader.api)
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        let before = await reader.api.hasIdentity()
+        XCTAssertFalse(before)
+        try await reader.publish(try XCTUnwrap(reader.journal.records[first.id]))
+        await reader.timeline.load(reader.api)
+        let post = try XCTUnwrap(reader.timeline.posts.first { $0.id == id })
+        XCTAssertEqual(post.message, phrase)
+        XCTAssertFalse(post.mine)
+        XCTAssertNil(post.pen)
+        let identity = await reader.api.hasIdentity()
+        XCTAssertTrue(identity)
+        try await reader.laugh(post)
+        reader.showShelf(.liked)
+        await reader.timeline.load(reader.api)
+        XCTAssertEqual(reader.timeline.posts.map(\.id), [id])
+        XCTAssertEqual(reader.timeline.posts[0].laughs, 1)
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(reader.journal), as: UTF8.self).contains(phrase))
+
+        await author.feedback.load(author.api)
+        let received = try XCTUnwrap(author.feedback.posts.first)
+        XCTAssertEqual(received.id, id)
+        XCTAssertTrue(received.mine)
+        XCTAssertNil(author.journal.seenLaughs)
+        XCTAssertEqual(author.unreadLaughs, [published.topic])
+        author.markSeen(received)
+        XCTAssertTrue(author.unreadLaughs.isEmpty)
+        XCTAssertTrue(try author.file.load().seenLaughs?.contains(id) == true)
+
+        try await author.saveShowcase(works: [id], pen: "こたつ")
+        reader.showShelf(.portfolio, author: post.author)
+        await reader.timeline.load(reader.api)
+        XCTAssertEqual(reader.timeline.posts.map(\.id), [id])
+        XCTAssertEqual(reader.timeline.posts.first?.pen, "こたつ")
+        reader.note { $0.blocked[post.author] = "test" }
+        XCTAssertFalse(post.visible(in: reader.journal))
+        reader.note { $0.blocked.removeAll() }
+        try await author.saveShowcase(works: [], pen: "こたつ")
+        await reader.timeline.load(reader.api, force: true)
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        try await author.saveShowcase(works: [id], pen: "")
+        try await author.makePrivate(published)
+        XCTAssertFalse(author.journal.seenLaughs?.contains(id) == true)
+        await reader.timeline.load(reader.api, force: true)
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        reader.showShelf(.liked)
+        await reader.timeline.load(reader.api)
+        XCTAssertTrue(reader.timeline.posts.isEmpty)
+        XCTAssertTrue(author.feedback.posts.isEmpty)
+        XCTAssertEqual(author.journal.records[first.id]?.text, phrase)
+        XCTAssertNil(author.journal.records[second.id]?.publication)
+
+        let ballot = try await reader.weeklyChoices()
+        let topic = try XCTUnwrap(ballot.choices.first?.topic)
+        if ballot.voting {
+            let result = try await reader.choose(topic)
+            XCTAssertEqual(result.selected, topic)
+            XCTAssertEqual(reader.journal.weeklyTopic, topic)
+        }
+        try await reader.erase(.world)
+        XCTAssertNil(reader.journal.weeklyTopic)
+        XCTAssertFalse(reader.journal.usesWorld)
+    }
+    #endif
+}
+
+#if DEBUG && targetEnvironment(simulator)
+private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url, url.host == "127.0.0.1", request.httpMethod == "POST" else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        if url.path == "/timeout/v3" {
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            return
+        }
+        let status: Int
+        let response: String
+        switch url.path {
+        case "/missing/v3":
+            status = 404
+            response = #"{"error":"route"}"#
+        case "/gone/v3":
+            status = 404
+            response = #"{"error":"gone"}"#
+        case "/unavailable/v3":
+            status = 503
+            response = #"{"error":"unavailable"}"#
+        case "/malformed/v3":
+            status = 200
+            response = "{}"
+        case "/unanswered/v3":
+            status = 200
+            response = #"{"items":[],"locked":[{"day":"2026-12-27","slot":18}],"next":7}"#
+        case "/revoked/v3":
+            status = 200
+            response = #"{"items":[],"locked":[{"day":"2026-12-27","slot":9}],"next":null}"#
+        case "/same/v3":
+            status = 200
+            response = #"{"items":[{"id":"example","author":"demo","day":"2026-12-27","slot":9,"message":"朝の答え","laughs":1,"reacted":false,"best":false}],"locked":[],"next":7}"#
+        case "/rejected/v3":
+            status = 200
+            response = #"{"items":[{"id":"example","author":"demo","day":"2026-12-27","slot":9,"message":"非公開一覧に混ぜない","laughs":1,"reacted":false,"best":false}],"locked":[],"next":null}"#
+        default:
+            status = 200
+            response = #"{"state":"public","post":"11111111-1111-1111-1111-111111111111","ok":true,"items":[],"locked":[],"next":null}"#
+        }
+        guard let result = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        client?.urlProtocol(self, didReceive: result, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(response.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+extension ParticipationTests {
+    private func localAPI(_ route: String, account: String = UUID().uuidString) -> WorldAPI {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [CompatibilityServer.self]
+        let api = WorldAPI(account: account, base: URL(string: "http://127.0.0.1:1/" + route)!, configuration: configuration)
+        addTeardownBlock { try await api.clearIdentity() }
+        return api
+    }
+
+    private func localReader(_ route: String) async throws -> WorldAPI {
+        let account = UUID().uuidString
+        let start = localAPI("ready", account: account)
+        let record = Record(id: UUID().uuidString, topic: first, text: "確認用", seconds: 0, saved: first.release, deliveries: [:])
+        let status: PublicStatus = try await start.send(.publish(record, ticket: UUID().uuidString))
+        XCTAssertEqual(status.state, .published)
+        return localAPI(route, account: account)
+    }
+
+    @MainActor
+    func testV2OnlyKeepsAllCaptionsLocalAndAllowsWithdrawal() async throws {
+        let api = localAPI("missing")
+        let book = Notebook(file: JournalFile(directory: try folder()), api: api, moderator: CaptionModerator { _ in .allow })
+        for (topic, caption) in [(first, String(repeating: "語", count: 60)), (second, "短い答え")] {
+            do {
+                try await book.save(caption, for: topic, publish: true)
+                XCTFail("An older server must not receive a new publication")
+            } catch let failure as ServerFailure {
+                XCTAssertEqual(failure.error, "unsupported")
+            }
+            let retained = try XCTUnwrap(book.file.load().records[topic.id])
+            XCTAssertEqual(retained.text, caption)
+            XCTAssertNil(retained.publication)
+        }
+        let receipt: Receipt = try await api.send(Command(action: .withdraw, ticket: UUID().uuidString))
+        XCTAssertTrue(receipt.ok)
+        let status: PublicStatus = try await api.send(Command(action: .status, ticket: UUID().uuidString))
+        XCTAssertEqual(status.state, .published)
+        do {
+            _ = try await api.send(.page(for: nil, before: nil), as: WorldPage.self)
+            XCTFail("The old server does not guarantee publication checks")
+        } catch let failure as ServerFailure {
+            XCTAssertEqual(failure.error, "unsupported")
+        }
+    }
+
+    @MainActor
+    func testOnlyExplicitMissingRouteCanRetryOnOlderAPI() async throws {
+        for route in ["timeout","unavailable","malformed","gone"] {
+            let api = try await localReader(route)
+            do {
+                _ = try await api.send(Command(action: .status, ticket: UUID().uuidString), as: PublicStatus.self)
+                XCTFail("Unexpected fallback \(route)")
+            } catch {}
+        }
+        let api = localAPI("timeout")
+        let book = Notebook(file: JournalFile(directory: try folder()), api: api, moderator: CaptionModerator { _ in .allow })
+        do {
+            try await book.save("送信中の原文", for: second, publish: true)
+            XCTFail("A timeout must not replay a publish on v2")
+        } catch Problem.unknownPublication {}
+        let pending = try XCTUnwrap(book.file.load().records[second.id])
+        XCTAssertEqual(pending.text, "送信中の原文")
+        XCTAssertEqual(pending.publication?.state, .pending)
+    }
+
+    @MainActor
+    func testLockedPageKeepsItsCursorWithoutKeepingItsCaptions() async throws {
+        let timeline = Timeline()
+        let unavailable = try await localReader("unavailable")
+        await timeline.load(unavailable)
+        XCTAssertNil(timeline.error)
+        timeline.setPublications([first])
+        timeline.select(second)
+        await timeline.load(unavailable, force: true)
+        XCTAssertNil(timeline.error)
+        timeline.select(nil)
+        await timeline.load(try await localReader("unanswered"))
+        XCTAssertTrue(timeline.posts.isEmpty)
+        XCTAssertTrue(timeline.onlyOtherTopics)
+        XCTAssertEqual(timeline.lockedTopics, [second])
+        XCTAssertEqual(timeline.next, 7)
+        await timeline.load(unavailable, more: true)
+        XCTAssertNotNil(timeline.error)
+        XCTAssertEqual(timeline.next, 7)
+        await timeline.load(try await localReader("rejected"), more: true)
+        XCTAssertEqual(timeline.posts.map(\.topic), [first])
+        XCTAssertNil(timeline.next)
+        XCTAssertNil(timeline.error)
+        XCTAssertFalse(timeline.onlyOtherTopics)
+        XCTAssertEqual(timeline.lockedTopics, [second])
+        timeline.select(nil, shelf: .picks)
+        await timeline.load(try await localReader("unanswered"))
+        XCTAssertTrue(timeline.onlyOtherTopics)
+        timeline.setPublications([])
+        XCTAssertTrue(timeline.lockedTopics.isEmpty)
+        XCTAssertFalse(timeline.onlyOtherTopics)
+        XCTAssertNil(timeline.next)
+    }
+
+    @MainActor
+    func testLaterPageRelocksCaptionsAlreadyReadWhilePublic() async throws {
+        let timeline = Timeline()
+        timeline.setPublications([first])
+        await timeline.load(try await localReader("same"))
+        XCTAssertEqual(timeline.posts.map(\.topic), [first])
+        XCTAssertEqual(timeline.next, 7)
+        await timeline.load(try await localReader("revoked"), more: true)
+        XCTAssertNil(timeline.error)
+        XCTAssertTrue(timeline.posts.isEmpty)
+        XCTAssertEqual(timeline.lockedTopics, [first])
+    }
+
+    @MainActor
+    func testPersonalShelvesRejectOtherPeoplesResults() async throws {
+        let api = try await localReader("rejected")
+        for shelf in [Shelf.liked, .responses, .portfolio] {
+            let timeline = Timeline()
+            timeline.setPublications([first])
+            timeline.select(nil, shelf: shelf)
+            await timeline.load(api)
+            XCTAssertNotNil(timeline.error)
+            XCTAssertTrue(timeline.posts.isEmpty)
+        }
+    }
+}
+#endif

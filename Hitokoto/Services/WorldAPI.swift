@@ -11,6 +11,9 @@ struct WorldPost: Identifiable, Decodable, Equatable, Sendable {
     var laughs: Int
     var reacted: Bool
     let best: Bool
+    var slotBest: Bool?
+    var featured: Bool?
+    var pen: String?
 
     var mine: Bool { ticket != nil }
     var topic: Topic? { Topic(dayKey: day, slot: slot) }
@@ -21,6 +24,45 @@ struct WorldPost: Identifiable, Decodable, Equatable, Sendable {
     }
 }
 
+struct WeeklyChoice: Decodable, Identifiable, Equatable, Sendable {
+    let day: String
+    let slot: Slot
+    let count: Int
+    let mine: Bool
+    var answered: Bool?
+
+    var id: String { day + "." + String(slot.rawValue) }
+    var topic: Topic? { Topic(dayKey: day, slot: slot) }
+}
+
+struct WeeklyBallot: Decodable, Sendable {
+    let choices: [WeeklyChoice]
+    let voting: Bool
+    var selected: Topic? { choices.first(where: { $0.mine })?.topic }
+    func validate(now: Date = Date()) throws {
+        if choices.isEmpty && !voting { return }
+        let monday = Topic(day: 1, slot: .morning).release
+        let start = 1 + Int(floor(now.timeIntervalSince(monday) / (7 * 86400))) * 7
+        let expected = [
+            Topic(day: start + 4, slot: .morning),
+            Topic(day: start + 4, slot: .evening),
+            Topic(day: start + 5, slot: .morning)
+        ]
+        guard now >= monday, choices.count == 3, choices.compactMap({ $0.topic }) == expected,
+              voting == (now < expected[0].release), choices.filter({ $0.mine }).count <= 1,
+              choices.allSatisfy({ $0.count >= ($0.mine ? 1 : 0) }) else { throw Problem.changed }
+    }
+
+    var leaders: [WeeklyChoice] {
+        let maximum = choices.map { $0.count }.max() ?? 0
+        return choices.filter { maximum > 0 && $0.count == maximum }
+    }
+}
+
+enum Shelf: String, Encodable, CaseIterable {
+    case latest, picks, liked, responses, portfolio
+}
+
 struct WorldPage: Decodable {
     struct LockedPrompt: Decodable {
         let day: String
@@ -29,7 +71,8 @@ struct WorldPage: Decodable {
 
     let items: [WorldPost]
     let next: Int64?
-    let locked: [LockedPrompt]?
+    let locked: [LockedPrompt]
+    var weekly: [WeeklyChoice]?
 }
 
 struct PublicStatus: Decodable {
@@ -61,7 +104,7 @@ enum Report: String, CaseIterable, Identifiable, Encodable {
 
 struct Command: Encodable {
     enum Action: String, Encodable {
-        case feed, publish, withdraw, status, laugh, report, erase, forget
+        case feed, publish, withdraw, status, laugh, report, erase, forget, week, choose, showcase
     }
     let action: Action
     var day: String?
@@ -72,14 +115,26 @@ struct Command: Encodable {
     var before: Int64?
     var reason: Report?
     var entry: String?
+    var shelf: Shelf?
+    var author: String?
+    var pen: String?
+    var works: [String]?
 
     static func publish(_ record: Record, ticket: String) -> Self {
         Self(action: .publish, day: record.topic.dayKey, slot: record.topic.slot,
              ticket: ticket, message: record.text)
     }
 
-    static func page(for topic: Topic?, before: Int64?) -> Self {
-        Self(action: .feed, day: topic?.dayKey, slot: topic?.slot, before: before)
+    static func page(for topic: Topic?, before: Int64?, shelf: Shelf = .latest, author: String? = nil) -> Self {
+        Self(action: .feed, day: topic?.dayKey, slot: topic?.slot, before: before,
+             shelf: shelf == .latest ? nil : shelf, author: author)
+    }
+
+    var compatibleWithV2: Bool {
+        switch action {
+        case .status, .withdraw, .erase: true
+        default: false
+        }
     }
 }
 
@@ -94,6 +149,8 @@ struct ServerFailure: Decodable, LocalizedError, Equatable {
         case "future": Problem.future.localizedDescription
         case "length": Problem.length.localizedDescription
         case "invalid": L("操作を受け付けられませんでした。画面を開き直してください。")
+        case "unsupported": Problem.unsupported.localizedDescription
+        case "closed": L("今週の投票は終わりました。")
         case "limit": L("しばらく待ってからお試しください。")
         case "suspended": L("現在、公開を停止しています。")
         case "conflict": L("この写真には公開中の投稿があります。")
@@ -120,9 +177,9 @@ actor WorldAPI {
     private let session: URLSession
     private let account: String
     private let endpoint: URL
+    private var usePrevious = false
 
-    init(account: String = "world-installation", base: URL = service) {
-        let config = URLSessionConfiguration.ephemeral
+    init(account: String = "world-installation", base: URL = service, configuration config: URLSessionConfiguration = .ephemeral) {
         config.timeoutIntervalForRequest = 18
         config.timeoutIntervalForResource = 30
         config.httpShouldSetCookies = false
@@ -150,14 +207,16 @@ actor WorldAPI {
         let data: Data
         if status == errSecSuccess, let value = result as? Data, value.count == 32 {
             data = value
-        } else if status == errSecItemNotFound, !legacy, action == .publish {
+        } else if status == errSecItemNotFound, !legacy, [.week, .publish, .choose].contains(action) {
             var bytes = [UInt8](repeating: 0, count: 32)
             guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { throw Problem.credential }
             data = Data(bytes)
-            var item = identity(legacy)
-            item[kSecValueData as String] = data
-            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Problem.credential }
+            if action != .week {
+                var item = identity(legacy)
+                item[kSecValueData as String] = data
+                item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+                guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Problem.credential }
+            }
         } else {
             throw Problem.credential
         }
@@ -175,13 +234,20 @@ actor WorldAPI {
 
     func send<T: Decodable>(_ command: Command, legacy: Bool = false, as type: T.Type = T.self) async throws -> T {
         guard !legacy || command.action == .forget || command.action == .erase else { throw Problem.changed }
-        var request = URLRequest(url: endpoint.appending(path: legacy ? "v1" : "v2"))
+        let route = legacy ? "v1" : (usePrevious ? "v2" : "v3")
+        if route == "v2", !command.compatibleWithV2 { throw ServerFailure(error: "unsupported") }
+        var request = URLRequest(url: endpoint.appending(path: route))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer " + (try token(for: command.action, legacy: legacy)), forHTTPHeaderField: "Authorization")
         request.httpBody = try JSONEncoder().encode(command)
         do {
             let (data, response) = try await session.data(for: request)
+            if route == "v3", (response as? HTTPURLResponse)?.statusCode == 404,
+               (try? JSONDecoder().decode(ServerFailure.self, from: data))?.error == "route" {
+                usePrevious = true
+                return try await send(command, as: type)
+            }
             guard let result = response as? HTTPURLResponse, result.statusCode == 200 else {
                 throw (try? JSONDecoder().decode(ServerFailure.self, from: data)) ?? ServerFailure(error: "server")
             }

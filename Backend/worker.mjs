@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { ClubError, initialize, operate } from './club.mjs'
 import { setupWorld, worldAction, reviewWorld } from './world.mjs'
+import { promptPage } from './prompt.mjs'
 import invitation from './invite.html'
 import privacy from './privacy.html'
 
@@ -44,6 +45,7 @@ class LimitedObject extends DurableObject {
     if (!this.allow(network, 300, now) || !this.allow(credential, 90, now) ||
         (input.action === 'create' && !this.allow('new:' + network, 24, now)) ||
         (input.action === 'publish' && (!this.allow('publish:' + network, 30, now) || !this.allow('write:' + credential, 8, now))) ||
+        (['choose','showcase'].includes(input.action) && !this.allow('edit:' + credential, 10, now)) ||
         (input.action === 'report' && !this.allow('report:' + network, 12, now))) {
       return { status: 429, body: { error: 'limit' } }
     }
@@ -74,8 +76,8 @@ export class HitokotoWorld extends LimitedObject {
     setupWorld(ctx.storage.sql)
   }
 
-  run(credential, network, input) {
-    return this.execute(credential, network, input, (sql, now) => worldAction(sql, credential, input, now))
+  run(credential, network, input, version) {
+    return this.execute(credential, network, input, (sql, now) => worldAction(sql, credential, input, now, version))
   }
 
   moderate(decision) {
@@ -87,20 +89,27 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
     if (request.method === 'GET') {
+      const page = promptPage(pathname, request.headers.get('Accept-Language'), Date.now())
+      if (page) {
+        const response = html(page.body)
+        response.headers.set('Content-Language', page.lang)
+        response.headers.set('Vary', 'Accept-Language')
+        return response
+      }
       if (pathname === '/invite') return html(invitation)
       if (pathname === '/' || pathname === '/privacy') return html(privacy)
       if (pathname === '/.well-known/apple-app-site-association') {
         return json({ applinks: { details: [{ appIDs: ['W7WQFW7K74.jp.nomuman.photo-hitokoto'], components: [{ '/': '/invite' }] }] } })
       }
     }
-    if (!['/v1', '/v2'].includes(pathname) || request.method !== 'POST') return json({ error: 'route' }, 404)
+    if (!['/v1', '/v2', '/v3'].includes(pathname) || request.method !== 'POST') return json({ error: 'route' }, 404)
     const auth = request.headers.get('Authorization')
     if (!/^Bearer [0-9a-f]{64}$/.test(auth || '')) return json({ error: 'auth' }, 401)
     if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return json({ error: 'format' }, 415)
     if (!request.headers.has('Content-Length') || Number(request.headers.get('Content-Length')) > 4096) return json({ error: 'size' }, 413)
     const input = await request.json().catch(() => null)
     if (!input || typeof input.action !== 'string') return json({ error: 'invalid' }, 400)
-    const world = pathname === '/v2'
+    const world = pathname !== '/v1'
     const invite = !world && input.action === 'invite' ? hex(crypto.getRandomValues(new Uint8Array(24))) : input.invite
     if (invite !== undefined && (typeof invite !== 'string' || !/^[a-f0-9]{48}$/.test(invite))) {
       return json({ error: 'expired' }, 410)
@@ -112,7 +121,7 @@ export default {
     ])
     try {
       const { status, body } = world
-        ? await env.WORLD.getByName('captions-v2').run(credential, network, input)
+        ? await env.WORLD.getByName('captions-v2').run(credential, network, input, pathname === '/v3' ? 3 : 2)
         : await env.CLUB.getByName('testflight-v1').run(credential, network, input, inviteHash)
       if (status === 200 && input.action === 'invite') body.invite = invite
       return json(body, status)

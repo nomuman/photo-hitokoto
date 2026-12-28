@@ -13,6 +13,9 @@ struct HitokotoApp: App {
                 .environment(model)
                 .environmentObject(reminders)
                 .tint(Color.accentInk)
+                .onOpenURL { url in
+                    if let topic = Topic(link: url) { model.receive(.prompt(topic)) }
+                }
                 .onChange(of: delegate.route, initial: true) { _, event in
                     if let event {
                         model.receive(.notice(event.topic))
@@ -76,6 +79,8 @@ private struct RootView: View {
             case .visibility(let topic): VisibilitySheet(topic: topic)
             case .photo(let topic): BigPhoto(topic: topic)
             case .sample: SampleView()
+            case .weekly: WeeklyView()
+            case .showcase: ShowcaseView()
             }
         }
         .onChange(of: model.working) { _, busy in if !busy { model.resumeEvent() } }

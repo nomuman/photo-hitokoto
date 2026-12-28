@@ -12,6 +12,11 @@
   <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
   <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
   <key>ITSAppUsesNonExemptEncryption</key><false/>
+  <key>CFBundleURLTypes</key>
+  <array><dict>
+    <key>CFBundleURLName</key><string>jp.nomuman.photo-hitokoto.prompt</string>
+    <key>CFBundleURLSchemes</key><array><string>hitokoto</string></array>
+  </dict></array>
   <key>LSRequiresIPhoneOS</key><true/>
   <key>UIRequiredDeviceCapabilities</key>
   <array><string>iphone-performance-gaming-tier</string></array>

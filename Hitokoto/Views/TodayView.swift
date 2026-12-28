@@ -18,6 +18,19 @@ struct TodayView: View {
                 PlayView(topic: model.topic, home: true, compact: compact)
                     .id(model.topic)
                     .transition(reduce ? .identity : .opacity)
+                Divider()
+                Button { model.page = .weekly } label: {
+                    Label(L("今週のお題を選ぶ"), systemImage: "photo.stack")
+                        .font(.subheadline).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .accessibilityIdentifier("weekly")
+                if model.topic != CaptionExample.topic, CaptionExample.topic.release <= model.current {
+                    Button { model.receive(.prompt(CaptionExample.topic)) } label: {
+                        Label(L("作例のあるお題"), systemImage: "text.bubble")
+                            .font(.subheadline).frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .accessibilityIdentifier("practice-today")
+                }
                 if let latest = Topic.latest(at: model.current), latest.day != model.topic.day {
                     Button(L("最新のお題に戻る")) { model.topic = latest }
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -41,6 +54,7 @@ struct PlayView: View {
     @State private var deleting: Record?
     @State private var errorText: String?
     @State private var copied = false
+    @State private var readingExamples = false
 
     private var record: Record? { model.journal.records[topic.id] }
     private var draft: String? { model.journal.drafts[topic.id] }
@@ -62,6 +76,7 @@ struct PlayView: View {
                 HStack(spacing: 8) {
                     Text(verbatim: "No. " + topic.cardNumber)
                         .font(.system(.caption, design: .monospaced))
+                    if topic.repeated { Text(L("再挑戦")).font(.caption.bold()) }
                     Spacer()
                     Text(L("AI生成写真")).font(.caption)
                 }
@@ -80,6 +95,21 @@ struct PlayView: View {
                 .accessibilityIdentifier("write")
             }
             if let errorText { ErrorNote(text: errorText).padding(.vertical, 8) }
+            if topic == CaptionExample.topic, record != nil {
+                Button { readingExamples.toggle() } label: {
+                    HStack {
+                        Text(L("作例を読む"))
+                        Image(systemName: readingExamples ? "chevron.up" : "chevron.down").font(.caption.bold())
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("practice-read")
+                .accessibilityAddTraits(readingExamples ? .isSelected : [])
+                if readingExamples { CaptionExamples(inJournal: true) }
+            }
             if record?.isPublished == true {
                 Button { model.showWorld(topic) } label: {
                     HStack(spacing: 7) {
@@ -123,6 +153,7 @@ struct PlayView: View {
             }
         }
         .onAppear { model.appeared(topic) }
+        .onChange(of: record?.id) { _, _ in readingExamples = false }
         .confirmationDialog(L("このひとことを削除しますか？"), isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } }
         ), titleVisibility: .visible, presenting: deleting) { record in
@@ -158,7 +189,7 @@ struct PlayView: View {
         }
         .padding(.vertical, compact ? 2 : 9)
         if copied {
-            Text(L("一言とタグをコピーしました")).font(.footnote).padding(.bottom, 10)
+            Text(L("共有文をコピーしました")).font(.footnote).padding(.bottom, 10)
                 .task {
                     try? await Task.sleep(for: .seconds(3))
                     copied = false
@@ -185,7 +216,7 @@ struct PlayView: View {
                 Image(systemName: "chevron.down").font(.caption)
             }
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(record.publication?.state == .visible ? Color.accentInk : Color.ink)
+            .foregroundStyle(record.isPublished ? Color.accentInk : Color.ink)
             .frame(minHeight: 44).contentShape(Rectangle())
         }
         .disabled(model.working)
@@ -199,8 +230,9 @@ struct PlayView: View {
                 UIPasteboard.general.string = SocialPost.body(for: record)
                 copied = true
             } label: {
-                Label(L("一言とタグをコピー"), systemImage: "doc.on.doc")
+                Label(L("共有文をコピー"), systemImage: "doc.on.doc")
             }
+            SharePrompt(topic: record.topic)
             Button(role: .destructive) { deleting = record } label: {
                 Label(L("ひとことを削除"), systemImage: "trash")
             }.accessibilityIdentifier("delete-record")

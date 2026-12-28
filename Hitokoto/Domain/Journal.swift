@@ -39,12 +39,13 @@ struct Publication: Codable, Equatable, Sendable {
 
 enum Problem: Error, LocalizedError {
     case empty, length, invalid, future, duplicate, storage, read, changed, busy, privateData, credential, artwork, unknownPublication
-    case connection
+    case connection, unsupported
 
     var errorDescription: String? {
         switch self {
         case .empty: L("ひとことを入力してください。")
-        case .length: L("40文字まで書けます。")
+        case .length: L("60文字まで書けます。")
+        case .unsupported: L("この機能はまだ使えません。")
         case .invalid: L("改行や特殊な制御文字は使えません。")
         case .future: L("まだ開けないお題です。")
         case .duplicate: L("この写真にはすでに書いています。")
@@ -61,13 +62,17 @@ enum Problem: Error, LocalizedError {
     }
 }
 
+enum CaptionLimit {
+    static let characters = 60
+}
+
 extension String {
     var clean: String { trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping }
 
     func checkedCaption(forPublic: Bool = false) throws -> String {
         let line = clean
         guard !line.isEmpty, line.range(of: #"[\p{L}\p{N}\p{P}\p{S}]"#, options: .regularExpression) != nil else { throw Problem.empty }
-        guard line.count <= 40, line.utf16.count <= 640 else { throw Problem.length }
+        guard line.count <= CaptionLimit.characters, line.utf16.count <= CaptionLimit.characters * 16 else { throw Problem.length }
         guard line.range(of: #"[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b\ufeff]"#, options: .regularExpression) == nil else { throw Problem.invalid }
         if forPublic {
             let canonical = line.precomposedStringWithCompatibilityMapping.lowercased()
@@ -99,7 +104,25 @@ struct Journal: Codable, Equatable {
     var nickname = ""
     var hasJoined = false
     var worldActivity: Bool?
+    var opensReader: Bool?
+    var seenLaughs: Set<String>?
+    var favoriteExamples: Set<String>?
+    var weeklyTopic: Topic?
     var askedForReminders = false
+
+    var startsWithReader: Bool {
+        opensReader == true && records.values.contains(where: \.isPublished)
+    }
+
+    func hasPublishedAnswer(for topic: Topic) -> Bool {
+        guard let record = records[topic.id], record.topic == topic else { return false }
+        return record.isPublished
+    }
+
+    var published: [Record] {
+        records.values.filter(\.isPublished)
+            .sorted { $0.saved > $1.saved }
+    }
 
     var hasLegacy: Bool {
         hasJoined || records.values.contains { !$0.deliveries.isEmpty }
@@ -111,10 +134,6 @@ struct Journal: Codable, Equatable {
 
     var fastest: Record? {
         records.values.min { ($0.seconds, $0.saved) < ($1.seconds, $1.saved) }
-    }
-
-    func hasPublishedAnswer(for topic: Topic) -> Bool {
-        records[topic.id]?.isPublished == true
     }
 
     mutating func open(_ topic: Topic, at now: Date) {
@@ -139,6 +158,9 @@ struct Journal: Codable, Equatable {
 
     mutating func setPublication(_ value: Publication?, for record: Record) throws {
         guard records[record.topic.id]?.id == record.id else { throw Problem.changed }
+        if let old = records[record.topic.id]?.publication?.post, old != value?.post {
+            seenLaughs?.remove(old)
+        }
         records[record.topic.id]?.publication = value
         if value != nil { worldActivity = true }
     }
@@ -153,6 +175,8 @@ struct Journal: Codable, Equatable {
         for key in Array(records.keys) { records[key]?.publication = nil }
         worldActivity = nil
         laughed = []
+        seenLaughs = nil
+        weeklyTopic = nil
         blocked = [:]
         hidden = []
     }
@@ -182,6 +206,7 @@ struct JournalFile {
             throw Problem.read
         }
         guard let result = try? JSONDecoder().decode(Journal.self, from: data), result.version == 1,
+              result.weeklyTopic.map({ (0..<365000).contains($0.day) }) ?? true,
               result.records.allSatisfy({ key, value in
                   value.topic.day >= 0 && value.topic.day < 365000 && key == value.topic.id
               }) else { throw Problem.read }

@@ -187,8 +187,8 @@ final class RecordTests: XCTestCase {
         XCTAssertEqual(item.deliveries, [:])
     }
 
-    func testFortyGraphemesAndBoundaries() throws {
-        let line = String(repeating: "👨‍👩‍👧‍👦", count: 40)
+    func testSixtyGraphemesAndBoundaries() throws {
+        let line = String(repeating: "👨‍👩‍👧‍👦", count: 60)
         XCTAssertEqual(try line.checkedCaption(forPublic: true), line)
         XCTAssertThrowsError(try (line + "あ").checkedCaption())
         XCTAssertThrowsError(try " 　".checkedCaption())

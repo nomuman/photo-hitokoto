@@ -100,15 +100,15 @@ final class WorldTests: XCTestCase {
     @MainActor
     func testArtworkContainsCaptionAndHashtagsAndNoPrivateMetadata() throws {
         for (index, text) in ["散歩の件、持ち帰ります。","This meeting could have been a walk.",
-                              String(repeating: "語", count: 40), String(repeating: "👨‍👩‍👧‍👦", count: 40),
-                              String(repeating: "W", count: 40), "لا يمكنني حضور الاجتماع، حان وقت المشي."].enumerated() {
+                              String(repeating: "語", count: 60), String(repeating: "👨‍👩‍👧‍👦", count: 60),
+                              String(repeating: "W", count: 60), "لا يمكنني حضور الاجتماع، حان وقت المشي."].enumerated() {
             var book = Journal()
             book.nickname = "Secret"
             let record = try book.save(text, for: photo, at: photo.release)
             let post = try SocialPost(record)
             XCTAssertEqual(post.image.size, CGSize(width: 1200, height: 1200))
             XCTAssertEqual(post.image.scale, 1)
-            XCTAssertEqual(post.body, text + "\n\n#写真でひとこと #PhotoHitokoto")
+            XCTAssertEqual(post.body, text + "\n\n#写真でひとこと #PhotoHitokoto\n" + photo.link.absoluteString)
             XCTAssertFalse(post.body.contains(record.id))
             XCTAssertFalse(post.body.contains(book.nickname))
             XCTAssertNil(book.records[photo.id]?.publication)
@@ -212,6 +212,7 @@ final class WorldTests: XCTestCase {
         try await author.save("Earlier", for: morning, publish: true)
         try await author.save("Later", for: photo, publish: true)
         try await viewer.save("Only me", for: morning, publish: false)
+        viewer.timeline.select(nil)
         await viewer.loadWorld()
         XCTAssertTrue(viewer.timeline.posts.isEmpty)
         let initial = try XCTUnwrap(viewer.journal.records[morning.id])
@@ -251,7 +252,7 @@ final class WorldTests: XCTestCase {
         try await restricted.save("Different slot", for: photo.other(.morning), publish: true)
         let record = try XCTUnwrap(author.journal.records[photo.id])
         author.showWorld(photo)
-        await author.timeline.load(restricted.api, journal: author.journal)
+        await author.timeline.load(restricted.api)
         XCTAssertEqual(author.timeline.lockedTopics, [photo])
         XCTAssertTrue(author.timeline.posts.isEmpty)
         try await author.check(record)
@@ -287,12 +288,15 @@ final class WorldTests: XCTestCase {
         reader.timeline.select(photo)
         await reader.loadWorld()
         XCTAssertNil(reader.timeline.error)
+        let readerIdentity = await reader.api.hasIdentity()
+        XCTAssertTrue(readerIdentity)
         XCTAssertTrue(reader.timeline.posts.contains { $0.mine })
         XCTAssertFalse(reader.timeline.posts.contains { $0.message == rejected || $0.message == message })
         try await author.publish(initial)
         let published = try XCTUnwrap(author.journal.records[photo.id])
         XCTAssertEqual(published.publication?.state, .visible)
         try await author.check(published)
+        author.timeline.select(nil)
         await author.loadWorld()
         await reader.loadWorld()
         XCTAssertFalse(reader.timeline.posts.contains { $0.id == published.publication?.post })

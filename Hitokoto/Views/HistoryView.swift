@@ -2,9 +2,15 @@ import SwiftUI
 
 struct HistoryView: View {
     @Environment(Notebook.self) private var model
+    @Environment(\.scenePhase) private var phase
     @State private var mineOnly = false
     @State private var search = ""
     @State private var path = [Topic]()
+
+    private var feedbackID: Int? {
+        guard model.tab == .history, path.isEmpty, model.feedback.canRead(in: model.journal) else { return nil }
+        return model.feedback.refreshID
+    }
 
     private var topics: [Topic] {
         guard let latest = Topic.latest(at: model.current) else { return [] }
@@ -21,9 +27,20 @@ struct HistoryView: View {
     }
 
     var body: some View {
+        let unread = model.unreadLaughs
         NavigationStack(path: $path) {
             LazyVStack(alignment: .leading, spacing: 0) {
                 PageTitle(title: L("記録")).padding(.bottom, 12)
+                if let topic = model.journal.weeklyTopic, topic.release <= model.current {
+                    Button { model.showWorld(topic) } label: {
+                        Label(L("選んだお題") + " · " + topic.title, systemImage: "photo.stack")
+                            .font(.subheadline).frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("selected-prompt")
+                }
+                if !model.journal.published.isEmpty {
+                    FeedbackHeader(hasUnread: !unread.isEmpty)
+                }
                 if let record = model.journal.fastest {
                     Button { path.append(record.topic) } label: {
                         HStack(spacing: 6) {
@@ -60,7 +77,7 @@ struct HistoryView: View {
                 }
                 ForEach(items) { topic in
                     NavigationLink(value: topic) {
-                        HistoryRow(topic: topic)
+                        HistoryRow(topic: topic, hasUnread: unread.contains(topic))
                     }.buttonStyle(.plain).accessibilityIdentifier("history-\(topic.id)")
                     Divider()
                 }
@@ -68,9 +85,25 @@ struct HistoryView: View {
             .pageScroll()
             .navigationDestination(for: Topic.self) { topic in
                 PlayView(topic: topic).pageScroll()
+                    .onAppear {
+                        if let post = model.feedback.posts.first(where: { $0.topic == topic }) { model.markSeen(post) }
+                    }
                     .navigationTitle(topic.title)
                     .navigationBarTitleDisplayMode(.inline)
             }
+        }
+        .task(id: feedbackID) {
+            if feedbackID != nil {
+                await model.feedback.load(model.api)
+            }
+        }
+        .onChange(of: phase) { _, phase in
+            if phase == .active, feedbackID != nil {
+                Task { await model.feedback.load(model.api) }
+            }
+        }
+        .refreshable {
+            if feedbackID != nil { await model.feedback.load(model.api, force: true) }
         }
         .onAppear {
             let today = Topic.dayIndex(model.current)
@@ -84,6 +117,7 @@ private struct HistoryRow: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dynamicTypeSize) private var type
     let topic: Topic
+    let hasUnread: Bool
 
     var body: some View {
         let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
@@ -95,6 +129,11 @@ private struct HistoryRow: View {
                     .font(.caption).foregroundStyle(Color.softInk)
                 if let record = model.journal.records[topic.id] {
                     Text(verbatim: record.text).font(.body.weight(.semibold)).lineLimit(type.isAccessibilitySize ? nil : 3)
+                    if hasUnread {
+                        Label(L("最初の「笑った」が届きました"), systemImage: "face.smiling.fill")
+                            .font(.footnote.bold()).foregroundStyle(Color.accentInk)
+                            .accessibilityIdentifier("first-laugh")
+                    }
                     Text(verbatim: record.visibility + " · " + L("考えた時間 %@", record.seconds.thinkingTime))
                         .font(.caption).foregroundStyle(Color.softInk)
                 } else if model.journal.drafts[topic.id]?.clean.isEmpty == false {

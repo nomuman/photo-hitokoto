@@ -23,17 +23,22 @@ nav{display:flex;justify-content:space-between;align-items:baseline}
 <p>そのお題で自分のひとことを「世界」に公開している間だけ、ほかの人の答えを読めます。「自分だけに保存」や下書きでは読めません。公開を取り消したり、投稿が公開停止になったりすると、その回の答えは再び隠れます。サーバーはお題の日付と時間帯ごとに公開状態を確認します。朝と夕方は別のお題です。</p>
 <h2>世界に公開する</h2>
 <p>「世界に公開」を押すと、送信前にiPhoneでひとことを確認します。端末内のAIが使えるときは、個人情報や中傷、差別、脅し、露骨な性的表現、宣伝などがないかを調べます。判定のために文章を外部に送ったり、判定結果を保存したりしません。入力中や「自分だけ」に保存するときはAIに渡しません。</p>
-<p>端末で公開を止めた文章は送信しません。対応機種でAIが判定できないときも、通常のチェックを通れば投稿できます。公開するときは、ひとことの原文とお題の日付・時間帯をサーバーに送ります。</p>
-<p>同じお題にひとことを公開している人が読めます。名前や保存までの時間は表示しません。投稿者ごとにブロックできるように、投稿にはランダムな投稿者IDが付きます。自分やほかの人の個人情報は書かないでください。</p>
-<p>初めて公開するときにランダムな認証情報をこのiPhoneに保存し、閲覧や公開の取り消しなどで本人を確認します。特定のお題を開くときは、その日付と時間帯も送ります。手元の記録の一覧は送りません。</p>
+<p>端末で公開を止めた文章は送信しません。対応機種でAIが判定できないときも、通常のチェックを通れば投稿できます。公開するときは、ひとことの原文とお題の日付・時間帯、取り消し用の識別子をサーバーに送ります。</p>
+<p>同じお題に自分のひとことを公開している人が読めます。読む人を個別には選べません。投稿時は匿名で、保存までの時間は表示しません。投稿者ごとにブロックできるように、投稿にはランダムな投稿者IDが付きます。自分やほかの人の個人情報は書かないでください。</p>
+<p>初めて投稿または投票するとき、ランダムな認証情報をiPhoneに保存します。それまでは週の候補の確認に一時的な認証情報を使います。投稿の閲覧、反応、通報には公開したときと同じ認証情報を使います。</p>
 <p>投稿とお題の情報、投稿時刻、「笑った」、通報理由、識別子、認証情報のハッシュはCloudflareで処理・保存します。通信時に受け取るIPアドレスなどの接続情報は、不正な連続操作を制限するためにも使います。これらの情報を広告、行動追跡、AIの学習には使いません。</p>
+<h2>読み返し・代表作・お題選び</h2>
+<p>「笑った」を押した人は、自分と相手の投稿がともに公開中の間、相手の作品を「笑った」から読み返せます。作者には、反応の数と最初の反応があった作品を表示します。反応した人の名前は表示しません。作例への反応と既読の印は端末にだけ保存します。</p>
+<p>「代表作を選ぶ」で自分の公開投稿を3本まで選ぶと、選んだ作品同士をたどれるようになります。同じお題に投稿中の人には、その作品と一緒に公開名を表示します。公開名は空欄でかまいません。選択と公開名はサーバーで保管し、選び直すか、すべて外して保存すると変更・解除できます。解除後も投稿自体は残ります。投稿者IDはブロックのため投稿ごとに共通です。</p>
+<p>週末の候補写真は投票画面でだけ先に確認できます。回答・リンクの共有は写真の公開時刻からです。週のお題を選ぶと、お題の番号と週、投票者IDをサーバーで記録し、合計票を表示します。投票者IDは公開しません。個別の投票は次の週以降に投票したときに上書きします。設定で「世界」の投稿をまとめて削除すると、代表作、公開名、投票も消えます。</p>
 <h2>翻訳と画像の共有</h2>
 <p>言語の判定と翻訳は、読む人のiPhoneで行います。翻訳のために投稿を外部に送ることはありません。「翻訳」を押すと、必要な言語データをAppleからダウンロードできます。翻訳しても投稿の原文は変わりません。</p>
-<p>「画像を共有」を押すと、iPhoneで写真とひとことを1枚の画像にします。共有画面には画像とハッシュタグ付きのひとことを渡します。共有先ではそのサービスの規約が適用されます。このアプリでひとことを削除しても、ほかのアプリに送った画像や文章は消えません。</p>
+<p>「画像を共有」を押すと、iPhoneで写真とひとことを1枚の画像にします。共有画面には画像とタグ付きのひとこと、お題に戻るリンクを渡します。「作例を送る」では作例と分かる印を画像と本文に付けます。「お題だけを送る」では写真とリンクだけを渡します。リンクには投稿や投稿者を含めません。共有先ではそのサービスの規約が適用されます。このアプリでひとことを削除しても、ほかのアプリに送った画像や文章は消えません。</p>
 <h2>通報・公開の取り消し・削除</h2>
-<p>「…」から投稿を非表示にしたり、投稿者をブロックしたりできます。運営への通報も同じメニューから送れます。通報する前に原文も確認してください。通報を受けた投稿は確認のために公開を停止します。必要に応じて、投稿者の利用を制限します。</p>
+<p>「…」から投稿を非表示にしたり、投稿者をブロックしたりできます。運営への通報も同じメニューから送れます。通報する前に原文も確認してください。通報を受けた投稿は確認のために公開を停止します。通報した人が「世界」のデータをまとめて削除すると、その人の通報内容も消えます。確認が済むまでは、対象の投稿番号だけを確認用に残します。必要に応じて、投稿者の利用を制限します。</p>
 <p>公開した投稿は、公開を取り消すか削除するまで保管します。「公開を取り消す」を押すと、サーバーから投稿と、それに付いた「笑った」や通報を削除します。このiPhoneの記録は残ります。自分の投稿や「笑った」をまとめて消すには、設定の<strong>「世界」の投稿と「笑った」を削除</strong>を選んでください。</p>
 <p>通信の遅れで削除した投稿が再び公開されるのを防ぐため、取り消しや削除に使った識別子を24時間有効にしています。期限を過ぎた識別子は、次に取り消しや削除があったときに消します。復旧用データやほかの人の画面には、削除後も一時的に残ることがあります。相手が保存した画像は、相手が消すまで残ることがあります。</p>
+<p>通報の確認には現在の公開名も使います。運営が投稿の公開を再開しても、その投稿の公開名と代表作の設定は自動で戻りません。</p>
 <h2>旧版から更新する場合</h2>
 <p>以前の「輪」の名前、参加状況、ニックネーム、投稿と「笑った」は、「世界」と分けて管理します。旧版を使うメンバーには引き続き見えます。「世界」へは引き継ぎません。</p>
 <p>設定で<strong>以前の「輪」のデータを削除</strong>を選ぶと、すべての輪を抜け、自分の投稿と「笑った」が消えます。自分で作った輪は閉じ、ほかのメンバーも使えなくなります。その輪の全員の投稿も消えます。</p>
@@ -50,15 +55,18 @@ nav{display:flex;justify-content:space-between;align-items:baseline}
 <p>You can read other answers to a prompt only while your own caption is published in World for that prompt. Drafts and private saves do not count. If you take down your post or it is held for review, the other answers are hidden again. The server checks the date and time slot of each prompt. Morning and evening prompts are separate.</p>
 <h2>Public posts</h2>
 <p>When you choose to publish, your iPhone checks the caption before sending it. When available, on-device AI checks for personal information, harassment, discrimination, threats, explicit sexual content and spam. The app never sends text off your device for this check or stores its result. It does not run the AI check while you type or when you save privately.</p>
-<p>Captions blocked on your iPhone are not sent. If AI cannot make a decision on a supported iPhone, you can still post after the usual checks. When posting, the app sends the original caption, photo date and time slot to the server.</p>
-<p>People who have a public caption on the same prompt can read yours. Your name and the time you took to save stay private. A random author ID lets others block your posts. Please leave out any personal information.</p>
-<p>The app saves a random credential on this device when you first publish. It uses the credential to check access when you read or remove posts. Requests for one prompt include its date and time slot. The app does not send a list of your journal entries.</p>
-<p>Cloudflare processes and stores original posts, prompt dates and slots, posting times, reactions, report reasons, identifiers and credential hashes. Network requests include connection details such as your IP address, also used to limit abuse. We do not use this data for ads, tracking or AI training.</p>
+<p>Captions blocked on your iPhone are not sent. If AI cannot make a decision on a supported iPhone, you can still post after the usual checks. When posting, the app sends the original caption, photo date, time slot and withdrawal identifier to the server.</p>
+<p>People with a published caption for that prompt can read yours. You cannot choose individual readers. Posts start anonymous. The time you took to save stays private. A random author ID lets others block your posts. Please leave out any personal information.</p>
+<p>The app saves a random credential on this iPhone when you first publish or vote. Before then, it uses temporary credentials to fetch the weekly choices. It uses the credential you published with to read posts, react or report. Cloudflare processes and stores original posts, prompt dates and slots, posting times, reactions, report reasons, identifiers and credential hashes. Network requests include connection details such as your IP address, also used to limit abuse. We do not use this data for ads, tracking or AI training.</p>
+<h2>Revisiting captions, highlights and weekly votes</h2>
+<p>You can revisit captions you reacted to while both your caption and the other one are published. Authors see reaction totals and which captions received a first laugh. They do not see who reacted. Reactions to examples and read markers stay on this device.</p>
+<p>Choose up to three of your public captions to show together. Only people with published captions for the same prompts see your optional name on those works. You may leave the name blank. We store your selection and optional name on the server. Edit or clear the selection and save to change or remove it. This leaves the posts themselves public. Posts still carry a common author ID for blocking.</p>
+<p>You can preview upcoming photos on the voting screen. You can answer and share links once the photos are released. We store your weekly choice, week and voter ID on the server and display vote totals. Voter IDs stay private. Voting in a later week replaces your previous choice. Erasing public activity in Settings removes your highlights, public name and vote too.</p>
 <h2>Translation and sharing</h2>
 <p>Language detection and translation run on the reader’s iPhone. Captions are never sent to a translation service. You can download supported languages from Apple. Translation leaves the original intact.</p>
-<p>When you tap Share image, your iPhone combines the photo and caption into one image. The share sheet receives the image and a copy of your caption with hashtags. Any sharing service you select has its own terms. Deleting a post in this app cannot remove copies sent elsewhere.</p>
+<p>When you tap Share image, your iPhone combines the photo and caption into one image. The share sheet receives the image, your caption with hashtags and a link to the prompt. Sharing the prompt alone sends just the photo and the link. Links contain no caption or author information. Shared examples are labeled as such in the image and the message. Any sharing service you select has its own terms. Deleting a post in this app cannot remove copies sent elsewhere.</p>
 <h2>Reports and deletion</h2>
-<p>Use the menu next to a caption to hide it, block its author, or report it. Check the original before reporting. Reported posts are withheld for review. We may restrict abusive writers.</p>
+<p>Use the menu next to a caption to hide it, block its author, or report it. Check the original before reporting. Reported posts are withheld for review, which includes the current public name. If you erase your public activity, we delete your reports. For each pending review we keep only the ID of the reported post until the review is complete or the post is withdrawn. Restoring a post does not restore its public name or return it to the featured works. We may restrict abusive writers.</p>
 <p>We retain public posts until withdrawn or deleted. Withdrawing a post removes it and its reactions and reports from the server, leaving your private record intact. To remove your posts, reactions and reports together, choose Delete World posts and reactions in Settings.</p>
 <p>To keep a delayed request from restoring a post, we use a cancellation ID for 24 hours. We clear expired IDs the next time someone takes down a post or deletes their data. Recovery data and saved or cached copies on other devices may remain.</p>
 <h2>Previous versions</h2>

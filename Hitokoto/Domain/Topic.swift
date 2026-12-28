@@ -60,6 +60,23 @@ struct Topic: Hashable, Codable, Identifiable, Sendable {
     var title: String { stamp + "  " + (DateText.japaneseClock ? slot.title : time) }
     var choice: String { DateText.japaneseClock ? slot.title : time }
     var cardNumber: String { String(format: "%03d", number) }
+    var repeated: Bool { number > Picture.deck.count }
+    var link: URL { WorldAPI.origin.appending(path: "photo/" + id) }
+
+    init?(link: URL) {
+        guard let components = URLComponents(url: link, resolvingAgainstBaseURL: false),
+              components.user == nil, components.password == nil, components.port == nil,
+              components.query == nil, components.fragment == nil else { return nil }
+        let path = components.percentEncodedPath
+        let id: String
+        if components.scheme == "hitokoto", components.host == "photo", path.hasPrefix("/") {
+            id = String(path.dropFirst())
+        } else if components.scheme == "https", components.host == WorldAPI.origin.host, path.hasPrefix("/photo/") {
+            id = String(path.dropFirst(7))
+        } else { return nil }
+        self.init(id: id)
+    }
+
     var picture: Picture { Picture.forNumber(number) }
     var imageURL: URL? {
         Bundle.main.url(forResource: picture.file, withExtension: "jpg", subdirectory: "Topics")
@@ -93,6 +110,21 @@ struct Topic: Hashable, Codable, Identifiable, Sendable {
             next = Self.next(at: next.release)
         }
         return result
+    }
+}
+
+enum CaptionExample: Int, CaseIterable {
+    case tail, meeting, walk
+
+    static let topic = Topic(day: 0, slot: .evening)
+    var key: String { "dog-\(rawValue)" }
+
+    var text: String {
+        switch self {
+        case .tail: L("社長、しっぽは賛成してます。")
+        case .meeting: L("「お手元の資料を」のたびに会議が止まる。")
+        case .walk: L("先方が「散歩がてら」と言ったあたりから、商談の内容がまったく頭に入ってこない。")
+        }
     }
 }
 
