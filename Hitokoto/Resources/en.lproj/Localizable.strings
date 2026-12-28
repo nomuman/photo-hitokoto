@@ -13,7 +13,8 @@
 "60文字まで書けます。" = "Use up to 60 characters.";
 "改行や特殊な制御文字は使えません。" = "This caption contains an unsupported character. Remove line breaks and tabs, or try typing it instead of pasting.";
 "まだ開けないお題です。" = "This photo isn’t available yet.";
-"この写真にはすでに書いています。" = "You’ve already saved a caption for this photo.";
+"もうひとこと書く" = "Write another";
+"%ld件" = "%ld captions";
 "保存できません。空き容量を確認してください。" = "Couldn’t save. Check the free space on your iPhone.";
 "記録を保護しています。アプリを削除せず、ロックを解除して読み直してください。" = "Can’t load your captions or drafts. Unlock your iPhone and try again. Deleting the app also deletes what you saved on this iPhone.";
 "記録が変わりました。もう一度開いてください。" = "The content may have changed. Reopen this screen.";
@@ -41,7 +42,6 @@
 "自分の投稿には使えません。" = "You can’t laugh at or report your own post.";
 "しばらく待ってからお試しください。" = "Try again in a little while.";
 "現在、公開を停止しています。" = "You can’t post, react or report right now.";
-"この写真には公開中の投稿があります。" = "You already have a post for this photo. You can post once per photo.";
 "この操作は取り消されました。" = "This action was canceled.";
 "ひとこと" = "Caption";
 "%ld文字、上限60文字" = "%ld of 60 characters";
@@ -88,7 +88,7 @@
 "なし" = "None";
 "解除" = "Unblock";
 "隠した投稿を再表示" = "Unhide all posts";
-"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Twice a day, everyone gets the same photo from a set of 64 AI-generated images. Write a caption of up to 60 characters.";
+"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Twice a day, everyone gets the same photo from a set of 64 AI-generated images. Write as many captions as you like, up to 60 characters each.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Captions and drafts are saved on this iPhone. The time from opening a photo for the first time to saving a caption includes time with the app closed.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Report a post under “…”. For support, send feedback in TestFlight.";
 "AI生成写真" = "AI photo";

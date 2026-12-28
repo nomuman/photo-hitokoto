@@ -184,7 +184,7 @@ struct Composer: View {
     }
 
     private func saveDraft() {
-        guard !saved, !submitting, model.journal.records[topic.id] == nil else { return }
+        guard !saved, !submitting else { return }
         do {
             try model.change { $0.drafts[topic.id] = text.isEmpty ? nil : text }
             draftFailed = false
@@ -197,17 +197,18 @@ struct Composer: View {
         errorText = nil
         submitting = true
         let line = text
+        let id = UUID().uuidString.lowercased()
         let share = publish
         Task {
             do {
-                try await model.save(line, for: topic, publish: share)
+                try await model.save(line, for: topic, publish: share, id: id)
                 saved = true
                 dismiss()
             } catch where error.blocksPublication {
                 rejection = error.localizedDescription
             } catch {
-                saved = model.journal.records[topic.id] != nil
-                let privateOnly = saved && model.journal.records[topic.id]?.publication == nil
+                saved = model.journal.records[id] != nil
+                let privateOnly = saved && model.journal.records[id]?.publication == nil
                 errorText = (privateOnly ? L("自分だけに保存しました。") + " " : "") + error.localizedDescription
             }
             submitting = false
@@ -218,7 +219,7 @@ struct Composer: View {
 struct VisibilitySheet: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let topic: Topic
+    let recordID: String
     @State private var errorText: String?
     @State private var rejection: String?
     @State private var busy = false
@@ -226,9 +227,9 @@ struct VisibilitySheet: View {
 
     var body: some View {
         NavigationStack {
-            if let record = model.journal.records[topic.id] {
+            if let record = model.journal.records[recordID] {
                 VStack(spacing: 18) {
-                    TopicImage(topic: topic).frame(maxHeight: 220)
+                    TopicImage(topic: record.topic).frame(maxHeight: 220)
                     Text(verbatim: record.text).font(.seedTitle3).multilineTextAlignment(.center)
                     Divider()
                     if let errorText { ErrorNote(text: errorText) }
@@ -240,7 +241,7 @@ struct VisibilitySheet: View {
                         }
                     } else if let link = record.publication {
                         let needsCheck = link.state == .visible && !model.timeline.showsPublished(record)
-                        Text(status(needsCheck ? .pending : link.state)).font(.seedSubheadline).foregroundStyle(Color.softInk)
+                        Text(status(needsCheck ? .pending : link.state, record: record)).font(.seedSubheadline).foregroundStyle(Color.softInk)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if link.state != .visible || needsCheck {
                             Button(L("公開状態を確認")) { run(close: false) { try await model.check(record) } }
@@ -269,16 +270,16 @@ struct VisibilitySheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { CloseButton(disabled: busy) }
                 .interactiveDismissDisabled(busy)
-                .confirmWithdrawal(isPresented: $confirmingWithdrawal, published: model.timeline.showsPublished(record)) {
+                .confirmWithdrawal(isPresented: $confirmingWithdrawal, published: model.timeline.showsPublished(record) && model.journal.isLastPublished(record)) {
                     run { try await model.makePrivate(record) }
                 }
             }
         }
     }
 
-    private func status(_ state: Publication.State) -> String {
+    private func status(_ state: Publication.State, record: Record) -> String {
         switch state {
-        case .visible: L("公開中です。公開を取り消すと、このお題の投稿は読めなくなります。")
+        case .visible: model.journal.isLastPublished(record) ? L("公開中です。公開を取り消すと、このお題の投稿は読めなくなります。") : L("公開中")
         case .held: L("この投稿は公開を停止しています。")
         case .pending: L("公開できたか分かりません。今のままでも公開を取り消せます。")
         case .removing: L("公開を取り消せたか分かりません。")
@@ -297,7 +298,7 @@ struct VisibilitySheet: View {
             } catch where error.blocksPublication {
                 rejection = error.localizedDescription
             } catch {
-                if model.journal.records[topic.id]?.publication?.state == .pending,
+                if model.journal.records[recordID]?.publication?.state == .pending,
                    case Problem.unknownPublication = error { return }
                 errorText = error.localizedDescription
             }

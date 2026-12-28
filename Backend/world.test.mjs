@@ -8,14 +8,25 @@ import { worldAction, setupWorld, reviewWorld, publicCaption } from './world.mjs
 const day = '2026-12-27'
 const time = hour => Date.parse(day + 'T' + hour + ':00:00+09:00')
 const caption = (message, extra = {}) => ({ action: 'publish', day, slot: 9, ticket: randomUUID(), message, ...extra })
-function world(t) {
+function world(t, legacy = false) {
   const db = new DatabaseSync(':memory:')
   t.after(() => db.close())
   const sql = { exec(query, ...params) {
     const rows = db.prepare(query).all(...params)
     return { toArray: () => rows }
   } }
-  setupWorld(sql)
+  const setup = () => {
+    db.exec('BEGIN')
+    setupWorld(sql)
+    db.exec('COMMIT')
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])
+  }
+  setup()
+  if (legacy) {
+    db.exec('DROP TABLE captions')
+    db.exec('CREATE TABLE captions (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE, ticket TEXT NOT NULL, day TEXT NOT NULL, slot INTEGER NOT NULL, message TEXT NOT NULL, sent INTEGER NOT NULL, held INTEGER NOT NULL DEFAULT 0, laughs INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, UNIQUE(writer, ticket), UNIQUE(writer, day, slot))')
+  }
+  send.setup = setup
   function send(user, input, now = time(19), version = 2) {
     db.exec('BEGIN')
     try {
@@ -40,6 +51,63 @@ function world(t) {
   }
   return send
 }
+
+test('migration keeps existing captions, related rows and individual publication rights', t => {
+  const send = world(t, true)
+  const { v3 } = send
+  const first = caption('長'.repeat(45))
+  const { post } = v3('author', first)
+  const reader = v3('reader', caption('I can read'))
+  v3('reader', { action: 'laugh', post })
+  v3('author', { action: 'showcase', works: [post], pen: 'Pen' })
+  const held = v3('other', caption('In review'))
+  v3('reader', { action: 'report', post: held.post, reason: 'spam' })
+  const feed = { action: 'feed', day, slot: 9 }
+  const snapshot = () => [
+    v3('author', feed), send('reader', feed), v3('reader', { action: 'feed', shelf: 'liked' }),
+    v3('author', { action: 'feed', shelf: 'responses' }), send('review', { action: 'queue' })
+  ]
+  const before = snapshot()
+  assert.throws(() => v3('author', caption('Another')), /UNIQUE/)
+  send.setup()
+  send.setup()
+  assert.deepEqual(snapshot(), before)
+  const another = caption('Another')
+  const second = v3('author', another)
+  assert.notEqual(post, second.post)
+  assert.deepEqual(v3('author', first), { state: 'public', post })
+  assert.deepEqual(v3('author', another), second)
+  assert.throws(() => v3('author', { ...another, slot: 18 }), /conflict/)
+  assert.equal(v3('reader', feed).items.length, 3)
+  v3('reader', { action: 'report', post: second.post, reason: 'spam' })
+  assert.equal(v3('author', feed).items.length, 2)
+  v3('author', { action: 'withdraw', ticket: first.ticket })
+  assert.deepEqual(v3('author', feed).items, [])
+  assert.throws(() => v3('author', { action: 'laugh', post: reader.post }), /locked/)
+  send('review', { action: 'restore', post: second.post })
+  assert.equal(v3('author', feed).items.length, 2)
+  assert.equal(v3('author', { action: 'feed', shelf: 'responses' }).items.length, 0)
+  v3('author', { action: 'withdraw', ticket: another.ticket })
+  assert.deepEqual(v3('author', feed).items, [])
+})
+
+test('multiple answers to one prompt paginate and receive reactions independently', t => {
+  const { v3 } = world(t)
+  v3('reader', caption('Here'))
+  const mine = Array.from({ length: 22 }, (_, i) => v3('writer', caption('Answer ' + i)).post)
+  const feed = { action: 'feed', day, slot: 9 }
+  const page = v3('reader', feed)
+  const more = v3('reader', { ...feed, before: page.next })
+  assert.equal(page.items.length, 20)
+  assert.equal(more.next, null)
+  assert.deepEqual([...page.items, ...more.items].filter(i => !i.ticket).map(i => i.id), [...mine].reverse())
+  for (const post of mine.slice(0, 2)) {
+    assert.equal(v3('reader', { action: 'laugh', post }).laughs, 1)
+    assert.equal(v3('reader', { action: 'laugh', post }).laughs, 1)
+    assert.throws(() => v3('writer', { action: 'laugh', post }), /self/)
+  }
+  assert.deepEqual(v3('writer', { action: 'feed', shelf: 'responses' }).items.map(i => i.id), [mine[1], mine[0]])
+})
 
 test('only a current publication for this date and slot unlocks captions and reactions', t => {
   const send = world(t)
@@ -94,7 +162,7 @@ test('public readers never receive other writers’ private identifiers or ticke
   assert.deepEqual(send('writer', {action:'status',ticket:data.ticket}), {state:'public',post})
   assert.deepEqual(send('writer', data), {state:'public',post})
   assert.throws(() => send('writer', {...data,message:'changed'}), /conflict/)
-  assert.throws(() => send('writer', caption('copy')), /conflict/)
+  assert.notEqual(send('writer', caption('copy')).post, post)
   assert.throws(() => send('writer', { action: 'laugh',post }), /self/)
   assert.throws(() => send('writer', { action: 'report',post,reason:'spam' }), /self/)
   for (const action of ['create','invite','restore','queue','moderate','suspend']) {

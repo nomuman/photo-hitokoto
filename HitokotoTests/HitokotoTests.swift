@@ -197,7 +197,7 @@ final class RecordTests: XCTestCase {
         try file.write(book)
         book = try file.load()
         XCTAssertEqual(book.fastest, two)
-        XCTAssertEqual(book.records[a.id], one)
+        XCTAssertEqual(book.answers(for: a).first, one)
         try book.delete(two)
         XCTAssertEqual(book.fastest, one)
         try file.write(book)
@@ -210,9 +210,41 @@ final class RecordTests: XCTestCase {
         XCTAssertEqual(book.records.count, 0)
         let item = try book.save("今から出ます", for: a, at: b.release.addingTimeInterval(86400))
         XCTAssertEqual(item.topic.id, a.id)
-        XCTAssertThrowsError(try book.save("差し替え", for: a, at: b.release))
-        XCTAssertEqual(book.records[a.id], item)
+        let another = try book.save("別の答え", for: a, at: item.saved.addingTimeInterval(30))
+        XCTAssertNotEqual(item.id, another.id)
+        XCTAssertEqual(book.answers(for: a), [another, item])
         XCTAssertEqual(item.deliveries, [:])
+    }
+
+    func testUpgradeAndMultipleCaptionsPreserveOriginalPublicationAndNextDraft() throws {
+        let file = JournalFile(directory: try location())
+        var book = Journal()
+        var old = try book.save("朝です", for: a, at: a.release)
+        old.publication = Publication(state: .visible, post: UUID().uuidString)
+        book.version = 1
+        book.records = [a.id: old]
+        book.opened[a.id] = a.release
+        try file.write(book)
+        book = try file.load()
+        XCTAssertEqual(book.version, 2)
+        XCTAssertEqual(book.records[old.id], old)
+        book.open(a, at: b.release)
+        let second = try book.save("夜でした", for: a, at: b.release.addingTimeInterval(7), publish: true)
+        XCTAssertEqual(second.seconds, 7)
+        XCTAssertTrue(book.isLastPublished(old))
+        try book.setPublication(Publication(state: .visible, post: UUID().uuidString), for: second)
+        XCTAssertFalse(book.isLastPublished(old))
+        let third = try book.save("自分用", for: a, at: b.release.addingTimeInterval(10))
+        book.drafts[a.id] = "次の案"
+        try file.write(book)
+        book = try file.load()
+        XCTAssertEqual(book.published.count, 2)
+        try book.delete(second)
+        XCTAssertTrue(book.isLastPublished(old))
+        XCTAssertEqual(book.answers(for: a), [third, old])
+        try book.setPublication(nil, for: old)
+        XCTAssertFalse(book.hasPublishedAnswer(for: a))
+        XCTAssertEqual(book.drafts[a.id], "次の案")
     }
 
     func testSixtyGraphemesAndBoundaries() throws {
@@ -240,7 +272,7 @@ final class RecordTests: XCTestCase {
         let new = try book.save("会議が終わった", for: a, at: b.release)
         XCTAssertThrowsError(try book.setPublication(item.publication, for: item))
         XCTAssertThrowsError(try book.delete(item))
-        XCTAssertEqual(book.records[a.id], new)
+        XCTAssertEqual(book.answers(for: a).first, new)
         XCTAssertNil(new.publication)
     }
 
@@ -248,7 +280,7 @@ final class RecordTests: XCTestCase {
         var book = Journal()
         var old = try book.save("前の仲間だけ", for: a, at: a.release)
         old.deliveries = ["old": .shared, "second": .unconfirmed]
-        book.records[a.id] = old
+        book.records[old.id] = old
         book.drafts[b.id] = "下書き"
         book.hasJoined = true
         book.nickname = "会長"
@@ -266,12 +298,12 @@ final class RecordTests: XCTestCase {
         upgraded.clearLegacy()
         try file.write(upgraded)
         let after = try file.load()
-        XCTAssertEqual(after.records[a.id]?.text, old.text)
-        XCTAssertEqual(after.records[a.id]?.deliveries, [:])
+        XCTAssertEqual(after.answers(for: a).first?.text, old.text)
+        XCTAssertEqual(after.answers(for: a).first?.deliveries, [:])
         XCTAssertEqual(after.drafts[b.id], "下書き")
         XCTAssertEqual(after.notifications, [.morning])
         XCTAssertFalse(after.hasLegacy)
-        XCTAssertNil(after.records[a.id]?.publication)
+        XCTAssertNil(after.answers(for: a).first?.publication)
     }
 
     @MainActor func testCorruptReadDoesNotOverwriteExistingData() throws {

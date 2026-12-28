@@ -166,7 +166,7 @@ struct ShowcaseView: View {
         .buttonStyle(.plain)
         .disabled(!selected && selection.count >= 3)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("select-work-" + record.topic.id)
+        .accessibilityIdentifier("select-work-" + record.id)
     }
 
     private func load() async {
@@ -293,9 +293,9 @@ struct WeeklyView: View {
                 Button(L("この写真に投票")) { candidate = topic }
                     .frame(minHeight: 44).accessibilityIdentifier("vote-" + topic.id)
             } else if topic.release <= model.current {
-                let mine = model.journal.records[topic.id]
-                let canRead = mine.map { model.timeline.showsPublished($0) } ?? false
-                let title = mine == nil ? L("この写真で書く") : (canRead ? L("このお題の投稿を見る") : L("自分の答えを見る"))
+                let mine = model.journal.answers(for: topic)
+                let canRead = mine.contains { model.timeline.showsPublished($0) }
+                let title = mine.isEmpty ? L("この写真で書く") : (canRead ? L("このお題の投稿を見る") : L("自分の答えを見る"))
                 Button(title) {
                     dismiss()
                     if canRead { model.showWorld(topic) }

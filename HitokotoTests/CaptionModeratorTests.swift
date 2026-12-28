@@ -42,14 +42,14 @@ final class CaptionModeratorTests: XCTestCase {
         try await assertUnsent(model, journal: before)
         XCTAssertEqual(model.successCount, 0)
         try await model.save("書き直した一言", for: photo, publish: false)
-        XCTAssertEqual(model.journal.records[photo.id]?.text, "書き直した一言")
+        XCTAssertEqual(model.journal.answers(for: photo).first?.text, "書き直した一言")
     }
 
     func testPrivateSaveSkipsReviewButLaterPublicationMustPassIt() async throws {
         let model = notebook(CaptionModerator { _ in .block(.spam) })
         try await model.save("一言", for: photo, publish: false)
         let before = model.journal
-        let record = try XCTUnwrap(before.records[photo.id])
+        let record = try XCTUnwrap(before.answers(for: photo).first)
         do {
             try await model.publish(record)
             XCTFail("Publishing a saved caption must be checked")
@@ -71,7 +71,7 @@ final class CaptionModeratorTests: XCTestCase {
                 XCTFail("A matched rule must stop publication")
             } catch Problem.privateData {}
             try await model.save(line, for: photo, publish: false)
-            let record = try XCTUnwrap(model.journal.records[photo.id])
+            let record = try XCTUnwrap(model.journal.answers(for: photo).first)
             do {
                 try await model.publish(record)
                 XCTFail("A matched rule must also stop later publication")
@@ -106,7 +106,7 @@ final class CaptionModeratorTests: XCTestCase {
         try await model.save("猫は液体です", for: photo, publish: false)
         let before = model.journal
         do {
-            try await model.publish(try XCTUnwrap(before.records[photo.id]))
+            try await model.publish(try XCTUnwrap(before.answers(for: photo).first))
             XCTFail("A device that is not eligible must not publish")
         } catch CaptionModerator.Rejection.unsupported {}
         try await assertUnsent(model, journal: before)
@@ -203,7 +203,7 @@ final class CaptionModeratorTests: XCTestCase {
         let request = Task { try await model.save("前の下書き", for: photo, publish: true) }
         await fulfillment(of: [started], timeout: 3)
         XCTAssertTrue(model.reviewing)
-        XCTAssertNil(model.journal.records[photo.id])
+        XCTAssertNil(model.journal.answers(for: photo).first)
         do {
             try await model.save("連打", for: photo, publish: true)
             XCTFail("A second request must not start")
@@ -227,10 +227,10 @@ final class CaptionModeratorTests: XCTestCase {
             throw CancellationError()
         })
         try await model.save("元の記録", for: photo, publish: false)
-        let saved = try XCTUnwrap(model.journal.records[photo.id])
+        let saved = try XCTUnwrap(model.journal.answers(for: photo).first)
         let request = Task { try await model.publish(saved) }
         await fulfillment(of: [started], timeout: 3)
-        XCTAssertNil(model.journal.records[photo.id]?.publication)
+        XCTAssertNil(model.journal.answers(for: photo).first?.publication)
         try model.change {
             try $0.delete(saved)
             _ = try $0.save("次の記録", for: photo, at: Date())

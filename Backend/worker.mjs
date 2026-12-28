@@ -73,7 +73,7 @@ export class HitokotoClub extends LimitedObject {
 export class HitokotoWorld extends LimitedObject {
   constructor(ctx, env) {
     super(ctx, env)
-    setupWorld(ctx.storage.sql)
+    ctx.storage.transactionSync(() => setupWorld(ctx.storage.sql))
   }
 
   run(credential, network, input, version) {

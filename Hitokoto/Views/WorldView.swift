@@ -165,7 +165,7 @@ struct WorldView: View {
     }
 
     private var answeredPhotos: some View {
-        let answered = model.journal.published.map(\.topic).filter { !timeline.lockedTopics.contains($0) }.sorted { $0.number > $1.number }
+        let answered = Set(model.journal.published.map(\.topic)).filter { !timeline.lockedTopics.contains($0) }.sorted { $0.number > $1.number }
         return ForEach(answered.prefix(3)) { topic in
             promptLink(topic, title: topic.title)
                 .accessibilityIdentifier("answered-\(topic.id)")
@@ -253,17 +253,22 @@ struct WorldView: View {
     }
 
     private func actionTitle(_ topic: Topic) -> String {
-        if let record = model.journal.records[topic.id] {
+        if let record = promptRecord(topic) {
             return record.publication == nil && record.deliveries.isEmpty ? L("公開範囲を選ぶ") : L("公開状態を確認")
         }
         return model.journal.drafts[topic.id]?.clean.isEmpty == false ? L("下書きのつづき") : L("ひとことを書く")
     }
 
+    private func promptRecord(_ topic: Topic) -> Record? {
+        if model.journal.drafts[topic.id]?.clean.isEmpty == false { return nil }
+        return model.journal.answers(for: topic).first
+    }
+
     private func openPrompt(_ topic: Topic) {
-        if model.journal.records[topic.id] == nil {
-            model.compose(topic)
+        if let record = promptRecord(topic) {
+            model.page = .visibility(record.id)
         } else {
-            model.page = .visibility(topic)
+            model.compose(topic)
         }
     }
 
@@ -555,7 +560,7 @@ private struct WorldRow: View {
         } message: {
             Text(L("通報すると投稿が非表示になります。"))
         }
-        .confirmWithdrawal(isPresented: $removing, published: true) {
+        .confirmWithdrawal(isPresented: $removing, published: model.journal.record(for: post).map(model.journal.isLastPublished) ?? false) {
             perform { try await model.withdraw(post) }
         }
         .alert(L("この人の投稿をすべて隠しますか？"), isPresented: $blocking) {

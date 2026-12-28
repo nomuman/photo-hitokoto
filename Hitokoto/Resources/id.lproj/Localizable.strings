@@ -13,7 +13,8 @@
 "60文字まで書けます。" = "Maksimal 60 karakter.";
 "改行や特殊な制御文字は使えません。" = "Ada karakter yang tidak didukung. Hapus baris baru dan tab atau ketik ulang teksnya.";
 "まだ開けないお題です。" = "Foto ini belum tersedia.";
-"この写真にはすでに書いています。" = "Kamu sudah menulis untuk foto ini.";
+"もうひとこと書く" = "Tulis lagi";
+"%ld件" = "%ld jawaban";
 "保存できません。空き容量を確認してください。" = "Gagal menyimpan. Periksa ruang kosong.";
 "記録を保護しています。アプリを削除せず、ロックを解除して読み直してください。" = "Tulisan dan draf tidak bisa dimuat. Buka kunci iPhone lalu coba lagi. Jika kamu menghapus aplikasi, semua yang kamu simpan di iPhone ini juga akan hilang.";
 "記録が変わりました。もう一度開いてください。" = "Isi layar mungkin sudah berubah. Buka kembali layar ini.";
@@ -41,7 +42,6 @@
 "自分の投稿には使えません。" = "Kamu tidak bisa melaporkan unggahan sendiri atau menandainya sebagai “Lucu”.";
 "しばらく待ってからお試しください。" = "Coba lagi nanti.";
 "現在、公開を停止しています。" = "Saat ini kamu tidak bisa mengunggah tulisan, memberi reaksi, atau melapor.";
-"この写真には公開中の投稿があります。" = "Kamu sudah mengunggah tulisan untuk foto ini. Setiap foto hanya boleh punya satu unggahan darimu.";
 "この操作は取り消されました。" = "Tindakan dibatalkan.";
 "ひとこと" = "Satu kalimat";
 "%ld文字、上限60文字" = "%ld dari 60 karakter";
@@ -88,7 +88,7 @@
 "なし" = "Tidak ada";
 "解除" = "Buka blokir";
 "隠した投稿を再表示" = "Tampilkan semua unggahan tersembunyi";
-"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Dua kali sehari, semua orang mendapat foto yang sama dari 64 gambar buatan AI. Kamu bisa menulis hingga 60 karakter untuk setiap foto.";
+"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Dua kali sehari, semua orang mendapat foto yang sama dari 64 gambar buatan AI. Kamu bisa menulis beberapa jawaban, masing-masing hingga 60 karakter.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Tulisan dan draf disimpan di iPhone ini. Waktu sejak foto pertama kali dibuka sampai tulisan disimpan juga mencakup saat aplikasi ditutup.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Laporkan lewat “…”. Hubungi kami melalui umpan balik di TestFlight.";
 "AI生成写真" = "Foto buatan AI";

@@ -13,7 +13,8 @@
 "60文字まで書けます。" = "Bis zu 60 Zeichen.";
 "改行や特殊な制御文字は使えません。" = "Ein Zeichen ist nicht zulässig. Entferne Zeilenumbrüche und Tabulatoren oder tippe den Text von Hand ein.";
 "まだ開けないお題です。" = "Dieses Foto ist noch nicht verfügbar.";
-"この写真にはすでに書いています。" = "Du hast dieses Foto schon beschriftet.";
+"もうひとこと書く" = "Noch einen schreiben";
+"%ld件" = "%ld Beiträge";
 "保存できません。空き容量を確認してください。" = "Speichern nicht möglich. Prüfe den Speicherplatz.";
 "記録を保護しています。アプリを削除せず、ロックを解除して読み直してください。" = "Texte und Entwürfe konnten nicht geladen werden. Entsperre dein iPhone und versuche es erneut. Wenn du die App löschst, gehen auch die hier gespeicherten Texte verloren.";
 "記録が変わりました。もう一度開いてください。" = "Der Inhalt hat sich möglicherweise geändert. Öffne die Ansicht erneut.";
@@ -41,7 +42,6 @@
 "自分の投稿には使えません。" = "Du kannst eigene Beiträge weder melden noch mit „Lustig“ markieren.";
 "しばらく待ってからお試しください。" = "Versuche es später erneut.";
 "現在、公開を停止しています。" = "Du kannst gerade keine Beiträge veröffentlichen, bewerten oder melden.";
-"この写真には公開中の投稿があります。" = "Du hast zu diesem Foto schon einen Beitrag. Pro Foto ist nur einer möglich.";
 "この操作は取り消されました。" = "Vorgang abgebrochen.";
 "ひとこと" = "Bildtext";
 "%ld文字、上限60文字" = "%ld von 60 Zeichen";
@@ -88,7 +88,7 @@
 "なし" = "Keine";
 "解除" = "Freigeben";
 "隠した投稿を再表示" = "Alle ausgeblendeten Beiträge einblenden";
-"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Zweimal täglich bekommen alle dasselbe Foto aus einer Auswahl von 64 KI-Bildern. Du kannst dazu bis zu 60 Zeichen schreiben.";
+"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Zweimal täglich bekommen alle dasselbe Foto aus einer Auswahl von 64 KI-Bildern. Du kannst mehrere Beiträge mit je bis zu 60 Zeichen schreiben.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Texte und Entwürfe werden auf diesem iPhone gespeichert. Die Zeit vom ersten Öffnen des Fotos bis zum Speichern zählt auch dann weiter, wenn du die App schließt.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Melde Beiträge über „…“. Für Hilfe sende Feedback über TestFlight.";
 "AI生成写真" = "KI-Foto";

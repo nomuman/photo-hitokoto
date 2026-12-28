@@ -51,19 +51,52 @@ struct PlayView: View {
     let topic: Topic
     var home = false
     var compact = false
+    var initialRecordID: String?
+    @State private var selectedID: String?
     @State private var deleting: Record?
     @State private var errorText: String?
     @State private var copied = false
     @State private var readingExamples = false
 
-    private var record: Record? { model.journal.records[topic.id] }
     private var draft: String? { model.journal.drafts[topic.id] }
     private var hasDraft: Bool { draft?.clean.isEmpty == false }
 
     var body: some View {
+        let answers = model.journal.answers(for: topic)
+        let record = answers.first { $0.id == (selectedID ?? initialRecordID) } ?? answers.first
         VStack(alignment: .leading, spacing: 0) {
             CaptionPhoto(topic: topic)
             if let record {
+                HStack {
+                    if answers.count > 1 {
+                        Menu {
+                            ForEach(answers) { item in
+                                Button {
+                                    selectedID = item.id
+                                } label: {
+                                    if item.id == record.id {
+                                        Label(item.text, systemImage: "checkmark")
+                                    } else {
+                                        Text(verbatim: item.text)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label(L("%ld件", answers.count), systemImage: "list.bullet")
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("choose-answer")
+                    }
+                    Spacer(minLength: 0)
+                    Button { model.compose(topic) } label: {
+                        Label(hasDraft ? L("下書きのつづき") : L("もうひとこと書く"), systemImage: "square.and.pencil")
+                            .frame(minHeight: 44)
+                    }
+                    .disabled(model.working)
+                    .accessibilityIdentifier("write-again")
+                }
+                .font(.seedSubheadline)
+                .foregroundStyle(Color.accentInk)
                 Text(verbatim: record.text)
                     .font(.seedTitle2)
                     .multilineTextAlignment(.center)
@@ -88,7 +121,7 @@ struct PlayView: View {
                     Text(verbatim: draft).lineLimit(2).font(.seedBody).padding(.bottom, 12)
                 }
                 Button {
-                    model.page = .compose(topic)
+                    model.compose(topic)
                 } label: {
                     Text(hasDraft ? L("下書きのつづき") : L("ひとことを書く"))
                 }
@@ -111,7 +144,7 @@ struct PlayView: View {
                 .accessibilityAddTraits(readingExamples ? .isSelected : [])
                 if readingExamples { CaptionExamples(inJournal: true) }
             }
-            if let record, model.timeline.showsPublished(record) {
+            if answers.contains(where: { model.timeline.showsPublished($0) }) {
                 Button { model.showWorld(topic) } label: {
                     HStack(spacing: 7) {
                         Text(L("このお題の投稿を見る"))
@@ -125,7 +158,7 @@ struct PlayView: View {
                 .accessibilityIdentifier("see-world")
                 .padding(.top, compact ? 0 : 6)
             } else if let record {
-                Button { model.page = .visibility(topic) } label: {
+                Button { model.page = .visibility(record.id) } label: {
                     HStack(spacing: 7) {
                         Label(record.publication == nil && record.deliveries.isEmpty ? L("公開すると、このお題の投稿が読めます") : L("公開状態を確認"), systemImage: "lock")
                         Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
@@ -154,7 +187,15 @@ struct PlayView: View {
             }
         }
         .onAppear { model.appeared(topic) }
-        .onChange(of: record?.id) { _, _ in readingExamples = false }
+        .onChange(of: answers.first?.id) { _, id in selectedID = id }
+        .onChange(of: record?.id, initial: true) { _, id in
+            readingExamples = false
+            copied = false
+            if let id, let ticket = model.journal.records[id]?.publication?.ticket,
+               let post = model.feedback.posts.first(where: { $0.ticket == ticket }) {
+                model.markSeen(post)
+            }
+        }
         .alert(L("このひとことを削除しますか？"), isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } }
         ), presenting: deleting) { record in
@@ -168,7 +209,7 @@ struct PlayView: View {
         } message: { record in
             if record.publication == nil && record.deliveries.isEmpty {
                 Text(L("このiPhoneから削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。"))
-            } else if model.timeline.showsPublished(record) {
+            } else if model.timeline.showsPublished(record) && model.journal.isLastPublished(record) {
                 Text(L("このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。"))
             } else {
                 Text(L("このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。"))
@@ -215,7 +256,7 @@ struct PlayView: View {
     }
 
     private func scope(_ record: Record) -> some View {
-        Button { model.page = .visibility(topic) } label: {
+        Button { model.page = .visibility(record.id) } label: {
             HStack(spacing: 6) {
                 Image(systemName: record.publication == nil && record.deliveries.isEmpty ? "lock" : "person.2")
                 Text(verbatim: model.timeline.visibilityLabel(for: record))

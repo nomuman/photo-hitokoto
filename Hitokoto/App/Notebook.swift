@@ -7,7 +7,7 @@ enum Screen: Hashable {
 enum Page: Identifiable {
     case settings
     case compose(Topic)
-    case visibility(Topic)
+    case visibility(String)
     case photo(Topic)
     case weekly, showcase
     case share(SocialPost)
@@ -16,7 +16,7 @@ enum Page: Identifiable {
         switch self {
         case .settings: "settings"
         case .compose(let topic): "compose" + topic.id
-        case .visibility(let topic): "visibility" + topic.id
+        case .visibility(let id): "visibility" + id
         case .photo(let topic): "photo" + topic.id
         case .weekly: "weekly"
         case .showcase: "showcase"
@@ -72,7 +72,7 @@ final class Notebook {
 
     private func applyJournal(_ next: Journal) {
         if journal.records != next.records {
-            let allowed = Set(next.records.values.lazy.map(\.topic).filter(next.hasPublishedAnswer(for:)))
+            let allowed = Set(next.records.values.lazy.filter(\.isPublished).map(\.topic))
             timeline.setPublications(allowed)
             feedback.setPublications(allowed)
         }
@@ -97,7 +97,7 @@ final class Notebook {
     }
 
     func appeared(_ topic: Topic, at date: Date = Date()) {
-        if journal.opened[topic.id] == nil && !readError {
+        if !readError, journal.opened[topic.id] == nil, !journal.records.values.contains(where: { $0.topic == topic }) {
             note { $0.open(topic, at: date) }
         }
     }
@@ -141,7 +141,7 @@ final class Notebook {
         successCount += 1
     }
 
-    func save(_ text: String, for target: Topic, publish: Bool) async throws {
+    func save(_ text: String, for target: Topic, publish: Bool, id: String = UUID().uuidString.lowercased()) async throws {
         try await exclusive {
             let submitted = Date()
             if publish {
@@ -149,7 +149,7 @@ final class Notebook {
                 try await review(text)
                 guard journal.drafts[target.id] == draft else { throw Problem.changed }
             }
-            let record = try change { try $0.save(text, for: target, at: submitted, publish: publish) }
+            let record = try change { try $0.save(text, for: target, at: submitted, publish: publish, id: id) }
             if tab == .world, timeline.filter != target { showWorld(target) }
             if let link = record.publication {
                 try await sendPublic(record, link: link)
@@ -159,10 +159,10 @@ final class Notebook {
 
     func publish(_ record: Record) async throws {
         try await exclusive {
-            guard journal.records[record.topic.id] == record, record.publication == nil,
+            guard journal.records[record.id] == record, record.publication == nil,
                   record.deliveries.isEmpty else { throw Problem.changed }
             try await review(record.text)
-            guard journal.records[record.topic.id] == record else { throw Problem.changed }
+            guard journal.records[record.id] == record else { throw Problem.changed }
             let link = Publication()
             try change { try $0.setPublication(link, for: record) }
             try await sendPublic(record, link: link)
@@ -210,7 +210,7 @@ final class Notebook {
 
     func check(_ record: Record) async throws {
         try await exclusive {
-            guard let current = journal.records[record.topic.id], current.id == record.id,
+            guard let current = journal.records[record.id], current.topic == record.topic,
                   let link = current.publication else { throw Problem.changed }
             let result: PublicStatus = try await api.send(Command(action: .status, ticket: link.ticket))
             if result.state == .absent {
@@ -243,12 +243,12 @@ final class Notebook {
         guard !record.deliveries.isEmpty else { return }
         let result: Receipt = try await api.send(Command(action: .forget, entry: record.id), legacy: true)
         guard result.ok else { throw Problem.changed }
-        try change { $0.records[record.topic.id]?.deliveries.removeAll() }
+        try change { $0.records[record.id]?.deliveries.removeAll() }
     }
 
     func makePrivate(_ record: Record) async throws {
         try await exclusive {
-            guard let current = journal.records[record.topic.id], current.id == record.id else { throw Problem.changed }
+            guard let current = journal.records[record.id], current.topic == record.topic else { throw Problem.changed }
             try await withdrawPublic(current)
             try await removeLegacy(current)
         }
@@ -256,7 +256,7 @@ final class Notebook {
 
     func delete(_ record: Record) async throws {
         try await exclusive {
-            guard let current = journal.records[record.topic.id], current.id == record.id else { throw Problem.changed }
+            guard let current = journal.records[record.id], current.topic == record.topic else { throw Problem.changed }
             try await withdrawPublic(current)
             try await removeLegacy(current)
             try change { try $0.delete(current) }
@@ -284,17 +284,17 @@ final class Notebook {
     }
 
     func compose(_ target: Topic) {
-        guard page == nil, !working, target.release <= Date(), journal.records[target.id] == nil else { return }
-        topic = target
-        appeared(target)
+        guard page == nil, !working, target.release <= Date() else { return }
+        if tab == .world { topic = target }
+        note { $0.open(target, at: Date()) }
         page = .compose(target)
     }
 
     var unreadLaughs: Set<Topic> {
         Set(feedback.posts.compactMap { post in
             guard post.laughs > 0, let topic = post.topic,
-                  let record = journal.records[topic.id], record.isPublished,
-                  record.publication?.post == post.id, record.publication?.ticket == post.ticket,
+                  let record = journal.record(for: post), record.isPublished,
+                  record.publication?.post == post.id,
                   journal.seenLaughs?.contains(post.id) != true else { return nil }
             return topic
         })
@@ -352,7 +352,7 @@ final class Notebook {
     func withdraw(_ post: WorldPost) async throws {
         guard let ticket = post.ticket else { throw Problem.changed }
         try await exclusive {
-            if let topic = post.topic, let record = journal.records[topic.id], record.publication?.ticket == ticket {
+            if let record = journal.record(for: post) {
                 try await withdrawPublic(record)
             } else {
                 try await retract(ticket: ticket)
@@ -383,7 +383,7 @@ final class Notebook {
     }
 
     func share(_ record: Record) {
-        guard journal.records[record.topic.id]?.id == record.id else { return }
+        guard journal.records[record.id]?.topic == record.topic else { return }
         do { page = .share(try SocialPost(record)) }
         catch { message = error.localizedDescription }
     }

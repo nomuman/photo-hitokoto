@@ -2,7 +2,8 @@ import { ClubError, schedule, validated, counter } from './club.mjs'
 
 const schema = [
   'CREATE TABLE IF NOT EXISTS writers (id TEXT PRIMARY KEY, credential TEXT NOT NULL UNIQUE, suspended INTEGER NOT NULL DEFAULT 0)',
-  'CREATE TABLE IF NOT EXISTS captions (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE, ticket TEXT NOT NULL, day TEXT NOT NULL, slot INTEGER NOT NULL, message TEXT NOT NULL, sent INTEGER NOT NULL, held INTEGER NOT NULL DEFAULT 0, laughs INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, UNIQUE(writer, ticket), UNIQUE(writer, day, slot))',
+  'CREATE TABLE IF NOT EXISTS captions (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE, ticket TEXT NOT NULL, day TEXT NOT NULL, slot INTEGER NOT NULL, message TEXT NOT NULL, sent INTEGER NOT NULL, held INTEGER NOT NULL DEFAULT 0, laughs INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, UNIQUE(writer, ticket))',
+  'CREATE INDEX IF NOT EXISTS byWriterPhoto ON captions(writer,day,slot,held)',
   'CREATE INDEX IF NOT EXISTS timeline ON captions(held, seq DESC)',
   'CREATE INDEX IF NOT EXISTS byPhoto ON captions(day, slot, held, seq DESC)',
   'CREATE INDEX IF NOT EXISTS dailyBest ON captions(day, held, score DESC)',
@@ -23,8 +24,32 @@ const schema = [
   'CREATE TABLE IF NOT EXISTS weeklyTotals (week TEXT NOT NULL,day TEXT NOT NULL,slot INTEGER NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(week,day,slot))'
 ]
 
+function createTables(sql) {
+  for (const statement of schema) {
+    if (statement.startsWith('CREATE TABLE')) sql.exec(statement)
+  }
+}
+
 export function setupWorld(sql) {
-  for (const statement of schema) sql.exec(statement)
+  createTables(sql)
+  const [existing] = sql.exec("SELECT sql FROM sqlite_master WHERE type='table' AND name='captions'").toArray()
+  const migrate = /UNIQUE\(writer,day,slot\)/i.test(existing?.sql.replace(/\s/g, '') ?? '')
+  if (migrate) {
+    const tables = ['captions', 'reactions', 'reports', 'pendingReviews', 'extended', 'showcase', 'notices']
+    for (const table of tables) sql.exec('ALTER TABLE ' + table + ' RENAME TO old_' + table)
+    createTables(sql)
+    for (const table of tables) {
+      if (table === 'reactions') {
+        sql.exec('INSERT INTO reactions(rowid,post,writer,eligible) SELECT rowid,post,writer,eligible FROM old_reactions')
+      } else {
+        sql.exec('INSERT INTO ' + table + ' SELECT * FROM old_' + table)
+      }
+    }
+    for (const table of tables.reverse()) sql.exec('DROP TABLE old_' + table)
+  }
+  for (const statement of schema) {
+    if (statement.startsWith('CREATE INDEX')) sql.exec(statement)
+  }
 }
 
 function check(ok, code = 'invalid', status = 400) {
@@ -132,7 +157,7 @@ function bestOfSlots(all, now) {
 }
 
 function published(all, reader, day, slot) {
-  return !!reader && all('SELECT 1 FROM captions WHERE writer=? AND day=? AND slot=? AND held=0', reader, day, slot).length > 0
+  return !!reader && all('SELECT 1 FROM captions WHERE writer=? AND day=? AND slot=? AND held=0 LIMIT 1', reader, day, slot).length > 0
 }
 
 function readPage(all, reader, input, now, modern) {
@@ -291,9 +316,9 @@ export function worldAction(sql, credential, input, now, version = 2) {
     photo(input, now)
     const message = publicCaption(input.message, modern ? 60 : 40)
     const author = writer()
-    const previous = one('SELECT * FROM captions WHERE writer=? AND (ticket=? OR (day=? AND slot=?))', author, ticket, input.day, input.slot)
+    const previous = one('SELECT * FROM captions WHERE writer=? AND ticket=?', author, ticket)
     if (previous) {
-      check(previous.ticket === ticket && previous.day === input.day && previous.slot === input.slot && previous.message === message, 'conflict', 409)
+      check(previous.day === input.day && previous.slot === input.slot && previous.message === message, 'conflict', 409)
       return { state: previous.held ? 'held' : 'public', post: previous.id }
     }
     const post = crypto.randomUUID()

@@ -13,7 +13,8 @@
 "60文字まで書けます。" = "Usa hasta 60 caracteres.";
 "改行や特殊な制御文字は使えません。" = "Hay un carácter no admitido. Quita los saltos de línea y las tabulaciones o escribe el texto a mano.";
 "まだ開けないお題です。" = "Esta foto aún no está disponible.";
-"この写真にはすでに書いています。" = "Ya has escrito algo para esta foto.";
+"もうひとこと書く" = "Escribir otra frase";
+"%ld件" = "%ld frases";
 "保存できません。空き容量を確認してください。" = "No se puede guardar. Comprueba el espacio libre.";
 "記録を保護しています。アプリを削除せず、ロックを解除して読み直してください。" = "No se pudieron cargar los textos y borradores. Desbloquea el iPhone y vuelve a intentarlo. Si eliminas la app, perderás lo que guardaste en este iPhone.";
 "記録が変わりました。もう一度開いてください。" = "Es posible que el contenido haya cambiado. Vuelve a abrir esta pantalla.";
@@ -41,7 +42,6 @@
 "自分の投稿には使えません。" = "No puedes denunciar tus propias publicaciones ni marcarlas con «Me hizo reír».";
 "しばらく待ってからお試しください。" = "Inténtalo en unos minutos.";
 "現在、公開を停止しています。" = "Por ahora no puedes publicar, reaccionar ni denunciar.";
-"この写真には公開中の投稿があります。" = "Ya tienes una publicación para esta foto. Solo se admite una por foto.";
 "この操作は取り消されました。" = "Operación cancelada.";
 "ひとこと" = "Pie de foto";
 "%ld文字、上限60文字" = "%ld de 60 caracteres";
@@ -88,7 +88,7 @@
 "なし" = "Ninguna";
 "解除" = "Desbloquear";
 "隠した投稿を再表示" = "Mostrar todas las publicaciones ocultas";
-"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Dos veces al día, todos reciben la misma foto de una colección de 64 imágenes creadas con IA. Puedes escribir hasta 60 caracteres por foto.";
+"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Dos veces al día, todos reciben la misma foto de una colección de 64 imágenes creadas con IA. Puedes escribir varias frases de hasta 60 caracteres cada una.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Los textos y borradores se guardan en este iPhone. El tiempo desde que abres la foto por primera vez hasta que guardas el texto incluye el tiempo que pasas con la app cerrada.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Denuncia una publicación en «…». Para recibir ayuda, envía comentarios por TestFlight.";
 "AI生成写真" = "Foto con IA";

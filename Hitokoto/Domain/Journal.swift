@@ -38,7 +38,7 @@ struct Publication: Codable, Equatable, Sendable {
 }
 
 enum Problem: Error, LocalizedError {
-    case empty, length, invalid, future, duplicate, storage, read, changed, busy, privateData, credential, artwork, unknownPublication
+    case empty, length, invalid, future, storage, read, changed, busy, privateData, credential, artwork, unknownPublication
     case connection, unsupported
 
     var errorDescription: String? {
@@ -48,7 +48,6 @@ enum Problem: Error, LocalizedError {
         case .unsupported: L("この機能はまだ使えません。")
         case .invalid: L("改行や特殊な制御文字は使えません。")
         case .future: L("まだ開けないお題です。")
-        case .duplicate: L("この写真にはすでに書いています。")
         case .storage: L("保存できません。空き容量を確認してください。")
         case .read: L("記録を保護しています。アプリを削除せず、ロックを解除して読み直してください。")
         case .changed: L("記録が変わりました。もう一度開いてください。")
@@ -90,7 +89,7 @@ extension String {
 }
 
 struct Journal: Codable, Equatable {
-    var version = 1
+    var version = 2
     var records: [String: Record] = [:]
     var drafts: [String: String] = [:]
     var opened: [String: Date] = [:]
@@ -114,9 +113,24 @@ struct Journal: Codable, Equatable {
         opensReader == true && records.values.contains(where: \.isPublished)
     }
 
-    func hasPublishedAnswer(for topic: Topic) -> Bool {
-        guard let record = records[topic.id], record.topic == topic else { return false }
-        return record.isPublished
+    func answers(for topic: Topic) -> [Record] {
+        records.values.filter { $0.topic == topic }
+            .sorted { ($0.saved, $0.id) > ($1.saved, $1.id) }
+    }
+
+    func hasPublishedAnswer(for topic: Topic, excluding ticket: String? = nil) -> Bool {
+        records.values.contains {
+            $0.topic == topic && $0.isPublished && $0.publication?.ticket != ticket
+        }
+    }
+
+    func isLastPublished(_ record: Record) -> Bool {
+        record.isPublished && !hasPublishedAnswer(for: record.topic, excluding: record.publication?.ticket)
+    }
+
+    func record(for post: WorldPost) -> Record? {
+        guard let ticket = post.ticket else { return nil }
+        return records.values.first { $0.topic == post.topic && $0.publication?.ticket == ticket }
     }
 
     var published: [Record] {
@@ -143,25 +157,27 @@ struct Journal: Codable, Equatable {
         }
     }
 
-    mutating func save(_ text: String, for topic: Topic, at now: Date, publish: Bool = false) throws -> Record {
+    mutating func save(_ text: String, for topic: Topic, at now: Date, publish: Bool = false,
+                       id: String = UUID().uuidString.lowercased()) throws -> Record {
         guard topic.release <= now, topic.day >= 0 else { throw Problem.future }
-        guard records[topic.id] == nil else { throw Problem.duplicate }
+        guard records[id] == nil else { throw Problem.changed }
         let line = try text.checkedCaption(forPublic: publish)
         open(topic, at: now)
         let elapsed = max(1, Int(now.timeIntervalSince(opened[topic.id] ?? now)))
-        let record = Record(id: UUID().uuidString.lowercased(), topic: topic, text: line, seconds: elapsed, saved: now,
+        let record = Record(id: id, topic: topic, text: line, seconds: elapsed, saved: now,
                             deliveries: [:], publication: publish ? Publication() : nil)
-        records[topic.id] = record
+        records[id] = record
+        opened[topic.id] = nil
         drafts[topic.id] = nil
         return record
     }
 
     mutating func setPublication(_ value: Publication?, for record: Record) throws {
-        guard records[record.topic.id]?.id == record.id else { throw Problem.changed }
-        if let old = records[record.topic.id]?.publication?.post, old != value?.post {
+        guard records[record.id]?.topic == record.topic else { throw Problem.changed }
+        if let old = records[record.id]?.publication?.post, old != value?.post {
             seenLaughs?.remove(old)
         }
-        records[record.topic.id]?.publication = value
+        records[record.id]?.publication = value
         if value != nil { worldActivity = true }
     }
 
@@ -182,10 +198,9 @@ struct Journal: Codable, Equatable {
     }
 
     mutating func delete(_ record: Record) throws {
-        let key = record.topic.id
-        guard records[key]?.id == record.id else { throw Problem.changed }
-        records[key] = nil
-        drafts[key] = nil
+        guard let current = records[record.id], current.topic == record.topic else { throw Problem.changed }
+        if let post = current.publication?.post { seenLaughs?.remove(post) }
+        records[record.id] = nil
     }
 }
 
@@ -205,11 +220,22 @@ struct JournalFile {
         } catch {
             throw Problem.read
         }
-        guard let result = try? JSONDecoder().decode(Journal.self, from: data), result.version == 1,
+        guard var result = try? JSONDecoder().decode(Journal.self, from: data), [1, 2].contains(result.version),
               result.weeklyTopic.map({ (0..<365000).contains($0.day) }) ?? true,
               result.records.allSatisfy({ key, value in
-                  value.topic.day >= 0 && value.topic.day < 365000 && key == value.topic.id
+                  value.topic.day >= 0 && value.topic.day < 365000 &&
+                  key == (result.version == 1 ? value.topic.id : value.id)
               }) else { throw Problem.read }
+        if result.version == 1 {
+            var migrated: [String: Record] = [:]
+            for record in result.records.values {
+                guard migrated[record.id] == nil else { throw Problem.read }
+                migrated[record.id] = record
+                if result.drafts[record.topic.id] == nil { result.opened[record.topic.id] = nil }
+            }
+            result.records = migrated
+            result.version = 2
+        }
         return result
     }
 

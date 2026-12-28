@@ -1,28 +1,36 @@
 import SwiftUI
 
+private struct HistoryEntry: Hashable {
+    let topic: Topic
+    let recordID: String?
+}
+
 struct HistoryView: View {
     @Environment(Notebook.self) private var model
     @Environment(\.scenePhase) private var phase
     @State private var mineOnly = false
     @State private var search = ""
-    @State private var path = [Topic]()
+    @State private var path = [HistoryEntry]()
 
     private var feedbackID: Int? {
         guard model.tab == .history, path.isEmpty, model.feedback.canRead(in: model.journal) else { return nil }
         return model.feedback.refreshID
     }
 
-    private var topics: [Topic] {
+    private var topics: [HistoryEntry] {
         guard let latest = Topic.latest(at: model.current) else { return [] }
         let keyword = search.clean
+        let grouped = Dictionary(grouping: model.journal.records.values, by: \.topic)
         return (1...latest.number).reversed().compactMap { index in
             let item = Topic(day: (index - 1) / 2, slot: index % 2 == 1 ? .morning : .evening)
-            let text = model.journal.records[item.id]?.text
-            if mineOnly && text == nil { return nil }
-            if !keyword.isEmpty, !(text ?? "").localizedStandardContains(keyword),
+            let answers = grouped[item] ?? []
+            if mineOnly && answers.isEmpty { return nil }
+            let matches = keyword.isEmpty ? answers : answers.filter { $0.text.localizedStandardContains(keyword) }
+            if !keyword.isEmpty, matches.isEmpty,
                !(model.journal.drafts[item.id] ?? "").localizedStandardContains(keyword),
                !item.dayKey.contains(keyword), !item.fullStamp.localizedStandardContains(keyword) { return nil }
-            return item
+            let preview = (matches.isEmpty ? answers : matches).max { ($0.saved, $0.id) < ($1.saved, $1.id) }
+            return HistoryEntry(topic: item, recordID: preview?.id)
         }
     }
 
@@ -42,7 +50,7 @@ struct HistoryView: View {
                     FeedbackHeader(hasUnread: !unread.isEmpty)
                 }
                 if let record = model.journal.fastest {
-                    Button { path.append(record.topic) } label: {
+                    Button { path.append(HistoryEntry(topic: record.topic, recordID: record.id)) } label: {
                         HStack(spacing: 6) {
                             Text(L("自己最短"))
                             Text(record.seconds.thinkingTime).font(.seedSubheadlineBold.monospacedDigit())
@@ -74,20 +82,18 @@ struct HistoryView: View {
                 if items.isEmpty {
                     empty
                 }
-                ForEach(items) { topic in
-                    NavigationLink(value: topic) {
-                        HistoryRow(topic: topic, hasUnread: unread.contains(topic))
+                ForEach(items, id: \.topic) { entry in
+                    let topic = entry.topic
+                    NavigationLink(value: entry) {
+                        HistoryRow(topic: topic, record: entry.recordID.flatMap { model.journal.records[$0] }, hasUnread: unread.contains(topic))
                     }.buttonStyle(.plain).accessibilityIdentifier("history-\(topic.id)")
                     Divider()
                 }
             }
             .pageScroll()
-            .navigationDestination(for: Topic.self) { topic in
-                PlayView(topic: topic).pageScroll()
-                    .onAppear {
-                        if let post = model.feedback.posts.first(where: { $0.topic == topic }) { model.markSeen(post) }
-                    }
-                    .navigationTitle(topic.title)
+            .navigationDestination(for: HistoryEntry.self) { entry in
+                PlayView(topic: entry.topic, initialRecordID: entry.recordID).pageScroll()
+                    .navigationTitle(entry.topic.title)
                     .navigationBarTitleDisplayMode(.inline)
             }
         }
@@ -139,6 +145,7 @@ private struct HistoryRow: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dynamicTypeSize) private var type
     let topic: Topic
+    let record: Record?
     let hasUnread: Bool
 
     var body: some View {
@@ -149,7 +156,7 @@ private struct HistoryRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(verbatim: topic.fullStamp + "  " + topic.choice)
                     .font(.seedCaption).foregroundStyle(Color.softInk)
-                if let record = model.journal.records[topic.id] {
+                if let record {
                     Text(verbatim: record.text).font(.seedHeadline).lineLimit(type.isAccessibilitySize ? nil : 3)
                     if hasUnread {
                         Label(L("最初の「笑った」が届きました"), systemImage: "face.smiling.fill")

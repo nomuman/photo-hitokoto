@@ -13,7 +13,8 @@
 "60文字まで書けます。" = "Usa al massimo 60 caratteri.";
 "改行や特殊な制御文字は使えません。" = "C’è un carattere non consentito. Rimuovi gli a capo e le tabulazioni o riscrivi il testo a mano.";
 "まだ開けないお題です。" = "Questa foto non è ancora disponibile.";
-"この写真にはすでに書いています。" = "Hai già scritto qualcosa per questa foto.";
+"もうひとこと書く" = "Scrivi ancora";
+"%ld件" = "%ld frasi";
 "保存できません。空き容量を確認してください。" = "Impossibile salvare. Controlla lo spazio disponibile.";
 "記録を保護しています。アプリを削除せず、ロックを解除して読み直してください。" = "Impossibile caricare didascalie e bozze. Sblocca l’iPhone e riprova. Eliminando l’app perderai anche i contenuti salvati su questo iPhone.";
 "記録が変わりました。もう一度開いてください。" = "Il contenuto potrebbe essere cambiato. Riapri questa schermata.";
@@ -41,7 +42,6 @@
 "自分の投稿には使えません。" = "Non puoi segnalare i tuoi post né aggiungere una reazione ai tuoi post.";
 "しばらく待ってからお試しください。" = "Riprova fra poco.";
 "現在、公開を停止しています。" = "Per ora non puoi pubblicare, reagire o inviare segnalazioni.";
-"この写真には公開中の投稿があります。" = "Hai già pubblicato per questa foto. È consentito un solo post per foto.";
 "この操作は取り消されました。" = "Operazione annullata.";
 "ひとこと" = "Didascalia";
 "%ld文字、上限60文字" = "%ld caratteri su 60";
@@ -88,7 +88,7 @@
 "なし" = "Nessuna";
 "解除" = "Sblocca";
 "隠した投稿を再表示" = "Mostra tutti i post nascosti";
-"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Due volte al giorno, tutti ricevono la stessa foto tra le 64 immagini create con l’IA. Puoi scrivere una didascalia di massimo 60 caratteri.";
+"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Due volte al giorno, tutti ricevono la stessa foto tra le 64 immagini create con l’IA. Puoi scrivere più didascalie, fino a 60 caratteri ciascuna.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Le didascalie e le bozze restano su questo iPhone. Il tempo tra la prima apertura della foto e il salvataggio include anche i momenti in cui l’app è chiusa.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Segnala un post con “…”. Per assistenza invia un commento in TestFlight.";
 "AI生成写真" = "Foto IA";

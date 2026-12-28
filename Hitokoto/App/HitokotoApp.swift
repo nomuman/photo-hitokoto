@@ -81,7 +81,7 @@ private struct RootView: View {
             case .share(let post): ShareSheet(post: post)
             case .settings: SettingsView()
             case .compose(let topic): Composer(topic: topic, draft: model.journal.drafts[topic.id])
-            case .visibility(let topic): VisibilitySheet(topic: topic)
+            case .visibility(let id): VisibilitySheet(recordID: id)
             case .photo(let topic): BigPhoto(topic: topic)
             case .weekly: WeeklyView()
             case .showcase: ShowcaseView()

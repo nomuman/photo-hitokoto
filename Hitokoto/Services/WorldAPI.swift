@@ -148,12 +148,11 @@ struct ServerFailure: Decodable, LocalizedError, Equatable {
         case "content": Problem.privateData.localizedDescription
         case "future": Problem.future.localizedDescription
         case "length": Problem.length.localizedDescription
-        case "invalid": L("操作を受け付けられませんでした。画面を開き直してください。")
+        case "invalid", "conflict": L("操作を受け付けられませんでした。画面を開き直してください。")
         case "unsupported": Problem.unsupported.localizedDescription
         case "closed": L("今週の投票は終わりました。")
         case "limit": L("しばらく待ってからお試しください。")
         case "suspended": L("現在、公開を停止しています。")
-        case "conflict": L("この写真には公開中の投稿があります。")
         case "retired": L("この操作は取り消されました。")
         default: Problem.connection.localizedDescription
         }
