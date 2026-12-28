@@ -84,7 +84,8 @@ struct ServerFailure: Decodable, LocalizedError, Equatable {
         case "self": L("自分の投稿には使えません。")
         case "content": Problem.privateData.localizedDescription
         case "future": Problem.future.localizedDescription
-        case "length", "invalid": Problem.invalid.localizedDescription
+        case "length": Problem.length.localizedDescription
+        case "invalid": L("操作を受け付けられませんでした。画面を開き直してください。")
         case "limit": L("しばらく待ってからお試しください。")
         case "suspended": L("現在、公開を停止しています。")
         case "conflict": L("この写真には公開中の投稿があります。")

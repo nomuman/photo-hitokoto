@@ -40,7 +40,7 @@ struct SocialPost: Identifiable {
             context.cgContext.fillEllipse(in: CGRect(x: 42, y: 1141, width: 23, height: 23))
             (Self.hashtags as NSString).draw(at: CGPoint(x: 81, y: 1134),
                 withAttributes: [.font: UIFont.systemFont(ofSize: 30, weight: .semibold), .foregroundColor: ink])
-            let mark = "No. " + record.topic.cardNumber + "   /   AI photo"
+            let mark = "No. " + record.topic.cardNumber + "   /   " + L("AI生成写真")
             let style: [NSAttributedString.Key: Any] = [.font: UIFont.monospacedDigitSystemFont(ofSize: 27, weight: .regular),
                                                         .foregroundColor: UIColor(white: 0.34, alpha: 1)]
             let size = (mark as NSString).size(withAttributes: style)

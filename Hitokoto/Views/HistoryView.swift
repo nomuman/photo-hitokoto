@@ -55,7 +55,7 @@ struct HistoryView: View {
                 }
                 let items = topics
                 if items.isEmpty {
-                    Text(search.isEmpty ? L("まだ記録はありません") : L("見つかりませんでした"))
+                    Text(search.clean.isEmpty ? L("まだ記録はありません") : L("見つかりませんでした"))
                         .foregroundStyle(Color.softInk).frame(maxWidth: .infinity).padding(.top, 48)
                 }
                 ForEach(items) { topic in
@@ -95,7 +95,7 @@ private struct HistoryRow: View {
                     .font(.caption).foregroundStyle(Color.softInk)
                 if let record = model.journal.records[topic.id] {
                     Text(verbatim: record.text).font(.body.weight(.semibold)).lineLimit(type.isAccessibilitySize ? nil : 3)
-                    Text(verbatim: record.visibility + " · " + record.seconds.thinkingTime)
+                    Text(verbatim: record.visibility + " · " + L("考えた時間 %@", record.seconds.thinkingTime))
                         .font(.caption).foregroundStyle(Color.softInk)
                 } else if model.journal.drafts[topic.id]?.clean.isEmpty == false {
                     Text(L("下書きのつづき")).foregroundStyle(Color.accentInk)

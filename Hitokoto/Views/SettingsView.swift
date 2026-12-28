@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var oldIdentity = false
     @State private var publicIdentity = false
 
+    private var hasLegacy: Bool { model.journal.hasLegacy || oldIdentity }
     private var selections: Set<Slot> { model.journal.notifications }
 
     var body: some View {
@@ -51,7 +52,7 @@ struct SettingsView: View {
                     if model.journal.usesWorld || publicIdentity {
                         eraseButton(.world)
                     }
-                    if model.journal.hasLegacy || oldIdentity {
+                    if hasLegacy {
                         eraseButton(.legacy)
                     }
                     eraseButton(.all)
@@ -78,7 +79,7 @@ struct SettingsView: View {
                 Button(L("削除する"), role: .destructive) { erase(mode) }
                     .accessibilityIdentifier("accept-erasure")
                 Button(L("キャンセル"), role: .cancel) {}
-            } message: { mode in Text(mode.details) }
+            } message: { mode in Text(mode.details(hasLegacy: hasLegacy)) }
         }
     }
 
@@ -126,11 +127,13 @@ extension Notebook.Erasure {
         }
     }
 
-    var details: String {
+    func details(hasLegacy: Bool) -> String {
         switch self {
-        case .world: L("公開した投稿と「笑った」を削除します。端末の記録と下書きは残ります。")
-        case .legacy: L("旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。")
-        case .all: L("投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。")
+        case .world: return L("公開した投稿と「笑った」を削除します。端末の記録と下書きは残ります。")
+        case .legacy: return L("旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。")
+        case .all:
+            let summary = L("投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。")
+            return hasLegacy ? summary + "\n\n" + L("以前の「輪」からも抜け、自分の投稿と「笑った」を削除します。自分が作った輪は閉じ、全員の投稿が消えます。") : summary
         }
     }
 }

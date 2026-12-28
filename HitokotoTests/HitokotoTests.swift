@@ -21,6 +21,31 @@ final class TopicTests: XCTestCase {
         XCTAssertEqual(Topic(day: 5, slot: .morning).picture.code, 11)
     }
 
+    func testLocalizedCopyCoversEveryKeyAndPhoto() throws {
+        let root = try XCTUnwrap(Bundle.main.resourceURL)
+        func strings(_ language: String, _ table: String) throws -> [String: String] {
+            let file = root.appending(path: "\(language).lproj/\(table).strings")
+            return try PropertyListDecoder().decode([String: String].self, from: Data(contentsOf: file))
+        }
+        func formats(_ text: String) -> [String] {
+            text.matches(of: #/%(?:ld|@|.)/#).map { String($0.output) }
+        }
+
+        let keys = Set(try strings("ja", "Localizable").keys)
+        for language in Bundle.main.localizations where language != "Base" {
+            let labels = try strings(language, "Localizable")
+            let info = try strings(language, "InfoPlist")
+            XCTAssertEqual(Set(labels.keys), keys, language)
+            XCTAssertEqual(info["CFBundleDisplayName"], labels["写真でひとこと"], language)
+            let descriptions = Picture.deck.compactMap { labels[$0.description] }
+            XCTAssertEqual(Set(descriptions).count, Picture.deck.count, language)
+            for (key, value) in labels {
+                XCTAssertFalse(value.clean.isEmpty, "\(language) \(key)")
+                XCTAssertEqual(formats(key), formats(value), "\(language) \(key)")
+            }
+        }
+    }
+
     func testEveryImageIsDecodableAndHasMatchingDescription() throws {
         XCTAssertEqual(Picture.deck.count, 64)
         XCTAssertEqual(Set(Picture.deck.map(\.code)).count, 64)
@@ -66,6 +91,42 @@ final class TopicTests: XCTestCase {
             let date = try XCTUnwrap(trigger.nextTriggerDate())
             XCTAssertEqual(date.timeIntervalSince(topic.release), 0, accuracy: 0.001)
         }
+    }
+
+    @MainActor
+    func testPhotoNotificationsDescribeThePhotoEvenWithoutAnAttachment() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".jpg")
+        defer { try? FileManager.default.removeItem(at: url) }
+        for (topic, photo) in [(morning, true), (evening, false)] {
+            let content = try Reminders.content(for: topic, photo: photo, temporaryFile: url)
+            XCTAssertEqual(content.body, L(topic.picture.description))
+            XCTAssertEqual(content.attachments.isEmpty, !photo)
+            XCTAssertEqual(Reminders.isCurrent(content, for: topic), photo)
+        }
+    }
+
+    @MainActor
+    func testReminderWithAnOldCaptionNeedsAnUpdate() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".jpg")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let content = try Reminders.content(for: morning, photo: true, temporaryFile: url)
+        XCTAssertTrue(Reminders.isCurrent(content, for: morning))
+        content.body = "この写真に、ひとこと。"
+        XCTAssertFalse(Reminders.isCurrent(content, for: morning))
+        content.body = L(morning.picture.description)
+        content.userInfo["language"] = "old"
+        XCTAssertFalse(Reminders.isCurrent(content, for: morning))
+    }
+
+    func testReminderMessagesDistinguishMissingPhotosAndObsoleteRequests() {
+        let summary = ReminderStatus.scheduled(2, evening, true).message
+        let withoutPhotos = ReminderStatus.scheduled(2, evening, false).message
+        XCTAssertEqual(withoutPhotos, summary + "\n" + L("一部は写真なしで届きます。"))
+        let pending = [morning.id: true, evening.id: true, "0.9": true]
+        let extra = ReminderStatus.verify([morning, evening], pending: pending)
+        XCTAssertEqual(extra.message, L("古い通知の予約が残っています。予約を更新してください。"))
+        XCTAssertNotEqual(extra.message, ReminderStatus.incomplete(1, 2).message)
+        XCTAssertNotEqual(extra.message, summary)
     }
 
     func testMissingOrWrongReservationIsNotCountedAsScheduled() {
@@ -131,7 +192,11 @@ final class RecordTests: XCTestCase {
         XCTAssertEqual(try line.checkedCaption(forPublic: true), line)
         XCTAssertThrowsError(try (line + "あ").checkedCaption())
         XCTAssertThrowsError(try " 　".checkedCaption())
-        XCTAssertThrowsError(try "1\n2".checkedCaption())
+        for caption in ["1\n2", "1\t2", "1\u{200b}2"] {
+            XCTAssertThrowsError(try caption.checkedCaption()) { error in
+                XCTAssertEqual(error.localizedDescription, Problem.invalid.localizedDescription)
+            }
+        }
         XCTAssertThrowsError(try "\u{200b}".checkedCaption())
         for content in ["０９０−００００−００００", "abc@example.test", "https://example.test", "死ね"] {
             XCTAssertThrowsError(try content.checkedCaption(forPublic: true))

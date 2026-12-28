@@ -43,9 +43,11 @@ enum ReminderStatus: Equatable {
         case .denied: return L("iPhoneの設定で通知を許可してください。")
         case .unavailable: return L("予約を確認できませんでした。")
         case .scheduled(let count, let last, let pictures):
-            return L("%@まで%ld件を予約済み。", last.stamp, count) + (pictures ? "" : L("一部は写真なしで届きます。"))
-        case .incomplete(let actual, let desired): return L("%ld件中%ld件の予約を確認しました。", desired, actual)
-
+            let summary = L("%@まで%ld件を予約済み。", last.stamp, count)
+            return pictures ? summary : summary + "\n" + L("一部は写真なしで届きます。")
+        case .incomplete(let actual, let desired):
+            if actual == desired { return L("古い通知の予約が残っています。予約を更新してください。") }
+            return L("%ld件中%ld件の予約を確認しました。", desired, actual)
         }
     }
 
@@ -97,12 +99,13 @@ final class Reminders: ObservableObject {
         }
         if !slots.isEmpty, allowed == .denied { return .denied }
         if !slots.isEmpty, allowed == .notDetermined { return .unavailable }
-        for topic in desired where old[topic.id] != true {
+        for topic in desired {
             if requested != nil { break }
+            if let content = old[topic.id], Self.isCurrent(content, for: topic) { continue }
             do {
                 try await register(topic, photo: true)
             } catch {
-                if old[topic.id] == nil {
+                if old[topic.id]?.attachments.isEmpty ?? true {
                     try? await register(topic, photo: false)
                 }
             }
@@ -112,11 +115,18 @@ final class Reminders: ObservableObject {
             try? await Task.sleep(for: .milliseconds(220))
             result = await pending()
         }
-        return .verify(desired, pending: result)
+        return .verify(desired, pending: result.mapValues { !$0.attachments.isEmpty })
     }
 
-    private func pending() async -> [String: Bool] {
-        var items: [String: Bool] = [:]
+    static func isCurrent(_ content: UNNotificationContent, for topic: Topic) -> Bool {
+        !content.attachments.isEmpty &&
+        content.userInfo["language"] as? String == (Bundle.main.preferredLocalizations.first ?? "en") &&
+        content.title == L("お題が届きました") &&
+        content.body == L(topic.picture.description)
+    }
+
+    private func pending() async -> [String: UNNotificationContent] {
+        var items: [String: UNNotificationContent] = [:]
         for request in await center.pendingNotificationRequests() where request.identifier.hasPrefix(Self.prefix) {
             let key = String(request.identifier.dropFirst(Self.prefix.count))
             guard let topic = Topic(id: key), request.content.userInfo["topic"] as? String == key,
@@ -125,7 +135,7 @@ final class Reminders: ObservableObject {
                 center.removePendingNotificationRequests(withIdentifiers: [request.identifier])
                 continue
             }
-            items[key] = !request.content.attachments.isEmpty && request.content.userInfo["language"] as? String == (Bundle.main.preferredLocalizations.first ?? "en")
+            items[key] = request.content
         }
         return items
     }
@@ -133,7 +143,7 @@ final class Reminders: ObservableObject {
     static func content(for topic: Topic, photo: Bool, temporaryFile: URL) throws -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = L("お題が届きました")
-        content.body = L("この写真に、ひとこと。")
+        content.body = L(topic.picture.description)
         content.sound = .default
         content.userInfo = ["topic": topic.id, "language": Bundle.main.preferredLocalizations.first ?? "en"]
         if photo, let source = topic.imageURL {

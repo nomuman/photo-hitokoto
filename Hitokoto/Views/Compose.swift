@@ -43,11 +43,6 @@ struct Composer: View {
                                 if !saved { errorText = nil }
                             }
                         Divider()
-                        Text(verbatim: "\(text.clean.count) / 40")
-                            .font(.footnote.monospacedDigit())
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .foregroundStyle(text.clean.count > 40 ? Color.accentInk : Color.softInk)
-                            .accessibilityLabel(L("%ld文字、上限40文字", text.clean.count))
                     }
                     if let errorText { ErrorNote(text: errorText) }
                     if draftFailed { ErrorNote(text: L("下書きを保存できません。閉じる前に文章をコピーしてください。")) }
@@ -57,8 +52,9 @@ struct Composer: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 10) {
                     if saved {
-                        Button(L("記録に戻る")) { dismiss() }.buttonStyle(Press())
+                        Button(L("閉じる")) { dismiss() }.buttonStyle(Press())
                     } else {
+                        characterCount
                         audience
                         if publish {
                             Text(L("名前は出ません。誰でも読めます。"))
@@ -82,9 +78,11 @@ struct Composer: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L("閉じる")) {
-                        if draftFailed { confirmDiscard = true } else { dismiss() }
-                    }.disabled(submitting)
+                    if !saved {
+                        Button(L("閉じる")) {
+                            if draftFailed { confirmDiscard = true } else { dismiss() }
+                        }.disabled(submitting)
+                    }
                 }
                 if !text.isEmpty && !saved {
                     ToolbarItem(placement: .primaryAction) {
@@ -111,6 +109,25 @@ struct Composer: View {
     private func photoHeight(in height: CGFloat) -> CGFloat {
         if type.isAccessibilitySize { return max(48, min(260, height * 0.26)) }
         return max(80, min(295, height * 0.47))
+    }
+
+    private var characterCount: some View {
+        let count = text.clean.count
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if count > 40 {
+                Text(L("あと%ld文字減らしてください", count - 40))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("excess-characters")
+            }
+            Spacer(minLength: 0)
+            if count <= 40 || !type.isAccessibilitySize {
+                Text(verbatim: "\(count) / 40")
+                    .fixedSize()
+                    .accessibilityLabel(L("%ld文字、上限40文字", count))
+            }
+        }
+        .font(.footnote.monospacedDigit())
+        .foregroundStyle(count > 40 ? Color.accentInk : Color.softInk)
     }
 
     @ViewBuilder private var audience: some View {
@@ -186,7 +203,7 @@ struct VisibilitySheet: View {
                             Button(L("公開状態を確認")) { run(close: false) { try await model.check(record) } }
                                 .accessibilityIdentifier("check-status")
                         }
-                        Button(L("自分だけに戻す")) { run { try await model.makePrivate(record) } }
+                        Button(L("公開を取り消す")) { run { try await model.makePrivate(record) } }
                             .buttonStyle(Press()).accessibilityIdentifier("withdraw")
                     } else {
                         if !record.deliveries.isEmpty {

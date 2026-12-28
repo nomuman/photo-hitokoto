@@ -15,7 +15,7 @@ struct WorldView: View {
                         HStack {
                             Text(verbatim: target.title).font(.subheadline)
                             Spacer()
-                            Button(L("すべて見る")) { model.showWorld(nil) }
+                            Button(L("すべてのお題")) { model.showWorld(nil) }
                                 .font(.subheadline.weight(.medium)).frame(minHeight: 44)
                                 .accessibilityIdentifier("all-photos")
                         }
@@ -172,6 +172,8 @@ private struct WorldRow: View {
                 model.note { $0.blocked[post.author] = String(post.author.prefix(6)) }
             }
             Button(L("キャンセル"), role: .cancel) {}
+        } message: {
+            Text(L("この人の投稿がすべて見えなくなります。設定の「ブロックと非表示」から解除できます。"))
         }
     }
 
@@ -215,7 +217,7 @@ private struct WorldRow: View {
         }
         .disabled(model.working)
         .padding(.trailing, -8)
-        .accessibilityLabel(L("その他"))
+        .accessibilityLabel(L("ひとことの操作"))
         .accessibilityIdentifier("options-\(post.id)")
         .tint(Color.softInk)
     }

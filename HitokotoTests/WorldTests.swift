@@ -5,6 +5,19 @@ import UIKit
 final class WorldTests: XCTestCase {
     private let photo = Topic(day: 0, slot: .evening)
 
+    func testLimitAndMalformedRequestDescribeDifferentProblems() {
+        XCTAssertEqual(ServerFailure(error: "length").localizedDescription, Problem.length.localizedDescription)
+        XCTAssertNotEqual(ServerFailure(error: "invalid").localizedDescription, Problem.invalid.localizedDescription)
+        XCTAssertNotEqual(ServerFailure(error: "invalid").localizedDescription, Problem.length.localizedDescription)
+    }
+
+    func testOnlyPeopleWithOldGroupsSeeTheExtraWarningOnFullDeletion() {
+        let notice = L("以前の「輪」からも抜け、自分の投稿と「笑った」を削除します。自分が作った輪は閉じ、全員の投稿が消えます。")
+        XCTAssertFalse(Notebook.Erasure.all.details(hasLegacy: false).contains(notice))
+        XCTAssertTrue(Notebook.Erasure.all.details(hasLegacy: true).contains(notice))
+        XCTAssertFalse(Notebook.Erasure.world.details(hasLegacy: true).contains(notice))
+    }
+
     func testCanonicalPhotoDatesAndArrivalAcrossTimeZones() {
         for day in [0, 1, 31, 60, 67, 94, 403, 900] {
             for slot in Slot.allCases {

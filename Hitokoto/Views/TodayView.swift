@@ -151,9 +151,8 @@ struct PlayView: View {
     }
 
     private func duration(_ record: Record) -> some View {
-        Text(verbatim: L("AI生成写真") + "  ·  " + record.seconds.thinkingTime)
+        Text(verbatim: L("AI生成写真") + "  ·  " + L("考えた時間 %@", record.seconds.thinkingTime))
             .font(.footnote.monospacedDigit()).foregroundStyle(Color.softInk)
-            .accessibilityLabel(L("考えた時間 %@", record.seconds.thinkingTime))
     }
 
     private func scope(_ record: Record) -> some View {
@@ -190,7 +189,7 @@ struct PlayView: View {
         }
         .tint(Color.ink)
         .disabled(model.working)
-        .accessibilityLabel(L("その他"))
+        .accessibilityLabel(L("ひとことの操作"))
         .accessibilityIdentifier("more-record")
         .padding(.trailing, -8)
     }
