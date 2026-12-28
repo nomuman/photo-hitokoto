@@ -37,13 +37,13 @@
 画面、アクセシビリティ用の写真説明、アプリ名は日本語、英語、韓国語、簡体字中国語、繁体字中国語、スペイン語、フランス語、ドイツ語、イタリア語、ポルトガル語、アラビア語、インドネシア語に対応しています。投稿の翻訳で使える言語の組み合わせはiPhoneに依存します。
 
 - [この版のデータの扱い](Backend/privacy.html)・[サーバー上の説明](https://photo-hitokoto.nomuman625.workers.dev/privacy)
-- [ビルド2の検証記録](docs/testflight.md)・[追加機能の検証手順と結果](docs/participation-qa.md)
+- [TestFlight 0.3.0（3）の更新方法と配信記録](docs/testflight-3.md)・[追加機能の検証手順と結果](docs/participation-qa.md)・[ビルド2の記録](docs/testflight.md)
 - [画面の文言を見直した理由と点検結果](docs/ui-copy.md)
 - [バックエンドと無料枠の見積もり](Backend/README.md)
 
 ## 開発
 
-開発版の対象はiOS 26以降、iPhone 15 Pro相当以上の性能を持つiPhoneです。Swiftの外部パッケージはありません。[Hitokoto.xcodeproj](Hitokoto.xcodeproj) で Hitokoto スキームを使います。プロジェクト設定は [project.yml](project.yml) にまとめ、XcodeGenで再生成しています。ローカルで公開操作をテストする場合は [テスト用の起動手順](docs/testflight.md) を参照してください。
+ビルド3の対象はiOS 26以降、iPhone 15 Pro相当以上の性能を持つiPhoneです。Swiftの外部パッケージはありません。[Hitokoto.xcodeproj](Hitokoto.xcodeproj) で Hitokoto スキームを使います。プロジェクト設定は [project.yml](project.yml) にまとめ、XcodeGenで再生成しています。ローカルで公開操作をテストする場合は [テスト用の起動手順](docs/testflight.md) を参照してください。
 
 - [Blender原本](Design/Hitokoto.blend) と [制作スクリプト](Design/Icon.py)
 - [写真の制作記録](Design/Topics.md)
