@@ -16,14 +16,20 @@ struct WorldPost: Identifiable, Decodable, Equatable, Sendable {
     var topic: Topic? { Topic(dayKey: day, slot: slot) }
 
     func visible(in journal: Journal) -> Bool {
-        guard let topic, journal.hasAnswer(for: topic) else { return false }
+        guard let topic, journal.hasPublishedAnswer(for: topic) else { return false }
         return !journal.hidden.contains(id) && journal.blocked[author] == nil
     }
 }
 
 struct WorldPage: Decodable {
+    struct LockedPrompt: Decodable {
+        let day: String
+        let slot: Slot
+    }
+
     let items: [WorldPost]
     let next: Int64?
+    let locked: [LockedPrompt]?
 }
 
 struct PublicStatus: Decodable {
@@ -83,6 +89,7 @@ struct ServerFailure: Decodable, LocalizedError, Equatable {
         switch error {
         case "gone": L("このひとことは公開されていません。")
         case "self": L("自分の投稿には使えません。")
+        case "locked": L("公開状態を確認")
         case "content": Problem.privateData.localizedDescription
         case "future": Problem.future.localizedDescription
         case "length": Problem.length.localizedDescription
@@ -143,16 +150,14 @@ actor WorldAPI {
         let data: Data
         if status == errSecSuccess, let value = result as? Data, value.count == 32 {
             data = value
-        } else if status == errSecItemNotFound, !legacy, [.feed, .publish, .report, .laugh].contains(action) {
+        } else if status == errSecItemNotFound, !legacy, action == .publish {
             var bytes = [UInt8](repeating: 0, count: 32)
             guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { throw Problem.credential }
             data = Data(bytes)
-            if action != .feed {
-                var item = identity(legacy)
-                item[kSecValueData as String] = data
-                item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-                guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Problem.credential }
-            }
+            var item = identity(legacy)
+            item[kSecValueData as String] = data
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Problem.credential }
         } else {
             throw Problem.credential
         }

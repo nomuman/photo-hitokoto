@@ -80,13 +80,7 @@ struct PlayView: View {
                 .accessibilityIdentifier("write")
             }
             if let errorText { ErrorNote(text: errorText).padding(.vertical, 8) }
-            if record == nil {
-                Label(L("保存すると、みんなの答えが読めます"), systemImage: "lock")
-                    .font(.footnote).foregroundStyle(Color.softInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .accessibilityIdentifier("answer-first")
-            } else {
+            if record?.isPublished == true {
                 Button { model.showWorld(topic) } label: {
                     HStack(spacing: 7) {
                         Text(L("みんなのひとこと"))
@@ -99,6 +93,26 @@ struct PlayView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("see-world")
                 .padding(.top, compact ? 0 : 6)
+            } else if let record {
+                Button { model.page = .visibility(topic) } label: {
+                    HStack(spacing: 7) {
+                        Label(record.publication == nil ? L("公開すると、みんなの答えが読めます") : L("公開状態を確認"), systemImage: "lock")
+                        Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.working)
+                .accessibilityIdentifier("world-visibility")
+            } else {
+                Label(L("公開すると、みんなの答えが読めます"), systemImage: "lock")
+                    .font(.footnote).foregroundStyle(Color.softInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("answer-first")
             }
             if home, topic == Topic.latest(at: model.current), record == nil {
                 let next = Topic.next(at: model.current)

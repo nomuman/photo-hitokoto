@@ -37,7 +37,7 @@ final class Notebook {
     let timeline = Timeline()
     private(set) var journal = Journal() {
         didSet {
-            if oldValue.records.keys != journal.records.keys { timeline.invalidate() }
+            if oldValue.records != journal.records { timeline.invalidate() }
         }
     }
     private(set) var readError = false
@@ -120,7 +120,11 @@ final class Notebook {
         guard !working, !readError else { throw readError ? Problem.read : .busy }
         working = true
         defer { working = false }
-        try await perform()
+        do { try await perform() }
+        catch let failure as ServerFailure where ["locked", "suspended", "retired"].contains(failure.error) {
+            timeline.invalidate()
+            throw failure
+        }
         successCount += 1
     }
 
@@ -184,7 +188,8 @@ final class Notebook {
         updated.state = status.state == .published ? .visible : .held
         updated.post = post
         try change { try $0.setPublication(updated, for: record) }
-        timeline.invalidate()
+        if timeline.lockedTopics.contains(record.topic) { timeline.invalidate() }
+        if tab == .world, updated.state == .visible { timeline.select(record.topic) }
     }
 
     func check(_ record: Record) async throws {

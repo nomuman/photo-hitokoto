@@ -9,9 +9,14 @@ struct Record: Identifiable, Codable, Equatable, Sendable {
     var deliveries: [String: Delivery]
     var publication: Publication?
 
+    var isPublished: Bool {
+        guard publication?.state == .visible, let post = publication?.post else { return false }
+        return UUID(uuidString: post) != nil
+    }
+
     var visibility: String {
         switch publication?.state {
-        case .visible: return L("公開中")
+        case .visible: return isPublished ? L("公開中") : L("公開状態を確認")
         case .pending, .removing: return L("公開状態を確認")
         case .held: return L("公開停止中")
         case nil: return deliveries.isEmpty ? L("自分だけ") : L("以前の共有あり")
@@ -108,8 +113,8 @@ struct Journal: Codable, Equatable {
         records.values.min { ($0.seconds, $0.saved) < ($1.seconds, $1.saved) }
     }
 
-    func hasAnswer(for topic: Topic) -> Bool {
-        records[topic.id] != nil
+    func hasPublishedAnswer(for topic: Topic) -> Bool {
+        records[topic.id]?.isPublished == true
     }
 
     mutating func open(_ topic: Topic, at now: Date) {

@@ -46,7 +46,7 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: read), ["action":"feed"])
     }
 
-    func testSavingPrivatelyUnlocksOnlyThatDayAndSlotUntilDeleted() throws {
+    func testOnlyConfirmedPublicationUnlocksTheExactDayAndSlot() throws {
         func post(_ topic: Topic) -> WorldPost {
             WorldPost(id: topic.id, author: "someone", ticket: nil, day: topic.dayKey, slot: topic.slot,
                       message: "Hello", laughs: 2, reacted: false, best: true)
@@ -58,10 +58,23 @@ final class WorldTests: XCTestCase {
         book.drafts[photo.id] = "Draft"
         XCTAssertFalse(post(photo).visible(in: book))
         let record = try book.save("Private", for: photo, at: photo.release)
+        XCTAssertFalse(post(photo).visible(in: book))
+        for state in [Publication.State.pending, .held, .removing] {
+            try book.setPublication(Publication(state: state, post: UUID().uuidString), for: record)
+            XCTAssertFalse(post(photo).visible(in: book))
+        }
+        for id in [nil, "", "invalid"] {
+            try book.setPublication(Publication(state: .visible, post: id), for: record)
+            XCTAssertFalse(post(photo).visible(in: book))
+            XCTAssertEqual(book.records[photo.id]?.visibility, L("公開状態を確認"))
+        }
+        try book.setPublication(Publication(state: .visible, post: UUID().uuidString), for: record)
         XCTAssertTrue(post(photo).visible(in: book))
         XCTAssertFalse(post(morning).visible(in: book))
         XCTAssertFalse(post(Topic(day: 1, slot: .evening)).visible(in: book))
         XCTAssertFalse(post(repeatedPhoto).visible(in: book))
+        try book.setPublication(nil, for: record)
+        XCTAssertFalse(post(photo).visible(in: book))
         try book.delete(record)
         XCTAssertFalse(post(photo).visible(in: book))
     }
@@ -70,7 +83,8 @@ final class WorldTests: XCTestCase {
         let item = WorldPost(id: "post", author: "someone", ticket: nil, day: photo.dayKey, slot: .evening,
                              message: "Hello", laughs: 2, reacted: true, best: true)
         var book = Journal()
-        _ = try book.save("Private", for: photo, at: photo.release)
+        let record = try book.save("Shared", for: photo, at: photo.release)
+        try book.setPublication(Publication(state: .visible, post: UUID().uuidString), for: record)
         XCTAssertTrue(item.visible(in: book))
         XCTAssertFalse(item.mine)
         XCTAssertEqual(item.topic, photo)
@@ -131,11 +145,13 @@ final class WorldTests: XCTestCase {
         let item = try XCTUnwrap(reopened.journal.records[photo.id])
         XCTAssertEqual(item.text, "Public attempt")
         XCTAssertEqual(item.publication?.state, .pending)
+        XCTAssertFalse(reopened.timeline.canRead(in: reopened.journal))
         do {
             try await reopened.makePrivate(item)
             XCTFail("Offline withdrawal must not confirm removal")
         } catch Problem.connection {}
         XCTAssertEqual(reopened.journal.records[photo.id]?.publication?.state, .removing)
+        XCTAssertFalse(reopened.timeline.canRead(in: reopened.journal))
         do {
             try await reopened.delete(item)
             XCTFail("A missing receipt must preserve the local copy")
@@ -145,7 +161,7 @@ final class WorldTests: XCTestCase {
     }
 
     @MainActor
-    func testUnansweredFeedsStayOfflineAndPrivateSaveSurvivesRelaunch() async throws {
+    func testPrivateSaveStaysLockedOfflineAndAfterRelaunch() async throws {
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let api = WorldAPI(account: UUID().uuidString, base: URL(string: "http://127.0.0.1:1")!)
@@ -159,9 +175,13 @@ final class WorldTests: XCTestCase {
         XCTAssertNil(reopened.timeline.error)
         XCTAssertFalse(reopened.timeline.canRead(in: reopened.journal))
         reopened.showWorld(photo)
-        XCTAssertTrue(reopened.timeline.canRead(in: reopened.journal))
-        await reopened.loadWorld()
-        XCTAssertNotNil(reopened.timeline.error)
+        XCTAssertFalse(reopened.timeline.canRead(in: reopened.journal))
+        await reopened.loadWorld(force: true)
+        XCTAssertNil(reopened.timeline.error)
+        reopened.showWorld(nil)
+        XCTAssertFalse(reopened.timeline.canRead(in: reopened.journal))
+        await reopened.loadWorld(force: true)
+        XCTAssertNil(reopened.timeline.error)
         XCTAssertEqual(reopened.journal.records[photo.id]?.text, "Private")
         let hasIdentity = await api.hasIdentity()
         XCTAssertFalse(hasIdentity)
@@ -185,7 +205,7 @@ final class WorldTests: XCTestCase {
     }
 
     @MainActor
-    func testWorldOnlyKeepsPostsForSavedAnswersAndRelocksOnDeletion() async throws {
+    func testWorldLocksOnWithdrawalEvenWhenTheCaptionRemainsOnDevice() async throws {
         let author = try localNotebook()
         let viewer = try localNotebook()
         let morning = photo.other(.morning)
@@ -193,24 +213,51 @@ final class WorldTests: XCTestCase {
         try await author.save("Later", for: photo, publish: true)
         try await viewer.save("Only me", for: morning, publish: false)
         await viewer.loadWorld()
+        XCTAssertTrue(viewer.timeline.posts.isEmpty)
+        let initial = try XCTUnwrap(viewer.journal.records[morning.id])
+        try await viewer.publish(initial)
+        await viewer.loadWorld()
         XCTAssertNil(viewer.timeline.error)
         let postID = try XCTUnwrap(author.journal.records[morning.id]?.publication?.post)
         let post = try XCTUnwrap(viewer.timeline.posts.first { $0.id == postID })
         XCTAssertEqual(post.message, "Earlier")
         XCTAssertTrue(viewer.timeline.posts.allSatisfy { $0.topic == morning })
-        XCTAssertEqual(viewer.timeline.unanswered.filter { $0 == photo }.count, 1)
-        try await viewer.delete(try XCTUnwrap(viewer.journal.records[morning.id]))
+        XCTAssertEqual(viewer.timeline.lockedTopics.filter { $0 == photo }.count, 1)
+        try await viewer.makePrivate(try XCTUnwrap(viewer.journal.records[morning.id]))
+        XCTAssertEqual(viewer.journal.records[morning.id]?.text, "Only me")
+        XCTAssertFalse(viewer.timeline.canRead(in: viewer.journal))
         XCTAssertTrue(viewer.timeline.posts.isEmpty)
         do {
             try await viewer.laugh(post)
-            XCTFail("A removed answer must no longer allow reactions")
+            XCTFail("A withdrawn answer must no longer allow reactions")
         } catch Problem.changed {}
         do {
             try await viewer.report(post, reason: .spam)
-            XCTFail("A removed answer must no longer allow reports")
+            XCTFail("A withdrawn answer must no longer allow reports")
         } catch Problem.changed {}
-        let hasIdentity = await viewer.api.hasIdentity()
-        XCTAssertFalse(hasIdentity)
+        try await viewer.publish(initial)
+        await viewer.loadWorld()
+        XCTAssertTrue(viewer.timeline.posts.contains { $0.id == postID })
+        try await viewer.delete(try XCTUnwrap(viewer.journal.records[morning.id]))
+        XCTAssertTrue(viewer.timeline.posts.isEmpty)
+        XCTAssertFalse(viewer.timeline.canRead(in: viewer.journal))
+    }
+
+    @MainActor
+    func testStatusRecheckReplacesADeniedFeedEvenWhenThePostIDHasNotChanged() async throws {
+        let author = try localNotebook()
+        let restricted = try localNotebook()
+        try await author.save("Published", for: photo, publish: true)
+        try await restricted.save("Different slot", for: photo.other(.morning), publish: true)
+        let record = try XCTUnwrap(author.journal.records[photo.id])
+        author.showWorld(photo)
+        await author.timeline.load(restricted.api, journal: author.journal)
+        XCTAssertEqual(author.timeline.lockedTopics, [photo])
+        XCTAssertTrue(author.timeline.posts.isEmpty)
+        try await author.check(record)
+        await author.loadWorld()
+        XCTAssertTrue(author.timeline.lockedTopics.isEmpty)
+        XCTAssertTrue(author.timeline.posts.contains { $0.id == record.publication?.post && $0.mine })
     }
 
     @MainActor
@@ -230,14 +277,17 @@ final class WorldTests: XCTestCase {
         XCTAssertFalse(hasWriterIdentity)
         let message = rejected + " for the cat"
         try await author.save(message, for: photo, publish: false)
-        XCTAssertTrue(author.timeline.canRead(in: author.journal))
+        XCTAssertFalse(author.timeline.canRead(in: author.journal))
+        await author.loadWorld()
+        XCTAssertTrue(author.timeline.posts.isEmpty)
+        let hasReadIdentity = await author.api.hasIdentity()
+        XCTAssertFalse(hasReadIdentity)
         let initial = try XCTUnwrap(author.journal.records[photo.id])
-        try await reader.save("Private", for: photo, publish: false)
+        try await reader.save("Reader", for: photo, publish: true)
         reader.timeline.select(photo)
         await reader.loadWorld()
         XCTAssertNil(reader.timeline.error)
-        let hasReadIdentity = await reader.api.hasIdentity()
-        XCTAssertFalse(hasReadIdentity)
+        XCTAssertTrue(reader.timeline.posts.contains { $0.mine })
         XCTAssertFalse(reader.timeline.posts.contains { $0.message == rejected || $0.message == message })
         try await author.publish(initial)
         let published = try XCTUnwrap(author.journal.records[photo.id])
@@ -263,12 +313,28 @@ final class WorldTests: XCTestCase {
         try await author.publish(initial)
         await reader.loadWorld(force: true)
         let repost = try XCTUnwrap(reader.timeline.posts.first { $0.id == author.journal.records[photo.id]?.publication?.post })
+        author.showWorld(photo)
+        await author.loadWorld()
+        let cached = try XCTUnwrap(author.timeline.posts.first { $0.id == reader.journal.records[photo.id]?.publication?.post })
         try await reader.report(repost, reason: .other)
+        do {
+            try await author.laugh(cached)
+            XCTFail("The server must reject stale access after a hold")
+        } catch let failure as ServerFailure {
+            XCTAssertEqual(failure.error, "locked")
+        }
+        XCTAssertTrue(author.timeline.posts.isEmpty)
+        await author.loadWorld(force: true)
+        XCTAssertTrue(author.timeline.posts.isEmpty)
+        XCTAssertEqual(author.timeline.lockedTopics, [photo])
         try await author.check(try XCTUnwrap(author.journal.records[photo.id]))
         XCTAssertEqual(author.journal.records[photo.id]?.publication?.state, .held)
+        XCTAssertFalse(author.timeline.canRead(in: author.journal))
+        XCTAssertTrue(author.timeline.posts.isEmpty)
         try await author.erase(.world)
         XCTAssertEqual(author.journal.records[photo.id]?.text, message)
         XCTAssertNil(author.journal.records[photo.id]?.publication)
+        XCTAssertFalse(author.timeline.canRead(in: author.journal))
         try await reader.erase(.all)
         XCTAssertFalse(reader.timeline.canRead(in: reader.journal))
         XCTAssertTrue(reader.timeline.posts.isEmpty)

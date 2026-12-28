@@ -8,6 +8,7 @@ struct WorldView: View {
     private var readID: Int? {
         guard model.tab == .world, timeline.canRead(in: model.journal) else { return nil }
         if case .compose = model.page { return nil }
+        if case .visibility = model.page { return nil }
         return timeline.refreshID
     }
 
@@ -26,15 +27,15 @@ struct WorldView: View {
                         }
                         CaptionPhoto(topic: target)
                     }
-                    if timeline.canRead(in: model.journal) {
+                    if let target = timeline.filter, !model.journal.hasPublishedAnswer(for: target) || timeline.lockedTopics.contains(target) {
+                        publishFirst(target)
+                    } else if timeline.canRead(in: model.journal) {
                         feed
-                    } else if let target = timeline.filter {
-                        writeFirst(target)
                     } else if model.topic.release <= model.current {
                         DateLine(topic: model.topic, now: model.current) { model.topic = $0 }
                         CaptionPhoto(topic: model.topic)
                             .onChange(of: model.topic, initial: true) { _, topic in model.appeared(topic) }
-                        writeFirst(model.topic)
+                        publishFirst(model.topic)
                     } else {
                         Text(Problem.future.localizedDescription)
                     }
@@ -64,15 +65,15 @@ struct WorldView: View {
             WorldRow(post: post)
             Divider()
         }
-        if !timeline.unanswered.isEmpty {
+        if !timeline.lockedTopics.isEmpty {
             lockedHint
-            ForEach(timeline.unanswered) { topic in
-                Button { write(topic) } label: {
+            ForEach(timeline.lockedTopics) { topic in
+                Button { openPrompt(topic) } label: {
                     HStack(spacing: 14) {
                         TopicImage(topic: topic).frame(width: 84)
                         VStack(alignment: .leading, spacing: 5) {
                             Text(verbatim: topic.title).font(.caption).foregroundStyle(Color.softInk)
-                            Text(writeTitle(topic)).font(.subheadline.weight(.semibold))
+                            Text(actionTitle(topic)).font(.subheadline.weight(.semibold))
                         }
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.forward").font(.caption).foregroundStyle(Color.softInk)
@@ -80,6 +81,7 @@ struct WorldView: View {
                     .padding(.vertical, 12).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(model.working)
                 .accessibilityIdentifier("answer-world-\(topic.id)")
                 Divider()
             }
@@ -94,33 +96,37 @@ struct WorldView: View {
             Button(L("もっと見る")) { Task { await model.loadWorld(more: true) } }
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .accessibilityIdentifier("next-page")
-        } else if rows.isEmpty && timeline.unanswered.isEmpty {
+        } else if rows.isEmpty && timeline.lockedTopics.isEmpty {
             empty
         }
     }
 
     private var lockedHint: some View {
-        Label(L("公開しなくても、答えたお題の投稿が読めます。"), systemImage: "lock")
+        Label(L("自分のひとことを公開している間だけ、みんなの答えが読めます。"), systemImage: "lock")
             .font(.subheadline).foregroundStyle(Color.softInk)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 16)
             .accessibilityIdentifier("world-locked")
     }
 
-    @ViewBuilder private func writeFirst(_ topic: Topic) -> some View {
+    @ViewBuilder private func publishFirst(_ topic: Topic) -> some View {
         lockedHint
-        Button(writeTitle(topic)) { write(topic) }
+        Button(actionTitle(topic)) { openPrompt(topic) }
             .buttonStyle(Press())
+            .disabled(model.working)
             .accessibilityIdentifier("answer-world-\(topic.id)")
     }
 
-    private func writeTitle(_ topic: Topic) -> String {
-        model.journal.drafts[topic.id]?.clean.isEmpty == false ? L("下書きのつづき") : L("ひとことを書く")
+    private func actionTitle(_ topic: Topic) -> String {
+        if let record = model.journal.records[topic.id] {
+            return record.publication == nil ? L("公開範囲を選ぶ") : L("公開状態を確認")
+        }
+        return model.journal.drafts[topic.id]?.clean.isEmpty == false ? L("下書きのつづき") : L("ひとことを書く")
     }
 
-    private func write(_ topic: Topic) {
+    private func openPrompt(_ topic: Topic) {
         model.appeared(topic)
-        model.page = .compose(topic)
+        model.page = model.journal.records[topic.id] == nil ? .compose(topic) : .visibility(topic)
     }
 
     private var empty: some View {
@@ -218,7 +224,7 @@ private struct WorldRow: View {
             Button(L("公開を取り消す"), role: .destructive) { perform { try await model.withdraw(post) } }
             Button(L("キャンセル"), role: .cancel) {}
         } message: {
-            Text(L("この端末の記録は残ります。"))
+            Text(L("公開を取り消すと、このお題の答えも読めなくなります。手元の記録は残ります。"))
         }
         .confirmationDialog(L("この人の投稿をすべて隠しますか？"), isPresented: $blocking, titleVisibility: .visible) {
             Button(L("ブロック"), role: .destructive) {

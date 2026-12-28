@@ -42,25 +42,45 @@ export function publicCaption(value) {
 
 const pageSize = 20
 
+function published(all, reader, day, slot) {
+  return !!reader && all('SELECT 1 FROM captions WHERE writer=? AND day=? AND slot=? AND held=0', reader, day, slot).length > 0
+}
+
 function readPage(all, reader, input, now) {
   const before = input.before ?? Number.MAX_SAFE_INTEGER
   check(Number.isSafeInteger(before) && before > 0)
   const filtered = input.day !== undefined || input.slot !== undefined
   if (filtered) photo(input, now)
+  if (filtered && !published(all, reader, input.day, input.slot)) {
+    return { items: [], next: null, locked: [{ day: input.day, slot: input.slot }] }
+  }
+  if (!reader) return { items: [], next: null, locked: [] }
   const condition = filtered ? ' AND c.day=? AND c.slot=?' : ''
   const params = filtered ? [input.day, input.slot] : []
-  const items = all(
+  const rows = all(
     'SELECT c.seq,c.id,c.writer AS author,c.day,c.slot,c.message,' +
     ' CASE WHEN c.writer=? THEN c.ticket END AS ticket,' +
     ' c.laughs,c.score,' +
     ' EXISTS (SELECT 1 FROM reactions WHERE post=c.id AND writer=?) AS reacted' +
     ' FROM captions c WHERE c.held=0 AND c.seq < ?' + condition +
     ' ORDER BY c.seq DESC LIMIT ?', reader, reader, before, ...params, pageSize + 1)
-  const more = items.length > pageSize
-  if (more) items.pop()
-  const next = more ? items[items.length - 1].seq : null
+  const more = rows.length > pageSize
+  if (more) rows.pop()
+  const next = more ? rows[rows.length - 1].seq : null
+  const items = []
+  const locked = []
+  const access = new Map()
   const scores = new Map()
-  for (const item of items) {
+  for (const item of rows) {
+    if (!filtered) {
+      const { day, slot } = item
+      const key = day + '/' + slot
+      if (!access.has(key)) {
+        access.set(key, published(all, reader, day, slot))
+        if (!access.get(key)) locked.push({ day, slot })
+      }
+      if (!access.get(key)) continue
+    }
     delete item.seq
     item.reacted = Boolean(item.reacted)
     const { close } = schedule(item.day, now)
@@ -70,8 +90,9 @@ function readPage(all, reader, input, now) {
     }
     item.best = item.score === scores.get(item.day)
     delete item.score
+    items.push(item)
   }
-  return { items, next }
+  return { items, next, locked }
 }
 
 export function worldAction(sql, credential, input, now) {
@@ -81,7 +102,7 @@ export function worldAction(sql, credential, input, now) {
   const { action } = input
   const account = one('SELECT id,suspended FROM writers WHERE credential=?', credential)
   const reader = account?.id ?? ''
-  if (action === 'feed') return readPage(all, reader, input, now)
+  if (action === 'feed') return readPage(all, account?.suspended ? '' : reader, input, now)
   if (action === 'status') {
     const row = one('SELECT id,held FROM captions WHERE writer=? AND ticket=?', reader, uuid(input.ticket))
     return row ? { state: row.held ? 'held' : 'public', post: row.id } : { state: 'absent' }
@@ -128,12 +149,13 @@ export function worldAction(sql, credential, input, now) {
   }
   check(action === 'laugh' || action === 'report')
   const post = uuid(input.post)
-  const item = one('SELECT writer,held,day,laughs FROM captions WHERE id=?', post)
+  const item = one('SELECT writer,held,day,slot,laughs FROM captions WHERE id=?', post)
   check(item, 'gone', 404)
   check(reader !== item.writer, 'self', 403)
+  check(published(all, reader, item.day, item.slot), 'locked', 403)
   if (action === 'report') {
     check(['abuse', 'privacy', 'spam', 'other'].includes(input.reason))
-    const reporter = writer()
+    const reporter = reader
     exec('INSERT OR IGNORE INTO reports(post,reporter,reason,sent) VALUES(?,?,?,?)', post, reporter, input.reason, now)
     if (one('SELECT 1 FROM reports WHERE post=? AND reporter=? AND resolved IS NULL', post, reporter)) {
       exec('UPDATE captions SET held=1 WHERE id=?', post)
@@ -141,9 +163,8 @@ export function worldAction(sql, credential, input, now) {
     return { ok: true }
   }
   check(!item.held, 'gone', 404)
-  const user = writer()
   const eligible = now < schedule(item.day, now).close ? 1 : 0
-  const added = one('INSERT OR IGNORE INTO reactions VALUES(?,?,?) RETURNING post', post, user, eligible)
+  const added = one('INSERT OR IGNORE INTO reactions VALUES(?,?,?) RETURNING post', post, reader, eligible)
   if (added) exec('UPDATE captions SET laughs=laughs+1, score=score+? WHERE id=?', eligible, post)
   return { ok: true, laughs: item.laughs + (added ? 1 : 0) }
 }

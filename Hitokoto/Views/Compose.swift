@@ -69,7 +69,7 @@ struct Composer: View {
                         if publish, let rejection {
                             ErrorNote(text: rejection)
                         } else if publish {
-                            Text(L("名前は出ません。誰でも読めます。"))
+                            Text(L("同じお題に投稿した人が読めます。名前は表示されません。"))
                                 .font(.footnote).foregroundStyle(Color.softInk)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -147,15 +147,15 @@ struct Composer: View {
         if type.isAccessibilitySize {
             Menu {
                 Button(L("自分だけ")) { publish = false }
-                Button(L("全員に公開")) { publish = true }
+                Button(L("世界")) { publish = true }
             } label: {
-                Label(publish ? L("全員に公開") : L("自分だけ"), systemImage: publish ? "globe" : "lock")
+                Label(publish ? L("世界") : L("自分だけ"), systemImage: publish ? "globe" : "lock")
                     .frame(minHeight: 44)
             }.disabled(submitting)
         } else {
             Picker(L("公開範囲"), selection: $publish) {
                 Text(L("自分だけ")).tag(false)
-                Text(L("全員に公開")).tag(true)
+                Text(L("世界")).tag(true)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("audience")
@@ -218,9 +218,10 @@ struct VisibilitySheet: View {
                             ProgressView().frame(minHeight: 50)
                         }
                     } else if let link = record.publication {
-                        Text(status(link.state)).font(.subheadline).foregroundStyle(Color.softInk)
+                        let needsCheck = link.state == .visible && (!record.isPublished || model.timeline.lockedTopics.contains(topic))
+                        Text(status(needsCheck ? .pending : link.state)).font(.subheadline).foregroundStyle(Color.softInk)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if link.state == .pending || link.state == .removing || link.state == .held {
+                        if link.state != .visible || needsCheck {
                             Button(L("公開状態を確認")) { run(close: false) { try await model.check(record) } }
                                 .accessibilityIdentifier("check-status")
                         }
@@ -236,7 +237,7 @@ struct VisibilitySheet: View {
                             Label(record.visibility, systemImage: "lock")
                                 .font(.subheadline).foregroundStyle(Color.softInk)
                         } else {
-                            Text(L("名前は出ません。誰でも読めます。")).font(.subheadline).foregroundStyle(Color.softInk)
+                            Text(L("同じお題に投稿した人が読めます。名前は表示されません。")).font(.subheadline).foregroundStyle(Color.softInk)
                             Button(L("世界に公開")) { run { try await model.publish(record) } }
                                 .buttonStyle(Press()).accessibilityIdentifier("publish")
                         }
@@ -253,7 +254,7 @@ struct VisibilitySheet: View {
 
     private func status(_ state: Publication.State) -> String {
         switch state {
-        case .visible: L("誰でも読めます。非公開にしても、手元の記録は残ります。")
+        case .visible: L("公開を取り消すと、このお題の答えも読めなくなります。手元の記録は残ります。")
         case .held: L("この投稿は公開を停止しています。")
         case .pending, .removing: L("公開状態がわかりません。確認するか、非公開に戻せます。")
         }
