@@ -33,6 +33,7 @@ enum Incoming {
 final class Notebook {
     let file: JournalFile
     let api: WorldAPI
+    private let moderator: CaptionModerator
     let timeline = Timeline()
     private(set) var journal = Journal() {
         didSet {
@@ -42,6 +43,7 @@ final class Notebook {
     private(set) var readError = false
     private(set) var current = Date()
     private(set) var working = false
+    private(set) var reviewing = false
     var tab = Screen.today
     var topic = Topic.latest(at: Date()) ?? Topic(day: 0, slot: .morning)
     var page: Page?
@@ -49,9 +51,10 @@ final class Notebook {
     var message: String?
     var successCount = 0
 
-    init(file: JournalFile = JournalFile(), api: WorldAPI = WorldAPI()) {
+    init(file: JournalFile = JournalFile(), api: WorldAPI = WorldAPI(), moderator: CaptionModerator = .onDevice) {
         self.file = file
         self.api = api
+        self.moderator = moderator
         load()
     }
 
@@ -123,7 +126,13 @@ final class Notebook {
 
     func save(_ text: String, for target: Topic, publish: Bool) async throws {
         try await exclusive {
-            let record = try change { try $0.save(text, for: target, at: Date(), publish: publish) }
+            let submitted = Date()
+            if publish {
+                let draft = journal.drafts[target.id]
+                try await review(text)
+                guard journal.drafts[target.id] == draft else { throw Problem.changed }
+            }
+            let record = try change { try $0.save(text, for: target, at: submitted, publish: publish) }
             if tab == .world { timeline.select(target) }
             if let link = record.publication {
                 try await sendPublic(record, link: link)
@@ -132,13 +141,24 @@ final class Notebook {
     }
 
     func publish(_ record: Record) async throws {
-        _ = try record.text.checkedCaption(forPublic: true)
         try await exclusive {
-            guard let actual = journal.records[record.topic.id], actual == record, actual.publication == nil else { throw Problem.changed }
+            guard journal.records[record.topic.id] == record, record.publication == nil,
+                  record.deliveries.isEmpty else { throw Problem.changed }
+            try await review(record.text)
+            guard journal.records[record.topic.id] == record else { throw Problem.changed }
             let link = Publication()
-            try change { try $0.setPublication(link, for: actual) }
-            try await sendPublic(actual, link: link)
+            try change { try $0.setPublication(link, for: record) }
+            try await sendPublic(record, link: link)
         }
+    }
+
+    private func review(_ text: String) async throws {
+        let line = try text.checkedCaption(forPublic: true)
+        reviewing = true
+        defer { reviewing = false }
+        let verdict = try await moderator.review(line)
+        try Task.checkCancellation()
+        if case .block(let reason) = verdict { throw reason }
     }
 
     private func sendPublic(_ record: Record, link: Publication) async throws {

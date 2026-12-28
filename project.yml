@@ -2,7 +2,7 @@ name: Hitokoto
 options:
   bundleIdPrefix: jp.nomuman
   deploymentTarget:
-    iOS: '17.0'
+    iOS: '26.0'
   developmentLanguage: en
   xcodeVersion: '27.0'
   createIntermediateGroups: true

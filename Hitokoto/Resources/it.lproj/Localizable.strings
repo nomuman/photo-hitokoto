@@ -19,6 +19,12 @@
 "記録が変わりました。もう一度開いてください。" = "La voce è cambiata. Riaprila.";
 "処理が終わるまでお待ちください。" = "Attendi la fine dell’operazione.";
 "連絡先や人を傷つける言葉は公開できません。" = "Non puoi pubblicare recapiti, link o insulti.";
+"公開にはApple Intelligence対応のiPhoneが必要です。" = "Per pubblicare serve un iPhone compatibile con Apple Intelligence.";
+"住所や連絡先などの個人情報は公開できません。" = "Non puoi pubblicare dati personali come indirizzi o recapiti.";
+"宣伝や勧誘を含むひとことは公開できません。" = "Non puoi pubblicare annunci pubblicitari o inviti promozionali.";
+"この表現では公開できません。言い換えてみてください。" = "Non puoi pubblicare il testo così com’è. Prova a riformularlo.";
+"このiPhoneで確認中…" = "Verifica su questo iPhone…";
+"AIが使えるときは、公開前に個人情報や暴言、露骨な性的表現、宣伝などを確認します。判定はこのiPhone内で行います。" = "Se disponibile, l’IA verifica la presenza di dati personali, insulti, contenuti sessualmente espliciti e pubblicità prima della pubblicazione. La verifica avviene solo su questo iPhone.";
 "識別情報を読み込めません。端末のロックを解除してお試しください。" = "Impossibile leggere il tuo identificativo. Sblocca l’iPhone e riprova.";
 "共有画像を作れませんでした。" = "Impossibile creare l’immagine. Puoi copiare la didascalia dal menu «…».";
 "端末に保存しました。公開できたか確認してください。" = "Didascalia salvata su questo iPhone. Per vedere se è su Mondo, apri la foto e scegli «Controlla visibilità».";

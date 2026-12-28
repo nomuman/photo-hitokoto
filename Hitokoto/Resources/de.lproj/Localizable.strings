@@ -19,6 +19,12 @@
 "記録が変わりました。もう一度開いてください。" = "Eintrag geändert. Öffne ihn erneut.";
 "処理が終わるまでお待ちください。" = "Bitte warte, bis der Vorgang beendet ist.";
 "連絡先や人を傷つける言葉は公開できません。" = "Kontaktdaten, Links und Beleidigungen dürfen nicht veröffentlicht werden.";
+"公開にはApple Intelligence対応のiPhoneが必要です。" = "Zum Veröffentlichen brauchst du ein iPhone mit Unterstützung für Apple Intelligence.";
+"住所や連絡先などの個人情報は公開できません。" = "Adressen, Kontaktdaten und andere persönliche Angaben darfst du nicht veröffentlichen.";
+"宣伝や勧誘を含むひとことは公開できません。" = "Werbung und Aufrufe zum Kauf oder zur Anmeldung sind nicht erlaubt.";
+"この表現では公開できません。言い換えてみてください。" = "So kannst du den Text nicht veröffentlichen. Formuliere ihn bitte um.";
+"このiPhoneで確認中…" = "Prüfung auf diesem iPhone…";
+"AIが使えるときは、公開前に個人情報や暴言、露骨な性的表現、宣伝などを確認します。判定はこのiPhone内で行います。" = "Wenn KI verfügbar ist, prüft sie deinen Text vor der Veröffentlichung auf persönliche Daten, Beleidigungen, sexuell explizite Inhalte und Werbung. Die Prüfung erfolgt nur auf diesem iPhone.";
 "識別情報を読み込めません。端末のロックを解除してお試しください。" = "Zugriff nicht möglich. Entsperre dein iPhone und versuche es erneut.";
 "共有画像を作れませんでした。" = "Das Bild konnte nicht erstellt werden. Über „…“ kannst du den Text kopieren.";
 "端末に保存しました。公開できたか確認してください。" = "Auf diesem iPhone gespeichert. Öffne das Foto und wähle „Sichtbarkeit prüfen“, um zu sehen, ob dein Beitrag in „Welt“ erschienen ist.";

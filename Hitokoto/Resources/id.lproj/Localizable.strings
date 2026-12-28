@@ -19,6 +19,12 @@
 "記録が変わりました。もう一度開いてください。" = "Catatan berubah. Buka kembali.";
 "処理が終わるまでお待ちください。" = "Tunggu hingga selesai.";
 "連絡先や人を傷つける言葉は公開できません。" = "Jangan unggah informasi kontak, tautan, atau kata-kata yang menyakiti orang lain.";
+"公開にはApple Intelligence対応のiPhoneが必要です。" = "Untuk memposting, Anda perlu iPhone yang mendukung Apple Intelligence.";
+"住所や連絡先などの個人情報は公開できません。" = "Anda tidak dapat memposting data pribadi seperti alamat atau informasi kontak.";
+"宣伝や勧誘を含むひとことは公開できません。" = "Iklan dan ajakan promosi tidak boleh diposting.";
+"この表現では公開できません。言い換えてみてください。" = "Teks ini tidak dapat diposting. Coba gunakan kata lain.";
+"このiPhoneで確認中…" = "Memeriksa di iPhone ini…";
+"AIが使えるときは、公開前に個人情報や暴言、露骨な性的表現、宣伝などを確認します。判定はこのiPhone内で行います。" = "Jika tersedia, AI akan memeriksa data pribadi, hinaan, konten seksual eksplisit, dan iklan sebelum Anda memposting. Pemeriksaan hanya dilakukan di iPhone ini.";
 "識別情報を読み込めません。端末のロックを解除してお試しください。" = "ID pengguna tidak bisa dibaca. Buka kunci iPhone dan coba lagi.";
 "共有画像を作れませんでした。" = "Gagal membuat gambar. Kamu tetap bisa menyalin tulisan dari menu “…”.";
 "端末に保存しました。公開できたか確認してください。" = "Tersimpan di iPhone ini. Untuk melihat apakah tulisan sudah muncul di Dunia, buka foto dan ketuk “Periksa status”.";

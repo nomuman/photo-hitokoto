@@ -19,6 +19,12 @@
 "記録が変わりました。もう一度開いてください。" = "This entry changed. Open it again.";
 "処理が終わるまでお待ちください。" = "Wait for the current action to finish.";
 "連絡先や人を傷つける言葉は公開できません。" = "You can’t post contact details, links or abusive language.";
+"公開にはApple Intelligence対応のiPhoneが必要です。" = "Posting requires an iPhone that supports Apple Intelligence.";
+"住所や連絡先などの個人情報は公開できません。" = "You can’t post personal information such as addresses or contact details.";
+"宣伝や勧誘を含むひとことは公開できません。" = "You can’t post ads or solicitations.";
+"この表現では公開できません。言い換えてみてください。" = "This wording can’t be posted. Try rephrasing it.";
+"このiPhoneで確認中…" = "Checking on this iPhone…";
+"AIが使えるときは、公開前に個人情報や暴言、露骨な性的表現、宣伝などを確認します。判定はこのiPhone内で行います。" = "When available, AI checks for personal information, abuse, explicit sexual content and ads before you post. The check runs entirely on this iPhone.";
 "識別情報を読み込めません。端末のロックを解除してお試しください。" = "Couldn’t read your ID. Unlock your iPhone and try again.";
 "共有画像を作れませんでした。" = "Couldn’t create the image. You can still copy the caption from the “…” menu.";
 "端末に保存しました。公開できたか確認してください。" = "Saved on this iPhone. To check if your caption reached World, open the photo and choose Check visibility.";

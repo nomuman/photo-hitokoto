@@ -115,7 +115,7 @@ final class WorldTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let account = UUID().uuidString
         let api = WorldAPI(account: account, base: URL(string: "http://127.0.0.1:1")!)
-        let model = Notebook(file: JournalFile(directory: dir), api: api)
+        let model = Notebook(file: JournalFile(directory: dir), api: api, moderator: CaptionModerator { _ in .allow })
         try await model.save("Private", for: photo, publish: false)
         let record = try XCTUnwrap(model.journal.records[photo.id])
         let hasIdentity = await api.hasIdentity()
@@ -169,7 +169,7 @@ final class WorldTests: XCTestCase {
 
     #if HITOKOTO_LOCAL_WORLD && DEBUG && targetEnvironment(simulator)
     @MainActor
-    private func localNotebook() throws -> Notebook {
+    private func localNotebook(moderator: CaptionModerator = CaptionModerator { _ in .allow }) throws -> Notebook {
         guard WorldAPI.service.host == "127.0.0.1" else { throw Problem.connection }
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let api = WorldAPI(account: UUID().uuidString)
@@ -181,7 +181,7 @@ final class WorldTests: XCTestCase {
                 try await api.clearIdentity()
             }
         }
-        return Notebook(file: JournalFile(directory: dir), api: api)
+        return Notebook(file: JournalFile(directory: dir), api: api, moderator: moderator)
     }
 
     @MainActor
@@ -215,10 +215,22 @@ final class WorldTests: XCTestCase {
 
     @MainActor
     func testTwoReadersPublishLaughRetractReportAndEraseOnLocalWorker() async throws {
-        let author = try localNotebook()
+        let rejected = "Free gift " + UUID().uuidString.prefix(8)
+        let author = try localNotebook(moderator: CaptionModerator { $0 == rejected ? .block(.spam) : .uncertain })
         let reader = try localNotebook()
-        let message = "This walk " + UUID().uuidString.prefix(8)
+        author.showWorld(photo)
+        try author.change { $0.drafts[photo.id] = rejected }
+        do {
+            try await author.save(rejected, for: photo, publish: true)
+            XCTFail("A rejected post must remain a draft")
+        } catch CaptionModerator.Rejection.spam {}
+        XCTAssertEqual(author.journal.drafts[photo.id], rejected)
+        XCTAssertFalse(author.timeline.canRead(in: author.journal))
+        let hasWriterIdentity = await author.api.hasIdentity()
+        XCTAssertFalse(hasWriterIdentity)
+        let message = rejected + " for the cat"
         try await author.save(message, for: photo, publish: false)
+        XCTAssertTrue(author.timeline.canRead(in: author.journal))
         let initial = try XCTUnwrap(author.journal.records[photo.id])
         try await reader.save("Private", for: photo, publish: false)
         reader.timeline.select(photo)
@@ -226,7 +238,7 @@ final class WorldTests: XCTestCase {
         XCTAssertNil(reader.timeline.error)
         let hasReadIdentity = await reader.api.hasIdentity()
         XCTAssertFalse(hasReadIdentity)
-        XCTAssertFalse(reader.timeline.posts.contains { $0.message == message })
+        XCTAssertFalse(reader.timeline.posts.contains { $0.message == rejected || $0.message == message })
         try await author.publish(initial)
         let published = try XCTUnwrap(author.journal.records[photo.id])
         XCTAssertEqual(published.publication?.state, .visible)
@@ -236,6 +248,8 @@ final class WorldTests: XCTestCase {
         XCTAssertFalse(reader.timeline.posts.contains { $0.id == published.publication?.post })
         await reader.loadWorld(force: true)
         let post = try XCTUnwrap(reader.timeline.posts.first { $0.id == published.publication?.post })
+        XCTAssertEqual(post.message, message)
+        XCTAssertFalse(reader.timeline.posts.contains { $0.message == rejected })
         XCTAssertTrue(author.timeline.posts.contains { $0.id == post.id && $0.mine })
         XCTAssertFalse(post.mine)
         try await reader.laugh(post)

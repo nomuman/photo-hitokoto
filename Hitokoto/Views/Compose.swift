@@ -1,5 +1,11 @@
 import SwiftUI
 
+private extension Error {
+    var blocksPublication: Bool {
+        self is CaptionModerator.Rejection || self as? Problem == .privateData
+    }
+}
+
 struct Composer: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -10,6 +16,7 @@ struct Composer: View {
     @State private var text: String
     @State private var publish = false
     @State private var errorText: String?
+    @State private var rejection: String?
     @State private var draftFailed = false
     @State private var confirmDiscard = false
     @State private var submitting = false
@@ -20,7 +27,9 @@ struct Composer: View {
         _text = State(initialValue: draft ?? "")
     }
 
-    private var disabled: Bool { text.clean.isEmpty || text.clean.count > 40 || submitting || model.working }
+    private var disabled: Bool {
+        text.clean.isEmpty || text.clean.count > 40 || submitting || model.working || (publish && rejection != nil)
+    }
 
     var body: some View {
         NavigationStack {
@@ -40,6 +49,7 @@ struct Composer: View {
                             .disabled(submitting || saved)
                             .onChange(of: text) { _, _ in
                                 saveDraft()
+                                rejection = nil
                                 if !saved { errorText = nil }
                             }
                         Divider()
@@ -56,13 +66,16 @@ struct Composer: View {
                     } else {
                         characterCount
                         audience
-                        if publish {
+                        if publish, let rejection {
+                            ErrorNote(text: rejection)
+                        } else if publish {
                             Text(L("名前は出ません。誰でも読めます。"))
                                 .font(.footnote).foregroundStyle(Color.softInk)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Button { submit() } label: {
-                            if submitting { ProgressView().tint(Color.paper) }
+                            if submitting && model.reviewing { Text(L("このiPhoneで確認中…")) }
+                            else if submitting { ProgressView().tint(Color.paper) }
                             else { Text(publish ? L("世界に公開") : L("自分だけに保存")) }
                         }
                         .disabled(disabled)
@@ -161,6 +174,7 @@ struct Composer: View {
     private func submit() {
         guard !disabled else { return }
         focused = false
+        errorText = nil
         submitting = true
         let line = text
         let share = publish
@@ -169,6 +183,8 @@ struct Composer: View {
                 try await model.save(line, for: topic, publish: share)
                 saved = true
                 dismiss()
+            } catch where error.blocksPublication {
+                rejection = error.localizedDescription
             } catch {
                 saved = model.journal.records[topic.id] != nil
                 let privateOnly = saved && model.journal.records[topic.id]?.publication == nil
@@ -184,6 +200,7 @@ struct VisibilitySheet: View {
     @Environment(\.dismiss) private var dismiss
     let topic: Topic
     @State private var errorText: String?
+    @State private var rejection: String?
     @State private var busy = false
 
     var body: some View {
@@ -195,7 +212,11 @@ struct VisibilitySheet: View {
                     Divider()
                     if let errorText { ErrorNote(text: errorText) }
                     if busy {
-                        ProgressView().frame(minHeight: 50)
+                        if model.reviewing {
+                            ProgressView(L("このiPhoneで確認中…")).frame(minHeight: 50)
+                        } else {
+                            ProgressView().frame(minHeight: 50)
+                        }
                     } else if let link = record.publication {
                         Text(status(link.state)).font(.subheadline).foregroundStyle(Color.softInk)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -210,6 +231,10 @@ struct VisibilitySheet: View {
                             Text(L("以前の共有先に残っている可能性があります。"))
                             Button(L("以前の共有を取り消す")) { run { try await model.makePrivate(record) } }
                                 .buttonStyle(Press()).accessibilityIdentifier("withdraw-legacy")
+                        } else if let rejection {
+                            ErrorNote(text: rejection)
+                            Label(record.visibility, systemImage: "lock")
+                                .font(.subheadline).foregroundStyle(Color.softInk)
                         } else {
                             Text(L("名前は出ません。誰でも読めます。")).font(.subheadline).foregroundStyle(Color.softInk)
                             Button(L("世界に公開")) { run { try await model.publish(record) } }
@@ -243,6 +268,8 @@ struct VisibilitySheet: View {
             do {
                 try await action()
                 if close { dismiss() }
+            } catch where error.blocksPublication {
+                rejection = error.localizedDescription
             } catch { errorText = error.localizedDescription }
         }
     }

@@ -13,6 +13,9 @@ final class PlayTests: XCTestCase {
     private func open(_ language: String = "ja", locale: String = "ja_JP", large: Bool = false) {
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
         app.launchEnvironment["HITOKOTO_TEST_JOURNAL"] = fixture
+        #if HITOKOTO_LOCAL_WORLD && DEBUG && targetEnvironment(simulator)
+        app.launchEnvironment["HITOKOTO_TEST_BLOCKED_CAPTION"] = "Free gift"
+        #endif
         if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"] }
         app.launch()
         XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: waitTime))
@@ -344,6 +347,80 @@ final class PlayTests: XCTestCase {
         button("all-photos")
         XCTAssertTrue(app.staticTexts[morning].waitForExistence(timeout: waitTime))
         XCTAssertFalse(app.staticTexts[evening].exists)
+    }
+
+    func testRejectedCaptionCanBeEditedOrKeptPrivateButNotRepublished() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
+        let reason = "宣伝や勧誘を含むひとことは公開できません。"
+        open()
+        enterCaption("Free gift")
+        tap(app.segmentedControls.buttons["全員に公開"])
+        button("send")
+        let error = app.staticTexts["error"]
+        XCTAssertTrue(error.waitForExistence(timeout: waitTime))
+        XCTAssertEqual(error.label, reason)
+        XCTAssertFalse(app.buttons["send"].isEnabled)
+        XCTAssertEqual(field("caption").value as? String, "Free gift")
+        picture("Review-Composer")
+        button("閉じる")
+        XCTAssertTrue(field("answer-first").waitForExistence(timeout: waitTime))
+        XCTAssertFalse(app.buttons["see-world"].exists)
+        button("write")
+        XCTAssertTrue(field("caption").waitForExistence(timeout: waitTime))
+        XCTAssertEqual(field("caption").value as? String, "Free gift")
+        button("send")
+        verifyVisibility("自分だけ")
+        button("visibility")
+        button("publish")
+        XCTAssertTrue(error.waitForExistence(timeout: waitTime))
+        XCTAssertEqual(error.label, reason)
+        XCTAssertFalse(app.buttons["publish"].exists)
+        XCTAssertTrue(app.staticTexts["自分だけ"].exists)
+        picture("Review-Saved")
+        button("閉じる")
+        verifyVisibility("自分だけ")
+        XCTAssertTrue(app.buttons["see-world"].waitForExistence(timeout: waitTime))
+    }
+
+    func testEditingRejectedCaptionReenablesPublicSubmission() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
+        open()
+        enterCaption("Free gift")
+        tap(app.segmentedControls.buttons["全員に公開"])
+        button("send")
+        let error = app.staticTexts["error"]
+        XCTAssertTrue(error.waitForExistence(timeout: waitTime))
+        tap(app.segmentedControls.buttons["自分だけ"])
+        XCTAssertTrue(app.buttons["send"].isEnabled)
+        XCTAssertFalse(error.exists)
+        tap(app.segmentedControls.buttons["全員に公開"])
+        XCTAssertFalse(app.buttons["send"].isEnabled)
+        let input = field("caption")
+        tap(input)
+        input.typeText(" for the cat")
+        XCTAssertTrue(error.waitForNonExistence(timeout: waitTime))
+        let edited = try XCTUnwrap(input.value as? String)
+        XCTAssertTrue(edited.contains("the cat"))
+        button("send")
+        verifyVisibility("公開中")
+        XCTAssertEqual(app.staticTexts["answer"].label, edited.trimmingCharacters(in: .whitespacesAndNewlines))
+        deleteAnswer()
+    }
+
+    func testContactDetailsCanOnlyBeSavedPrivately() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
+        open()
+        enterCaption("09000000000")
+        tap(app.segmentedControls.buttons["全員に公開"])
+        button("send")
+        let error = app.staticTexts["error"]
+        XCTAssertTrue(error.waitForExistence(timeout: waitTime))
+        XCTAssertFalse(app.buttons["send"].isEnabled)
+        tap(app.segmentedControls.buttons["自分だけ"])
+        XCTAssertTrue(error.waitForNonExistence(timeout: waitTime))
+        button("send")
+        verifyVisibility("自分だけ")
+        XCTAssertEqual(app.staticTexts["answer"].label, "09000000000")
     }
 
     func testReadAndReactToInternationalPosts() async throws {

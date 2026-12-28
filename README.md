@@ -18,11 +18,17 @@
 
 公開投稿には「笑った」を1回押せます。日本時間21時までに最も多く集めた投稿がその日のベストです。同票なら複数が選ばれます。0票は対象外です。旧版の招待制グループは新しい投稿先から外しました。以前に共有した一言は公開されません。
 
+## 公開前の確認
+
+「世界に公開」を押すと、iPhoneが送信前にひとことを確認します。保存済みの記録から公開するときも同じです。明らかな中傷・差別・脅し、露骨な性的表現、個人情報、宣伝や勧誘が対象です。面白さや写真との関連性は採点しません。公開を止めたときは、入力中の文章を書き直すか「自分だけ」に保存できます。
+
+連絡先や暴言などのチェックに加え、利用可能なときは[Appleの端末内モデル](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel)を使います。対応機種でAIが使えないときや判定できないときも、通常のチェックを通れば投稿できます。誤判定や見落としがあるため、公開後も「…」から通報できます。[確認の仕組みと検証方法](docs/moderation.md)に詳しく記載しています。
+
 ## 言語とプライバシー
 
 先に自分の答えを考えられるよう、どの投稿を表示するかはiPhone上で決めます。自分だけの一言、下書き、回答済みのお題一覧をサーバーに送りません。公開した投稿は、旧版アプリなどから誰でも読める公開情報です。
 
-iOS 18以降では、他の人の一言を[AppleのTranslation](https://developer.apple.com/documentation/translation/translating-text-within-your-app)で端末内翻訳します。対応する言語がインストール済みなら自動で翻訳し、「原文を表示」「翻訳を表示」で切り替えられます。追加の言語データは必要な人が「翻訳」を押したときに取得します。自分の投稿は原文のままです。言語を判定できないとき、未対応の環境、キャンセルや失敗時も原文を表示します。
+他の人の一言を[AppleのTranslation](https://developer.apple.com/documentation/translation/translating-text-within-your-app)で端末内翻訳します。対応する言語がインストール済みなら自動で翻訳し、「原文を表示」「翻訳を表示」で切り替えられます。追加の言語データは必要な人が「翻訳」を押したときに取得します。自分の投稿は原文のままです。言語を判定できないとき、未対応の環境、キャンセルや失敗時も原文を表示します。
 
 画面、アクセシビリティ用の写真説明、アプリ名は日本語、英語、韓国語、簡体字中国語、繁体字中国語、スペイン語、フランス語、ドイツ語、イタリア語、ポルトガル語、アラビア語、インドネシア語に対応しています。投稿の翻訳で使える言語の組み合わせはiPhoneに依存します。
 
@@ -33,7 +39,7 @@ iOS 18以降では、他の人の一言を[AppleのTranslation](https://develope
 
 ## 開発
 
-iOS 17以降のiPhone向けです。Swiftの外部パッケージはありません。[Hitokoto.xcodeproj](Hitokoto.xcodeproj) で Hitokoto スキームを使います。プロジェクト設定は [project.yml](project.yml) にまとめ、XcodeGenで再生成しています。ローカルで公開操作をテストする場合は [テスト用の起動手順](docs/testflight.md) を参照してください。
+開発版の対象はiOS 26以降、iPhone 15 Pro相当以上の性能を持つiPhoneです。Swiftの外部パッケージはありません。[Hitokoto.xcodeproj](Hitokoto.xcodeproj) で Hitokoto スキームを使います。プロジェクト設定は [project.yml](project.yml) にまとめ、XcodeGenで再生成しています。ローカルで公開操作をテストする場合は [テスト用の起動手順](docs/testflight.md) を参照してください。
 
 - [Blender原本](Design/Hitokoto.blend) と [制作スクリプト](Design/Icon.py)
 - [写真の制作記録](Design/Topics.md)

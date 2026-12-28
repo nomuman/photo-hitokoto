@@ -22,7 +22,9 @@ nav{display:flex;justify-content:space-between;align-items:baseline}
 <h2>みんなのひとことを読む</h2>
 <p>アプリは、このiPhoneにひとことを保存したお題の投稿を表示します。「自分だけに保存」でも読めます。朝と夕方は別々に判定します。回答済みのお題の一覧は送信しません。特定のお題の投稿を読むときは、その日付と時間帯をサーバーに送ります。</p>
 <h2>世界に公開する</h2>
-<p>「世界に公開」を押すと、ひとことの原文とお題の日付・時間帯をサーバーに送ります。投稿は誰でも読めます。名前や保存までの時間は表示しません。投稿者ごとにブロックできるように、投稿にはランダムな投稿者IDが付きます。自分やほかの人の個人情報は書かないでください。</p>
+<p>「世界に公開」を押すと、送信前にiPhoneでひとことを確認します。端末内のAIが使えるときは、個人情報や中傷、差別、脅し、露骨な性的表現、宣伝などがないかを調べます。判定のために文章を外部に送ったり、判定結果を保存したりしません。入力中や「自分だけ」に保存するときはAIに渡しません。</p>
+<p>端末で公開を止めた文章は送信しません。対応機種でAIが判定できないときも、通常のチェックを通れば投稿できます。公開するときは、ひとことの原文とお題の日付・時間帯をサーバーに送ります。</p>
+<p>投稿は誰でも読めます。名前や保存までの時間は表示しません。投稿者ごとにブロックできるように、投稿にはランダムな投稿者IDが付きます。自分やほかの人の個人情報は書かないでください。</p>
 <p>投稿を読むだけなら、一時的な認証情報を使います。ひとことの公開、「笑った」、通報のどれかを初めて使うと、ランダムな認証情報をiPhoneに保存します。</p>
 <p>投稿とお題の情報、投稿時刻、「笑った」、通報理由、識別子、認証情報のハッシュはCloudflareで処理・保存します。通信時に受け取るIPアドレスなどの接続情報は、不正な連続操作を制限するためにも使います。これらの情報を広告、行動追跡、AIの学習には使いません。</p>
 <h2>翻訳と画像の共有</h2>
@@ -47,7 +49,9 @@ nav{display:flex;justify-content:space-between;align-items:baseline}
 <h2>Reading other captions</h2>
 <p>The app shows other captions for prompts you’ve answered on this iPhone. A private save counts. Morning and evening prompts are separate. The app doesn’t send a list of the prompts you’ve answered. When you view posts for one prompt, it sends that prompt’s date and time slot to the server.</p>
 <h2>Public posts</h2>
-<p>When you choose to publish, anyone can read your original caption and see which photo it belongs to. Your name and the time you took to save stay private. A random author ID lets others block your posts. Please leave out any personal information.</p>
+<p>When you choose to publish, your iPhone checks the caption before sending it. When available, on-device AI checks for personal information, harassment, discrimination, threats, explicit sexual content and spam. The app never sends text off your device for this check or stores its result. It does not run the AI check while you type or when you save privately.</p>
+<p>Captions blocked on your iPhone are not sent. If AI cannot make a decision on a supported iPhone, you can still post after the usual checks. When posting, the app sends the original caption, photo date and time slot to the server.</p>
+<p>Anyone can read your published caption and see which photo it belongs to. Your name and the time you took to save stay private. A random author ID lets others block your posts. Please leave out any personal information.</p>
 <p>The app saves a random credential on this device when you first publish, react or report. Until then, it uses temporary credentials to read the feed. Cloudflare processes and stores original posts, prompt dates and slots, posting times, reactions, report reasons, identifiers and credential hashes. Network requests include connection details such as your IP address, also used to limit abuse. We do not use this data for ads, tracking or AI training.</p>
 <h2>Translation and sharing</h2>
 <p>Language detection and translation run on the reader’s iPhone. Captions are never sent to a translation service. You can download supported languages from Apple. Translation leaves the original intact.</p>

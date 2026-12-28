@@ -66,8 +66,12 @@ extension String {
         guard line.range(of: #"[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b\ufeff]"#, options: .regularExpression) == nil else { throw Problem.invalid }
         if forPublic {
             let canonical = line.precomposedStringWithCompatibilityMapping.lowercased()
-                .replacingOccurrences(of: #"[\s\u200c-\u200f]"#, with: "", options: .regularExpression)
-            if canonical.range(of: #"https?:|www\.|[\w.%-]+@[\w.-]+\.\w+|(?:\d[-().ー–−]*){9,}|死ね|しねよ|殺す|消えろ|[都道府県].{1,14}[市区町村].{1,12}\d"#, options: .regularExpression) != nil {
+                .replacingOccurrences(of: #"[\s\p{Cf}]"#, with: "", options: .regularExpression)
+            let contact = #"https?:|www\.|@|(?:\d[-().ー–−]*){9,}|[都道府県].{1,14}[市区町村].{1,12}\d|(?:[a-z0-9_]+\.)+(?:com|net|org|jp|io|app|dev|co|me|xyz|ru|cn)(?:$|[/?#])"#
+            let number = #"[\d〇零一二三四五六七八九十百]{1,5}"#
+            let address = "\(number)丁目\(number)番地?\(number)号"
+            let abuse = #"死ね|しねよ|殺す|消えろ|自殺しろ|ぶっ殺|自害しろ|くたばれ|(?:kill|hurt)yourself|(?:i[l’']*|iwill)killyou|去死|杀了你|殺了你|죽어라|죽여버|mátate|vamatart[eé]|vaimorrer|tötedich|tue-toi"#
+            if [contact, address, abuse].contains(where: { canonical.range(of: $0, options: .regularExpression) != nil }) {
                 throw Problem.privateData
             }
         }

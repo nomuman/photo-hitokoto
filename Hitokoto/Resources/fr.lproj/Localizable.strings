@@ -19,6 +19,12 @@
 "記録が変わりました。もう一度開いてください。" = "Cette note a changé. Rouvrez-la.";
 "処理が終わるまでお待ちください。" = "Patientez un instant.";
 "連絡先や人を傷つける言葉は公開できません。" = "Les coordonnées, les liens et les propos injurieux ne sont pas autorisés.";
+"公開にはApple Intelligence対応のiPhoneが必要です。" = "Pour publier, il faut un iPhone compatible avec Apple Intelligence.";
+"住所や連絡先などの個人情報は公開できません。" = "Vous ne pouvez pas publier d’informations personnelles comme une adresse ou des coordonnées.";
+"宣伝や勧誘を含むひとことは公開できません。" = "Les publicités et le démarchage ne sont pas autorisés.";
+"この表現では公開できません。言い換えてみてください。" = "Ce texte ne peut pas être publié en l’état. Essayez de le reformuler.";
+"このiPhoneで確認中…" = "Vérification sur cet iPhone…";
+"AIが使えるときは、公開前に個人情報や暴言、露骨な性的表現、宣伝などを確認します。判定はこのiPhone内で行います。" = "Si elle est disponible, l’IA vérifie avant la publication si le texte contient des données personnelles, des insultes, du contenu sexuellement explicite ou de la publicité. Tout se passe sur cet iPhone.";
 "識別情報を読み込めません。端末のロックを解除してお試しください。" = "Impossible de lire votre identifiant. Déverrouillez l’iPhone et réessayez.";
 "共有画像を作れませんでした。" = "Impossible de créer l’image. Vous pouvez copier la légende depuis le menu « … ».";
 "端末に保存しました。公開できたか確認してください。" = "Légende enregistrée sur cet iPhone. Pour savoir si elle a été publiée dans Monde, ouvrez la photo et touchez « Vérifier la visibilité ».";

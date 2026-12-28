@@ -91,7 +91,14 @@ private extension Notebook {
         if let fixture = ProcessInfo.processInfo.environment["HITOKOTO_TEST_JOURNAL"],
            let id = UUID(uuidString: fixture) {
             let directory = URL.applicationSupportDirectory.appending(path: "test-" + id.uuidString)
-            return Notebook(file: JournalFile(directory: directory), api: WorldAPI(account: "test-" + id.uuidString))
+            var moderator = CaptionModerator.onDevice
+            #if HITOKOTO_LOCAL_WORLD
+            if let blocked = ProcessInfo.processInfo.environment["HITOKOTO_TEST_BLOCKED_CAPTION"] {
+                moderator = CaptionModerator { caption in caption == blocked ? .block(.spam) : .uncertain }
+            }
+            #endif
+            return Notebook(file: JournalFile(directory: directory), api: WorldAPI(account: "test-" + id.uuidString),
+                            moderator: moderator)
         }
         #endif
         return Notebook()
