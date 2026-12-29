@@ -74,19 +74,45 @@ final class TopicTests: XCTestCase {
         }
     }
 
-    func testEveryImageIsDecodableAndHasMatchingDescription() throws {
-        XCTAssertEqual(Picture.deck.count, 64)
-        XCTAssertEqual(Set(Picture.deck.map(\.code)).count, 64)
-        for number in 1...64 {
-            let topic = Topic(day: (number - 1) / 2, slot: number.isMultiple(of: 2) ? .evening : .morning)
-            let url = try XCTUnwrap(topic.imageURL)
-            let image = try XCTUnwrap(UIImage(contentsOfFile: url.path()))
-            XCTAssertGreaterThanOrEqual(image.size.width, 700)
-            XCTAssertGreaterThanOrEqual(image.size.height, 520)
-            XCTAssertGreaterThan(topic.picture.description.count, 8)
-            XCTAssertEqual(topic.picture.code, Picture.deck[number - 1].code)
+    func testFirstYearPreservesOriginalScheduleAndCyclesAfterDay365() {
+        let original = [
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 19, 24, 35, 16,
+            23, 22, 13, 14, 31, 20, 17, 42, 25, 34, 43, 38, 39, 32, 21, 66,
+            45, 54, 49, 48, 41, 64, 57, 36, 27, 50, 61, 18, 51, 30, 33, 46,
+            59, 68, 47, 52, 15, 58, 63, 56, 65, 62, 71, 70, 67, 44, 69, 60
+        ]
+        let year = Topic.scheduled(at: Topic.origin, count: 730, enabled: [.morning, .evening])
+        XCTAssertEqual(year.prefix(original.count).map(\.picture.code), original)
+        XCTAssertEqual(year.last?.dayKey, "2027-12-26")
+        XCTAssertEqual(year.last?.slot, .evening)
+        XCTAssertFalse(year.contains(where: \.repeated))
+
+        let next = Topic.next(at: Topic(day: 364, slot: .evening).release)
+        XCTAssertEqual(next, Topic(day: 365, slot: .morning))
+        XCTAssertTrue(next.repeated)
+        XCTAssertEqual(next.picture.code, original[14])
+        for number in 1...730 {
+            XCTAssertNotEqual(Picture.forNumber(number).code, Picture.forNumber(number + 730).code)
         }
-        for number in 65...450 { XCTAssertNotEqual(Picture.forNumber(number).code, Picture.forNumber(number - 64).code) }
+    }
+
+    func testEveryImageIsDecodableAndHasMatchingDescription() throws {
+        XCTAssertEqual(Picture.deck.count, 730)
+        XCTAssertEqual(Set(Picture.deck.map(\.code)).count, 730)
+        var photos = Set<Data>()
+        for number in 1...730 {
+            try autoreleasepool {
+                let topic = Topic(day: (number - 1) / 2, slot: number.isMultiple(of: 2) ? .evening : .morning)
+                let url = try XCTUnwrap(topic.imageURL, topic.id)
+                let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                XCTAssertTrue(photos.insert(data).inserted, url.lastPathComponent)
+                let image = try XCTUnwrap(UIImage(data: data), url.lastPathComponent)
+                XCTAssertGreaterThanOrEqual(image.size.width, 700)
+                XCTAssertGreaterThanOrEqual(image.size.height, 520)
+                XCTAssertGreaterThan(topic.picture.description.count, 8, topic.picture.file)
+                XCTAssertEqual(topic.picture.code, Picture.deck[number - 1].code)
+            }
+        }
     }
 
     func testNotificationIdentifiersAreCanonicalAndRejectMalformedPayloads() {
@@ -125,7 +151,8 @@ final class TopicTests: XCTestCase {
     func testPhotoNotificationsDescribeThePhotoEvenWithoutAnAttachment() throws {
         let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".jpg")
         defer { try? FileManager.default.removeItem(at: url) }
-        for (topic, photo) in [(morning, true), (evening, false)] {
+        for (topic, photo) in [(morning, true), (evening, false), (Topic(day: 32, slot: .morning), false), (Topic(day: 364, slot: .evening), true)] {
+            try? FileManager.default.removeItem(at: url)
             let content = try Reminders.content(for: topic, photo: photo, temporaryFile: url)
             XCTAssertEqual(content.body, L(topic.picture.description))
             XCTAssertEqual(content.attachments.isEmpty, !photo)

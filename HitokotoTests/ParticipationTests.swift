@@ -47,7 +47,7 @@ final class ParticipationTests: XCTestCase {
     }
 
     func testOnlyCanonicalLinksReturnToTheSharedPhoto() throws {
-        for topic in [first, second, Topic(day: 32, slot: .morning)] {
+        for topic in [first, second, Topic(day: 32, slot: .morning), Topic(day: 365, slot: .morning)] {
             XCTAssertEqual(Topic(link: topic.link), topic)
             XCTAssertEqual(Topic(link: URL(string: "hitokoto://photo/" + topic.id)!), topic)
         }
@@ -59,7 +59,7 @@ final class ParticipationTests: XCTestCase {
             base + "/photo/0.19", base + "/photo/0.9?name=test", base + "/invite"
         ] { XCTAssertNil(Topic(link: try XCTUnwrap(URL(string: raw))), raw) }
         XCTAssertFalse(Topic(day: 31, slot: .evening).repeated)
-        XCTAssertTrue(Topic(day: 32, slot: .morning).repeated)
+        XCTAssertFalse(Topic(day: 32, slot: .morning).repeated)
     }
 
     @MainActor

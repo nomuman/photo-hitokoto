@@ -181,7 +181,7 @@ private struct AboutView: View {
                     .frame(minHeight: 44)
             }
             Text(L("お題")).font(.seedHeadline)
-            Text(L("写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。"))
+            Text(L("写真はAIで作った%ld枚。全員に同じ写真が1日2枚届きます。", Picture.deck.count))
             Text(L("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。"))
             Text(L("自分だけ")).font(.seedHeadline)
             Text(L("下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。"))
