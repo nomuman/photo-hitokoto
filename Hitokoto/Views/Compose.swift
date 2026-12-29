@@ -43,6 +43,7 @@ struct Composer: View {
                             .lineLimit(1...5)
                             .frame(minHeight: 44)
                             .focused($focused)
+                            .tint(Color.mainInk)
                             .accessibilityIdentifier("caption")
                             .submitLabel(.done)
                             .onSubmit { focused = false }
@@ -52,7 +53,7 @@ struct Composer: View {
                                 rejection = nil
                                 if !saved { errorText = nil }
                             }
-                        Rectangle().fill(Color.stamp).frame(height: 2)
+                        WritingRule()
                     }
                     if let errorText { ErrorNote(text: errorText) }
                     if draftFailed { ErrorNote(text: L("下書きを保存できません。閉じる前に文章をコピーしてください。")) }
@@ -63,7 +64,7 @@ struct Composer: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !type.isAccessibilitySize {
                     actions
-                        .padding(.horizontal, 20).padding(.vertical, 9)
+                        .padding(.horizontal, LayoutScale.margin).padding(.vertical, 9)
                         .background(Color.paper)
                 }
             }
@@ -108,7 +109,7 @@ struct Composer: View {
     private var actions: some View {
         VStack(spacing: 10) {
             if saved {
-                Button(L("閉じる")) { dismiss() }.buttonStyle(Press())
+                Button(L("閉じる")) { dismiss() }.buttonStyle(ActionStyle(level: .main))
             } else {
                 if text.clean.count >= CaptionLimit.characters - 10 || (publish && rejection != nil) {
                     characterCount
@@ -160,7 +161,7 @@ struct Composer: View {
             }
         }
         .font(.seedFootnote.monospacedDigit())
-        .foregroundStyle(count > CaptionLimit.characters ? Color.accentInk : Color.softInk)
+        .foregroundStyle(count > CaptionLimit.characters ? Color.warningInk : Color.softInk)
     }
 
     private var audience: some View {
@@ -176,8 +177,8 @@ struct Composer: View {
                 Image(systemName: "chevron.down").font(.caption)
             }
             .font(.seedSubheadline)
-            .foregroundStyle(Color.ink)
-            .frame(minHeight: 44)
+            .foregroundStyle(publish ? Color.secondaryInk : Color.ink)
+            .frame(minHeight: LayoutScale.control)
         }
         .accessibilityLabel(L("公開範囲"))
         .accessibilityValue(publish ? L("同じお題の投稿者") : L("自分だけ"))
@@ -193,7 +194,7 @@ struct Composer: View {
             else { Text(L("保存")).frame(minWidth: 118).accessibilityLabel(L("自分だけに保存")) }
         }
         .disabled(disabled)
-        .buttonStyle(Press())
+        .buttonStyle(ActionStyle(level: .main))
         .accessibilityIdentifier("send")
     }
 
@@ -262,12 +263,12 @@ struct VisibilitySheet: View {
                                 .accessibilityIdentifier("check-status")
                         }
                         Button(L("公開を取り消す")) { confirmingWithdrawal = true }
-                            .buttonStyle(Press()).accessibilityIdentifier("withdraw")
+                            .buttonStyle(ActionStyle(level: .withdrawal)).accessibilityIdentifier("withdraw")
                     } else {
                         if !record.deliveries.isEmpty {
                             Text(L("以前の「輪」のメンバーには、今も見える場合があります。「みんなの投稿」には載りません。"))
                             Button(L("以前の共有を取り消す")) { run { try await model.makePrivate(record) } }
-                                .buttonStyle(Press()).accessibilityIdentifier("withdraw-legacy")
+                                .buttonStyle(ActionStyle(level: .withdrawal)).accessibilityIdentifier("withdraw-legacy")
                         } else if let rejection {
                             ErrorNote(text: rejection)
                             Label(record.visibility, systemImage: "lock")
@@ -275,7 +276,7 @@ struct VisibilitySheet: View {
                         } else {
                             Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。")).font(.seedSubheadline).foregroundStyle(Color.softInk)
                             Button(L("公開する")) { run { try await model.publish(record) } }
-                                .buttonStyle(Press()).accessibilityIdentifier("publish")
+                                .buttonStyle(ActionStyle(level: .main)).accessibilityIdentifier("publish")
                         }
                     }
                 }

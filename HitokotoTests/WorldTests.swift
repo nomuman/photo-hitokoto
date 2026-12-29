@@ -1,9 +1,40 @@
 import XCTest
 import UIKit
+import SwiftUI
 @testable import Hitokoto
 
 final class WorldTests: XCTestCase {
     private let photo = Topic(day: 0, slot: .evening)
+
+    @MainActor
+    func testDesignContrastInBothAppearances() throws {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            func luminance(_ color: Color) throws -> Double {
+                let resolved = UIColor(color).resolvedColor(with: traits)
+                var r = CGFloat.zero, g = CGFloat.zero, b = CGFloat.zero, a = CGFloat.zero
+                XCTAssertTrue(resolved.getRed(&r, green: &g, blue: &b, alpha: &a))
+                XCTAssertEqual(a, 1)
+                func linear(_ component: Double) -> Double {
+                    component <= 0.04045 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
+                }
+                return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+            }
+            func ratio(_ foreground: Color, _ background: Color) throws -> Double {
+                let f = try luminance(foreground)
+                let b = try luminance(background)
+                return (max(f, b) + 0.05) / (min(f, b) + 0.05)
+            }
+            for ink in [Color.ink, .softInk, .mainInk, .secondaryInk, .tertiaryInk, .warningInk] {
+                XCTAssertGreaterThanOrEqual(try ratio(ink, .paper), 4.5, "\(ink) on \(style)")
+            }
+            for rule in [Color.mainRule, .secondaryRule] {
+                XCTAssertGreaterThanOrEqual(try ratio(rule, .paper), 3)
+            }
+            XCTAssertGreaterThanOrEqual(try ratio(.faceInk, .tertiaryFill), 4.5)
+            XCTAssertGreaterThanOrEqual(try ratio(.softInk, .surface), 4.5)
+        }
+    }
 
     @MainActor
     func testLaunchArtworkAndLocalizedNames() throws {

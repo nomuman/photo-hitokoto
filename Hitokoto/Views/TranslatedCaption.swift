@@ -112,7 +112,7 @@ private struct DeviceCaption: View {
                 }
             }
         }
-        .buttonStyle(CaptionButtonStyle())
+        .buttonStyle(ActionStyle(level: .secondary))
         .task {
             guard configuration == nil, manual == nil, reading.translation == nil,
                   let pair = CaptionLanguages(reading.original, sourceLanguage: source, targetLanguage: target)
@@ -138,16 +138,5 @@ private struct DeviceCaption: View {
     private func start(_ pair: CaptionLanguages) {
         manual = pair
         configuration = .init(source: pair.source, target: pair.target)
-    }
-}
-
-private struct CaptionButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.seedSubheadline)
-            .foregroundStyle(.secondary)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }

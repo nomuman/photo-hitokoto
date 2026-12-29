@@ -30,7 +30,7 @@ struct HitokotoApp: App {
                 .font(.seedBody)
                 .environment(model)
                 .environmentObject(reminders)
-                .tint(Color.accentInk)
+                .tint(Color.secondaryInk)
                 .onOpenURL { url in
                     if let topic = Topic(link: url) {
                         showingIntro = false
@@ -170,7 +170,7 @@ private struct RootView: View {
                             model.resumeEvent()
                             Task { await reminders.update(model.journal.notifications) }
                         }
-                    }.buttonStyle(Press())
+                    }.buttonStyle(ActionStyle(level: .main))
                 }.padding(24)
             } else {
                 TabView(selection: $model.tab) {
@@ -180,7 +180,7 @@ private struct RootView: View {
                         .tabItem { Label(L("みんなの投稿"), systemImage: "text.bubble") }.tag(Screen.world)
                     HistoryView()
                         .tabItem { Label(L("お題一覧"), systemImage: "rectangle.stack") }.tag(Screen.history)
-                }.tint(Color.ink)
+                }.tint(Color.secondaryInk)
             }
         }
         .sensoryFeedback(.success, trigger: model.successCount)

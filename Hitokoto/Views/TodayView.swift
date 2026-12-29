@@ -66,7 +66,7 @@ struct PlayView: View {
         let answers = model.journal.answers(for: topic)
         let record = answers.first { $0.id == (selectedID ?? initialRecordID) } ?? answers.first
         VStack(alignment: .leading, spacing: 0) {
-            CaptionPhoto(topic: topic).padding(.horizontal, -20)
+            CaptionPhoto(topic: topic, edgeToEdge: true).padding(.horizontal, -LayoutScale.margin)
             if let record {
                 Text(verbatim: record.text)
                     .font(.seedTitle)
@@ -82,14 +82,14 @@ struct PlayView: View {
                 Button { model.compose(topic) } label: {
                     VStack(spacing: 12) {
                         HStack {
-                            Image(systemName: "pencil.line").foregroundStyle(Color.accentInk)
+                            Image(systemName: "pencil.line").foregroundStyle(Color.mainInk)
                             Text(hasDraft ? L("下書きのつづき") : L("ひとことを書く"))
                                 .font(.seedTitle3)
                                 .multilineTextAlignment(.leading)
                             Spacer()
-                            Image(systemName: "chevron.forward").font(.subheadline).foregroundStyle(Color.accentInk)
+                            Image(systemName: "chevron.forward").font(.subheadline).foregroundStyle(Color.mainInk)
                         }
-                        Rectangle().fill(Color.stamp).frame(height: 2)
+                        WritingRule()
                     }
                     .padding(.top, compact || hasDraft ? 14 : 26)
                     .padding(.bottom, 8)
@@ -132,7 +132,7 @@ struct PlayView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ActionStyle(level: .tertiary))
                 .accessibilityIdentifier("practice-read")
                 .accessibilityAddTraits(readingExamples ? .isSelected : [])
                 if readingExamples { CaptionExamples(inJournal: true) }
@@ -147,7 +147,7 @@ struct PlayView: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(ActionStyle(level: .secondary))
                 .accessibilityIdentifier("see-world")
                 .padding(.top, compact ? 0 : 6)
             }
@@ -204,11 +204,13 @@ struct PlayView: View {
                 .labelStyle(.iconOnly).frame(width: 44, height: 44)
         }
         .disabled(model.working)
+        .tint(Color.mainInk)
         .accessibilityIdentifier("write-again")
         Button { model.share(record) } label: {
             Label(L("ひとこと付きで共有"), systemImage: "square.and.arrow.up")
                 .labelStyle(.iconOnly).frame(width: 44, height: 44)
         }
+        .tint(Color.softInk)
         .accessibilityIdentifier("share-record")
         .accessibilityHint(L("写真とひとことを1枚にして、共有先を選びます。"))
         more(record)
@@ -222,7 +224,7 @@ struct PlayView: View {
                 Image(systemName: "chevron.down").font(.caption)
             }
             .font(.seedSubheadline)
-            .foregroundStyle(model.timeline.showsPublished(record) ? Color.accentInk : Color.ink)
+            .foregroundStyle(model.timeline.showsPublished(record) ? Color.secondaryInk : Color.ink)
             .frame(minHeight: 44).contentShape(Rectangle())
         }
         .disabled(model.working)

@@ -50,6 +50,7 @@ struct ShowcaseView: View {
                         HStack {
                             TextField(L("公開名（任意・16文字まで）"), text: $pen)
                                 .autocorrectionDisabled()
+                                .tint(Color.mainInk)
                                 .textInputAutocapitalization(.never)
                                 .frame(minHeight: 44)
                                 .accessibilityIdentifier("pen")
@@ -61,13 +62,13 @@ struct ShowcaseView: View {
                         }
                         if pen.clean.count > 16 {
                             Text(L("あと%ld文字減らしてください", pen.clean.count - 16))
-                                .font(.seedFootnote).foregroundStyle(Color.accentInk)
+                                .font(.seedFootnote).foregroundStyle(Color.warningInk)
                                 .accessibilityIdentifier("name-excess")
                         }
                         Text(L("公開名は選んだ投稿にだけ表示されます。本名や連絡先は入れないでください。"))
                             .font(.seedFootnote).foregroundStyle(Color.softInk)
                             .accessibilityIdentifier("name-visibility")
-                        Divider()
+                        WritingRule()
                     }
                     if !previous.isSubset(of: selection) {
                         Text(L("代表作から外しても、投稿は公開されたままです。"))
@@ -105,9 +106,9 @@ struct ShowcaseView: View {
                         }
                     }
                     .accessibilityIdentifier("save-showcase")
-                    .buttonStyle(Press())
+                    .buttonStyle(ActionStyle(level: .main))
                     .disabled(model.working || !changed || (!selection.isEmpty && pen.clean.count > 16))
-                    .padding(.horizontal, 20).padding(.vertical, 8).background(Color.paper)
+                    .padding(.horizontal, LayoutScale.margin).padding(.vertical, 8).background(Color.paper)
                 }
             }
             .navigationTitle(L("代表作を選ぶ"))
@@ -131,7 +132,7 @@ struct ShowcaseView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3).foregroundStyle(selected ? Color.accentInk : Color.softInk)
+                    .font(.title3).foregroundStyle(selected ? Color.secondaryInk : Color.softInk)
             }.contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -241,16 +242,16 @@ struct WeeklyView: View {
                         }
                         if !ballot.voting || ballot.selected != nil {
                             if ballot.leaders.contains(choice) {
-                                Image(systemName: "rosette").accessibilityLabel(L("最多票"))
+                                Image(systemName: "rosette").foregroundStyle(Color.tertiaryInk).accessibilityLabel(L("最多票"))
                             }
                             Text(L("%ld票", choice.count))
                         }
                     }
                     .font(.seedSubheadline)
-                    .foregroundStyle(choice.mine ? Color.accentInk : Color.softInk)
+                    .foregroundStyle(choice.mine ? Color.secondaryInk : Color.softInk)
                     if choice.mine && choice.answered == true {
                         Label(L("答えが届きました"), systemImage: "bubble.left.fill")
-                            .font(.seedFootnoteBold).foregroundStyle(Color.accentInk)
+                            .font(.seedFootnoteBold).foregroundStyle(Color.tertiaryInk)
                     }
                     controls(choice, topic: topic, ballot: ballot)
                 }
@@ -263,7 +264,7 @@ struct WeeklyView: View {
         HStack {
             if ballot.voting && ballot.selected == nil {
                 Button(L("この写真に投票")) { candidate = topic }
-                    .frame(minHeight: 44).accessibilityIdentifier("vote-" + topic.id)
+                    .buttonStyle(ActionStyle(level: .secondary)).accessibilityIdentifier("vote-" + topic.id)
             } else if topic.release <= model.current {
                 let mine = model.journal.answers(for: topic)
                 let canRead = mine.contains { model.timeline.showsPublished($0) }

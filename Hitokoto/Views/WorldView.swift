@@ -139,14 +139,15 @@ struct WorldView: View {
         } else if let failure = timeline.error {
             ErrorNote(text: failure).padding(.top, 12)
             Button(L("もう一度読む")) { Task { await model.loadWorld(more: timeline.next != nil, force: true) } }
-                .frame(minHeight: 50).accessibilityIdentifier("retry-page")
+                .buttonStyle(ActionStyle(level: .secondary)).accessibilityIdentifier("retry-page")
         } else if !picks && timeline.next != nil {
             if rows.isEmpty && timeline.lockedTopics.isEmpty {
                 Text(hiddenOthers ? L("表示できる投稿はありません") : L("このページに読める投稿はありません。"))
                     .font(.seedSubheadline).foregroundStyle(Color.softInk).padding(.top, 12)
             }
             Button(L("もっと見る")) { Task { await model.loadWorld(more: true) } }
-                .frame(maxWidth: .infinity, minHeight: 54)
+                .buttonStyle(ActionStyle(level: .secondary))
+                .frame(maxWidth: .infinity, minHeight: LayoutScale.action)
                 .accessibilityIdentifier("next-page")
         } else if timeline.hasLoadedPage && (timeline.shelf != .liked || local.isEmpty) {
             if hiddenOthers && rows.allSatisfy(\.mine) {
@@ -269,7 +270,7 @@ struct WorldView: View {
         }
         lockedHint
         Button(actionTitle(topic)) { openPrompt(topic) }
-            .buttonStyle(Press())
+            .buttonStyle(ActionStyle(level: .main))
             .disabled(model.working)
             .accessibilityIdentifier("answer-world-\(topic.id)")
         SharePrompt(topic: topic)
@@ -380,7 +381,7 @@ private struct Shelves: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
                 .overlay(alignment: .bottom) {
-                    if chosen { Rectangle().fill(Color.stamp).frame(height: 2).padding(.bottom, 3) }
+                    if chosen { SelectionRule() }
                 }
         }
         .accessibilityIdentifier("shelf-" + shelf.rawValue)
@@ -399,6 +400,7 @@ private struct AnswerAction: View {
                 .font(.seedSubheadline)
                 .frame(minHeight: 44)
         }
+        .buttonStyle(ActionStyle(level: .tertiary))
         .accessibilityIdentifier("my-answer-\(topic.id)")
     }
 }
@@ -418,6 +420,7 @@ private struct PromptActions: View {
                     .font(.seedSubheadline)
                     .frame(minHeight: 44)
             }
+            .buttonStyle(ActionStyle(level: .secondary))
             .accessibilityIdentifier("more-answers-" + topic.id)
             AnswerAction(topic: topic)
         }
@@ -463,6 +466,7 @@ struct CaptionExamples: View {
                         .labelStyle(.iconOnly)
                         .font(.seedSubheadline).frame(minWidth: 44, minHeight: 44)
                 }
+                .tint(Color.softInk)
                 .accessibilityIdentifier("share-example")
                 Spacer()
                 Button {
@@ -472,11 +476,11 @@ struct CaptionExamples: View {
                         book.favoriteExamples = saved
                     }
                 } label: {
-                    Label(L("笑った"), systemImage: liked ? "face.smiling.fill" : "face.smiling")
-                        .labelStyle(.iconOnly)
-                        .font(.seedSubheadline).frame(minWidth: 44, minHeight: 44)
-                        .foregroundStyle(liked ? Color.accentInk : Color.softInk)
+                    LaughFace(active: liked)
+                        .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(L("笑った"))
                 .accessibilityIdentifier("like-example")
                 .accessibilityAddTraits(liked ? .isSelected : [])
             }
@@ -556,7 +560,7 @@ private struct WorldRow: View {
                 }
                 if post.best || post.slotBest == true {
                     Label(post.best ? L("今日のベスト") : L("この写真のベスト"), systemImage: "rosette")
-                        .font(.seedFootnoteBold).foregroundStyle(Color.accentInk)
+                        .font(.seedFootnoteBold).foregroundStyle(Color.tertiaryInk)
                 }
                 Spacer(minLength: 0)
                 if pending { ProgressView() }
@@ -592,16 +596,15 @@ private struct WorldRow: View {
     private var laugh: some View {
         Button { perform { try await model.laugh(post) } } label: {
             HStack(spacing: 6) {
-                Image(systemName: post.reacted ? "face.smiling.fill" : "face.smiling")
-                    .font(.system(size: 19))
-                    .symbolEffect(.bounce, value: post.reacted && !reduce)
+                LaughFace(active: post.reacted || (post.mine && post.laughs > 0))
+                    .animation(reduce ? nil : .spring(duration: 0.28, bounce: 0.4), value: post.reacted)
                 if post.reacted || post.mine {
                     if post.laughs > 0 { Text(verbatim: String(post.laughs)).monospacedDigit() }
                 }
             }
             .font(.seedSubheadline)
             .frame(minWidth: 44, minHeight: 44)
-            .foregroundStyle(post.reacted ? Color.accentInk : Color.softInk)
+            .foregroundStyle(Color.ink)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

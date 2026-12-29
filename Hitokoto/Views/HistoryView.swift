@@ -45,6 +45,7 @@ struct HistoryView: View {
                         Text(L("書いたもの")).tag(true)
                     }
                     .pickerStyle(.segmented)
+                    .tint(Color.secondaryInk)
                     PageMenu(hasUnread: !unread.isEmpty) {
                         if let topic = model.journal.weeklyTopic, topic.release <= model.current {
                             Button(L("選んだお題") + " · " + topic.title, systemImage: "photo.stack") { model.showWorld(topic) }
@@ -75,8 +76,11 @@ struct HistoryView: View {
                                 Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
                             }.accessibilityLabel(L("検索を消す"))
                         }
-                    }.frame(minHeight: 52)
-                    Divider()
+                    }
+                    .frame(minHeight: LayoutScale.control)
+                    .padding(.horizontal, 12)
+                    .background(Color.surface, in: RoundedRectangle(cornerRadius: LayoutScale.radius))
+                    .padding(.vertical, 4)
                 }
                 let items = topics
                 if items.isEmpty {
@@ -153,22 +157,24 @@ private struct HistoryRow: View {
                 let unanswered = record == nil && model.journal.drafts[topic.id]?.clean.isEmpty != false
                 Text(verbatim: topic.choice)
                     .accessibilityLabel(unanswered ? stamp + " · " + L("まだ書いていません") : stamp)
-                    .font(.seedCaption).foregroundStyle(Color.softInk)
+                    .font(.seedFootnoteBold).foregroundStyle(Color.softInk)
                 if let record {
                     Text(verbatim: record.text).font(.seedHeadline).lineLimit(type.isAccessibilitySize ? nil : 3)
                     HStack(spacing: 5) {
                         if hasUnread {
-                            Image(systemName: "face.smiling.fill")
-                                .foregroundStyle(Color.accentInk)
+                            LaughFace(active: true)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityAddTraits(.isImage)
                                 .accessibilityLabel(L("最初の「笑った」が届きました"))
                                 .accessibilityIdentifier("first-laugh")
                         }
-                        Text(verbatim: model.timeline.visibilityLabel(for: record))
-                            .foregroundStyle(Color.softInk)
+                        Label(model.timeline.visibilityLabel(for: record),
+                              systemImage: record.publication == nil && record.deliveries.isEmpty ? "lock" : "person.2")
+                            .foregroundStyle(model.timeline.showsPublished(record) ? Color.secondaryInk : Color.softInk)
                     }
                     .font(.seedCaption)
                 } else if let draft = model.journal.drafts[topic.id], !draft.clean.isEmpty {
-                    Text(L("下書き")).font(.seedFootnoteBold).foregroundStyle(Color.accentInk)
+                    Text(L("下書き")).font(.seedFootnoteBold).foregroundStyle(Color.mainInk)
                     Text(verbatim: draft).lineLimit(type.isAccessibilitySize ? nil : 1)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)

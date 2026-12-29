@@ -47,7 +47,7 @@ struct SettingsView: View {
                     }
                 } header: { Text(L("お題の通知")).font(.seedSubheadlineBold) } footer: {
                     if let warning = reminders.status.warning {
-                        Text(verbatim: warning).font(.seedFootnote).accessibilityIdentifier("notification-status")
+                        Text(verbatim: warning).font(.seedFootnote).foregroundStyle(Color.warningInk).accessibilityIdentifier("notification-status")
                     }
                 }
                 Section {
@@ -75,7 +75,7 @@ struct SettingsView: View {
             .font(.seedBody)
             .scrollContentBackground(.hidden)
             .background(Color.paper)
-            .tint(Color.accentInk)
+            .tint(Color.secondaryInk)
             .navigationTitle(L("設定"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { CloseButton(disabled: model.working) }
@@ -170,6 +170,9 @@ private struct BlockedList: View {
             }
         }
         .font(.seedBody)
+        .scrollContentBackground(.hidden)
+        .background(Color.paper)
+        .tint(Color.secondaryInk)
         .navigationTitle(L("ブロックと非表示"))
         .onChange(of: model.journal.blocked.isEmpty && model.journal.hidden.isEmpty) { _, empty in
             if empty { dismiss() }
@@ -199,7 +202,7 @@ private struct AboutView: View {
             Text(L("「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
             Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
             Text(L("問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。"))
-            Text(verbatim: version).font(.seedFootnote).foregroundStyle(.secondary)
+            Text(verbatim: version).font(.seedFootnote).foregroundStyle(Color.softInk)
         }
         .pageScroll()
         .navigationTitle(L("遊び方と公開範囲"))

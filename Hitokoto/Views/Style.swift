@@ -4,34 +4,113 @@ extension Color {
     static let paper = adaptive(0xFDFCF9, 0x151514)
     static let ink = adaptive(0x21201D, 0xF6F4EE)
     static let softInk = adaptive(0x686761, 0xB8B6B1)
-    static let accentInk = adaptive(0xB3321E, 0xFF9177)
-    static let stamp = adaptive(0xDA381C, 0xFF866E)
+    static let surface = adaptive(0xF1F0EB, 0x272726)
+    static let mainInk = adaptive(0xB3321E, 0xFF9177)
+    static let mainRule = adaptive(0xDA381C, 0xFF866E)
+    static let secondaryInk = adaptive(0x08688F, 0x75D1F9)
+    static let secondaryRule = adaptive(0x0879AA, 0x47BDF2)
+    static let tertiaryInk = adaptive(0x865700, 0xFFCB51)
+    static let tertiaryFill = Color(hex: 0xFFBC0E)
+    static let faceInk = Color(hex: 0x231F20)
+    static let warningInk = adaptive(0xA9183A, 0xFF92A6)
+
+    private init(hex: Int) {
+        self.init(uiColor: Self.rgb(hex))
+    }
+
+    private static func rgb(_ value: Int) -> UIColor {
+        UIColor(red: CGFloat(value >> 16) / 255, green: CGFloat(value >> 8 & 255) / 255,
+                blue: CGFloat(value & 255) / 255, alpha: 1)
+    }
 
     private static func adaptive(_ light: Int, _ dark: Int) -> Color {
-        Color(uiColor: UIColor { traits in
-            let value = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(red: CGFloat(value >> 16) / 255, green: CGFloat(value >> 8 & 255) / 255,
-                           blue: CGFloat(value & 255) / 255, alpha: 1)
-        })
+        Color(uiColor: UIColor { rgb($0.userInterfaceStyle == .dark ? dark : light) })
     }
 }
 
-struct Press: ButtonStyle {
+enum LayoutScale {
+    static let margin: CGFloat = 20
+    static let column: CGFloat = 610
+    static let control: CGFloat = 44
+    static let action: CGFloat = 54
+    static let radius: CGFloat = 12
+    static let thumbnail: CGFloat = 8
+}
+
+struct ActionStyle: ButtonStyle {
+    enum Level { case main, secondary, tertiary, withdrawal }
+    let level: Level
+
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduce
 
+    private var prominent: Bool { level == .main || level == .withdrawal }
+    private var ink: Color {
+        switch level {
+        case .main: .paper
+        case .secondary: .secondaryInk
+        case .tertiary: .softInk
+        case .withdrawal: .warningInk
+        }
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.seedHeadline)
+            .font(prominent ? .seedHeadline : level == .secondary ? .seedSubheadlineBold : .seedSubheadline)
             .multilineTextAlignment(.center)
-            .foregroundStyle(Color.paper)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Color.ink, in: RoundedRectangle(cornerRadius: 9))
-            .scaleEffect(!reduce && configuration.isPressed ? 0.985 : 1)
-            .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.40)
+            .foregroundStyle(ink)
+            .padding(.horizontal, prominent ? 16 : 0)
+            .padding(.vertical, prominent ? 12 : 0)
+            .frame(maxWidth: prominent ? .infinity : nil,
+                   minHeight: prominent ? LayoutScale.action : LayoutScale.control)
+            .background(level == .main ? Color.ink : .clear, in: RoundedRectangle(cornerRadius: LayoutScale.radius))
+            .overlay {
+                if level == .withdrawal {
+                    RoundedRectangle(cornerRadius: LayoutScale.radius).strokeBorder(Color.warningInk, lineWidth: 1.5)
+                }
+            }
+            .contentShape(Rectangle())
+            .scaleEffect(prominent && !reduce && configuration.isPressed ? 0.985 : 1)
+            .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.40)
             .animation(reduce ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+struct WritingRule: View {
+    var body: some View {
+        Capsule().fill(Color.mainRule).frame(height: 2)
+    }
+}
+
+struct SelectionRule: View {
+    var body: some View {
+        Capsule().fill(Color.secondaryRule).frame(height: 3).padding(.bottom, 3)
+    }
+}
+
+struct LaughFace: View {
+    let active: Bool
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 24
+
+    var body: some View {
+        ZStack {
+            Circle().fill(active ? Color.tertiaryFill : .clear)
+            Circle().strokeBorder(active ? Color.tertiaryInk : Color.softInk, lineWidth: size / 16)
+            Path { path in
+                for x: CGFloat in [0.23, 0.57] {
+                    path.move(to: CGPoint(x: size * x, y: size * 0.46))
+                    path.addLine(to: CGPoint(x: size * (x + 0.10), y: size * 0.35))
+                    path.addLine(to: CGPoint(x: size * (x + 0.20), y: size * 0.46))
+                }
+                path.move(to: CGPoint(x: size * 0.33, y: size * 0.63))
+                path.addQuadCurve(to: CGPoint(x: size * 0.67, y: size * 0.63),
+                                  control: CGPoint(x: size * 0.5, y: size * 0.81))
+            }
+            .stroke(active ? Color.faceInk : Color.softInk,
+                    style: StrokeStyle(lineWidth: size / 12, lineCap: .round, lineJoin: .round))
+        }
+        .frame(width: size, height: size)
+        .rotationEffect(.degrees(active ? -9 : 0))
     }
 }
 
@@ -50,7 +129,9 @@ struct PageMenu<Actions: View>: View {
                 .font(.system(size: 21))
                 .overlay(alignment: .topTrailing) {
                     if hasUnread {
-                        Circle().fill(Color.accentInk).frame(width: 8, height: 8)
+                        Circle().fill(Color.tertiaryFill)
+                            .overlay(Circle().strokeBorder(Color.tertiaryInk))
+                            .frame(width: 10, height: 10)
                             .offset(x: 3, y: -3)
                             .accessibilityHidden(true)
                     }
@@ -99,7 +180,7 @@ struct PageTitle: View {
 
 struct TopicImage: View {
     let topic: Topic
-    var radius: CGFloat = 3
+    var radius: CGFloat = LayoutScale.thumbnail
     var body: some View {
         Group {
             if let source = topic.imageURL, let image = UIImage(contentsOfFile: source.path()) {
@@ -109,7 +190,7 @@ struct TopicImage: View {
                     .accessibilityLabel(L(topic.picture.description))
                     .accessibilityValue(topic.repeated ? L("再挑戦") : "")
             } else {
-                Color.secondary.opacity(0.14).aspectRatio(4/3, contentMode: .fit)
+                Color.surface.aspectRatio(4/3, contentMode: .fit)
                     .overlay { Text(L("写真を読み込めません")) }
             }
         }
@@ -161,8 +242,8 @@ struct DateLine: View {
                     .contentShape(Rectangle())
                     .overlay(alignment: .bottom) {
                         if chosen {
-                            Rectangle().fill(Color.stamp).frame(height: 2)
-                                .matchedGeometryEffect(id: "selected", in: underline).padding(.bottom, 3)
+                            SelectionRule()
+                                .matchedGeometryEffect(id: "selected", in: underline)
                         }
                     }
                 }
@@ -179,10 +260,11 @@ struct DateLine: View {
 struct CaptionPhoto: View {
     @Environment(Notebook.self) private var model
     let topic: Topic
+    var edgeToEdge = false
 
     var body: some View {
         Button { model.page = .photo(topic) } label: {
-            TopicImage(topic: topic)
+            TopicImage(topic: topic, radius: edgeToEdge ? 0 : LayoutScale.thumbnail)
         }
         .buttonStyle(.plain)
         .accessibilityHint(L("ダブルタップで拡大"))
@@ -195,7 +277,7 @@ struct ErrorNote: View {
     var body: some View {
         Text(verbatim: text)
             .font(.seedSubheadline)
-            .foregroundStyle(Color.accentInk)
+            .foregroundStyle(Color.warningInk)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("error")
@@ -218,10 +300,10 @@ extension View {
     }
 
     func columns() -> some View {
-        padding(.horizontal, 20)
+        padding(.horizontal, LayoutScale.margin)
             .padding(.top, 12)
             .padding(.bottom, 30)
-            .frame(maxWidth: 610).frame(maxWidth: .infinity)
+            .frame(maxWidth: LayoutScale.column).frame(maxWidth: .infinity)
     }
 
     func pageScroll() -> some View {
