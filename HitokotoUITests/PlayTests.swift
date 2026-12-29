@@ -580,7 +580,22 @@ final class PlayTests: XCTestCase {
         }
     }
 
-    func testLocalizedFlagChoiceAndAudience() {
+    private func verifyButtonIsDrawn(_ button: XCUIElement, language: String) throws {
+        let image = try XCTUnwrap(button.screenshot().image.cgImage, language)
+        let width = 64, height = 24
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: width, height: height,
+                                                  bitsPerComponent: 8, bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                                                  bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        let darkest = try XCTUnwrap(pixels.min())
+        let lightest = try XCTUnwrap(pixels.max())
+        XCTAssertGreaterThan(lightest - darkest, 32, language)
+    }
+
+    func testLocalizedFlagChoiceAndAudience() throws {
         for (language, locale, audience, flag, publish) in [
             ("ja", "ja_JP", "同じお題の投稿者", "この投稿に国旗を付ける", "公開する"),
             ("en", "en_US", "Others who post", "Add a flag to this post", "Publish"),
@@ -610,6 +625,7 @@ final class PlayTests: XCTestCase {
             picture("Flag-" + language)
             show(action)
             XCTAssertEqual(action.label, publish, language)
+            try verifyButtonIsDrawn(action, language: language)
             app.terminate()
         }
     }

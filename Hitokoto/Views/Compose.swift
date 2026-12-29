@@ -165,6 +165,7 @@ struct Composer: View {
                     }
                 }
             }
+            .ignoresSafeArea(focused ? [] : .keyboard, edges: .bottom)
             .canvas()
             .navigationTitle(topic.title)
             .navigationBarTitleDisplayMode(.inline)
