@@ -319,9 +319,6 @@ struct WorldView: View {
                 Image("Print").resizable().scaledToFit().frame(maxHeight: 132).accessibilityHidden(true)
             }
             Text(emptyMessage).font(.seedHeadline).accessibilityIdentifier("empty-world")
-            if timeline.shelf == .latest && timeline.filter == nil {
-                Button(L("お題を見る")) { model.tab = .today }.frame(minHeight: 44)
-            }
         }
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)
@@ -332,10 +329,7 @@ struct WorldView: View {
         if timeline.alreadyRead != nil { return L("ほかの答えはまだありません") }
         if timeline.onlyOtherTopics { return L("このページに読める投稿はありません。") }
         switch timeline.shelf {
-        case .liked: return L("「笑った」を押した作品が並びます。")
-        case .responses: return L("あなたの作品に届いた「笑った」が並びます。")
-        case .portfolio: return L("今読める代表作はありません")
-        case .picks: return L("今はおすすめの投稿がありません")
+        case .liked, .responses, .portfolio, .picks: return L("まだありません")
         case .latest: return timeline.filter == nil ? L("まだ投稿はありません") : L("このお題には、まだほかの投稿がありません")
         }
     }
@@ -431,12 +425,8 @@ struct CaptionExamples: View {
         let key = example.key
         let liked = model.journal.favoriteExamples?.contains(key) == true
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(L("作例"))
-                Spacer()
-                Text(verbatim: "\(position + 1) / \(entries.count)").monospacedDigit()
-            }
-            .font(.seedFootnote).foregroundStyle(Color.softInk).padding(.bottom, 9)
+            Text(L("作例"))
+                .font(.seedFootnote).foregroundStyle(Color.softInk).padding(.bottom, 9)
             if !inJournal { CaptionPhoto(topic: topic) }
             Text(verbatim: example.text)
                 .font(.seedTitle3)
@@ -452,7 +442,8 @@ struct CaptionExamples: View {
                     SharePrompt(topic: topic)
                 } label: {
                     Label(L("SNSで共有"), systemImage: "square.and.arrow.up")
-                        .font(.seedSubheadline).frame(minHeight: 44)
+                        .labelStyle(.iconOnly)
+                        .font(.seedSubheadline).frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityIdentifier("share-example")
                 Spacer()
@@ -464,7 +455,8 @@ struct CaptionExamples: View {
                     }
                 } label: {
                     Label(L("笑った"), systemImage: liked ? "face.smiling.fill" : "face.smiling")
-                        .font(.seedSubheadline).frame(minHeight: 44)
+                        .labelStyle(.iconOnly)
+                        .font(.seedSubheadline).frame(minWidth: 44, minHeight: 44)
                         .foregroundStyle(liked ? Color.accentInk : Color.softInk)
                 }
                 .accessibilityIdentifier("like-example")
@@ -494,7 +486,6 @@ private struct TopicHeading: View {
                 HStack {
                     Text(verbatim: topic.title)
                     Spacer()
-                    if topic.repeated { Text(L("再挑戦")) }
                     Image(systemName: "chevron.forward").font(.caption2)
                 }
                 .font(.seedSubheadline).foregroundStyle(Color.softInk)

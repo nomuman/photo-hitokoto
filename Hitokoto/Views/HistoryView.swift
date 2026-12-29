@@ -117,26 +117,12 @@ struct HistoryView: View {
     }
 
     private var empty: some View {
-        VStack(spacing: 12) {
-            if search.clean.isEmpty {
-                Text(mineOnly ? L("まだ記録はありません") : Problem.future.localizedDescription)
-                    .foregroundStyle(Color.softInk)
-            } else {
-                Text(mineOnly ? L("「保存済み」では見つかりませんでした。") : L("見つかりませんでした"))
-                    .foregroundStyle(Color.softInk)
-            }
-            if mineOnly {
-                Button(search.clean.isEmpty ? L("すべてのお題を見る") : L("すべてのお題から探す")) { mineOnly = false }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("history-all")
-            } else if !search.clean.isEmpty {
-                Button(L("検索を消す")) { search = "" }.frame(minHeight: 44)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .tint(Color.accentInk)
-        .frame(maxWidth: .infinity)
-        .padding(.top, 48)
+        let message = mineOnly ? L("まだありません") : Problem.future.localizedDescription
+        return Text(search.clean.isEmpty ? message : L("見つかりませんでした"))
+            .foregroundStyle(Color.softInk)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 48)
     }
 }
 

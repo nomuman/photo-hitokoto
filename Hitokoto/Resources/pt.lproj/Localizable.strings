@@ -44,6 +44,7 @@
 "%ld文字、上限60文字" = "%ld de 60 caracteres";
 "下書きを保存できません。閉じる前に文章をコピーしてください。" = "Não foi possível salvar o rascunho. Copie o texto antes de fechar.";
 "公開する" = "Publicar";
+"保存" = "Salvar";
 "自分だけに保存" = "Salvar em privado";
 "下書きを破棄" = "Descartar rascunho";
 "下書きを破棄しますか？" = "Descartar o rascunho?";
@@ -60,8 +61,8 @@
 "書いたもの" = "Salvas";
 "ひとこと・日付で探す" = "Buscar texto ou data";
 "検索を消す" = "Limpar busca";
-"まだ記録はありません" = "Você ainda não salvou nenhuma legenda.";
-"見つかりませんでした" = "Nenhum resultado. Tente outra palavra ou data.";
+"まだありません" = "Nada ainda";
+"見つかりませんでした" = "Nenhum resultado";
 "下書きのつづき" = "Continuar rascunho";
 "ひとことを書く" = "Escrever legenda";
 "iPhoneの通知設定へ" = "Ajustes de notificações";
@@ -82,10 +83,9 @@
 "旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。" = "Você sairá de todos os grupos e perderá suas publicações e reações neles. Os grupos que criou serão encerrados, e as publicações de todos os membros serão excluídas. Legendas e rascunhos continuarão neste iPhone.";
 "投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。" = "Isso apaga as legendas e os rascunhos deste iPhone, suas publicações, seu portfólio, seu nome público, suas reações, votos e denúncias. As notificações vão parar. Não é possível desfazer.";
 "ブロックした人" = "Pessoas bloqueadas";
-"なし" = "Nenhuma";
 "解除" = "Desbloquear";
 "隠した投稿を再表示" = "Mostrar todas as publicações ocultas";
-"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Duas vezes por dia, todos recebem a mesma foto de um conjunto de 64 imagens geradas por IA. Você pode escrever várias legendas de até 60 caracteres cada.";
+"同じお題に何度でも書けます。1件60文字まで。" = "Você pode escrever várias legendas de até 60 caracteres cada.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Legendas e rascunhos ficam neste iPhone. O tempo desde a primeira vez que você abre a foto até salvar a legenda inclui o período em que o app ficou fechado.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Use “…” para denunciar. Para falar conosco, envie comentários pelo TestFlight.";
 "写真を読み込めません" = "Erro ao carregar a foto";
@@ -210,10 +210,8 @@
 "共有文をコピー" = "Copiar texto para compartilhar";
 "共有文をコピーしました" = "Texto copiado";
 "起動時におすすめを開く" = "Abrir em Destaques";
-"「笑った」を押した作品が並びます。" = "Aqui aparecem as publicações e os exemplos aos quais você reagiu.";
 "届いた笑い" = "Reações recebidas";
 "最初の「笑った」が届きました" = "Primeira reação a esta legenda";
-"あなたの作品に届いた「笑った」が並びます。" = "Aqui você verá suas legendas que fizeram alguém rir.";
 "この写真のベスト" = "Melhor desta foto";
 "この機能はまだ使えません。" = "Este recurso ainda não está disponível.";
 "代表作" = "Portfólio";
@@ -232,7 +230,7 @@
 "自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Só as legendas que você colocar no portfólio podem mostrar seu nome público. Só você vê quanto tempo levou para salvar.";
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Isso apaga suas publicações, seu portfólio, seu nome público, suas reações, votos e denúncias. Os bloqueios serão removidos e as publicações ocultas voltarão a aparecer. As legendas salvas e os rascunhos ficam neste iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "As risadas antes das 21h no Japão definem a melhor legenda por foto e por dia.";
-"週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Escolha uma foto para Destaques até sexta-feira às 9h (horário do Japão). Não mostramos quem votou.";
+"週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Vote em uma foto para Destaques até sexta-feira às 9h (JST).";
 "今週の投票は終わりました。" = "A votação da semana terminou.";
 "みんなが選んだお題" = "Escolha da comunidade";
 "答えが届きました" = "Já há outras publicações";
@@ -253,17 +251,13 @@
 "投稿一覧を見る" = "Ver publicações";
 "このお題には、まだほかの投稿がありません" = "Ainda não há outras legendas para esta foto";
 "設定を開く" = "Abrir ajustes";
-"お題を見る" = "Ver foto";
 "投稿の操作" = "Opções da publicação";
 "公開範囲を確認したり変更したりできます。" = "Confira ou altere quem pode ler esta legenda.";
-"「保存済み」では見つかりませんでした。" = "Nenhuma legenda salva encontrada.";
-"すべてのお題を見る" = "Ver todas as fotos";
-"すべてのお題から探す" = "Buscar em todas as fotos";
 "下書き" = "Rascunho";
 "まだ書いていません" = "Sem legenda";
 "「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。" = "“Compartilhar só a foto” inclui a imagem e o link. “Compartilhar com legenda” também inclui seu texto. Nenhuma opção muda quem pode ler a legenda aqui.";
 "「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。" = "Em Todas as fotos, você encontra rascunhos e fotos anteriores.";
-"朝と夕方は別のお題です。下書きや「自分だけに保存」では、ほかの人の投稿は読めません。" = "As fotos da manhã e da tarde contam separadamente. Com um rascunho ou com “Salvar em privado”, você não verá as outras legendas.";
+"朝と夕方は別のお題です。下書きや「自分だけ」では、ほかの人の投稿は読めません。" = "As fotos da manhã e da tarde contam separadamente. Com um rascunho ou com “Só eu”, você não verá as outras legendas.";
 "「自分だけ」に切り替えると保存できます" = "Escolha “Só eu” para salvar";
 "この投稿と、もらった「笑った」を削除します。このお題の投稿は読めなくなります。このiPhoneに保存したひとことは残ります。" = "Sua publicação e as reações recebidas serão excluídas. Você não poderá mais ler as outras legendas desta foto. A sua ficará neste iPhone.";
 "このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。" = "A legenda salva neste iPhone e a publicação serão excluídas para sempre. As imagens e os textos compartilhados em outros apps continuarão lá.";
@@ -274,5 +268,3 @@
 "匿名で代表作にする" = "Exibir sem meu nome";
 "次の作例" = "Próximo exemplo";
 "笑った作品" = "Minhas reações";
-"今読める代表作はありません" = "Não há legendas disponíveis para você neste portfólio no momento.";
-"今はおすすめの投稿がありません" = "Não há destaques no momento";

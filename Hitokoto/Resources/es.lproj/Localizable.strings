@@ -44,6 +44,7 @@
 "%ld文字、上限60文字" = "%ld de 60 caracteres";
 "下書きを保存できません。閉じる前に文章をコピーしてください。" = "El borrador no se pudo guardar. Copia el texto antes de cerrar.";
 "公開する" = "Publicar";
+"保存" = "Guardar";
 "自分だけに保存" = "Guardar en privado";
 "下書きを破棄" = "Descartar borrador";
 "下書きを破棄しますか？" = "¿Descartar el borrador?";
@@ -60,8 +61,8 @@
 "書いたもの" = "Guardados";
 "ひとこと・日付で探す" = "Buscar texto o fecha";
 "検索を消す" = "Borrar búsqueda";
-"まだ記録はありません" = "Aún no has guardado ningún texto.";
-"見つかりませんでした" = "Sin resultados. Prueba con otra palabra o fecha.";
+"まだありません" = "Aún no hay nada";
+"見つかりませんでした" = "Sin resultados";
 "下書きのつづき" = "Continuar borrador";
 "ひとことを書く" = "Escribir un pie de foto";
 "iPhoneの通知設定へ" = "Ajustes de notificaciones";
@@ -82,10 +83,9 @@
 "旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。" = "Saldrás de todos los grupos. Se borrarán tus publicaciones y reacciones en ellos. Los grupos que creaste se cerrarán y se borrarán las publicaciones de todos sus miembros. Los textos y borradores se conservarán en este iPhone.";
 "投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。" = "Se eliminarán los textos y borradores de este iPhone y tus publicaciones, selección, nombre público, reacciones, votos y denuncias. Dejarás de recibir notificaciones. Esta acción no se puede deshacer.";
 "ブロックした人" = "Personas bloqueadas";
-"なし" = "Ninguna";
 "解除" = "Desbloquear";
 "隠した投稿を再表示" = "Mostrar todas las publicaciones ocultas";
-"写真はAIで作った64枚。全員に同じ写真が1日2枚届きます。" = "Dos veces al día, todos reciben la misma foto de una colección de 64 imágenes creadas con IA. Puedes escribir varias frases de hasta 60 caracteres cada una.";
+"同じお題に何度でも書けます。1件60文字まで。" = "Puedes escribir varias frases de hasta 60 caracteres cada una.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Los textos y borradores se guardan en este iPhone. El tiempo desde que abres la foto por primera vez hasta que guardas el texto incluye el tiempo que pasas con la app cerrada.";
 "問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Denuncia una publicación en «…». Para recibir ayuda, envía comentarios por TestFlight.";
 "写真を読み込めません" = "No se pudo cargar la foto";
@@ -210,10 +210,8 @@
 "共有文をコピー" = "Copiar texto para compartir";
 "共有文をコピーしました" = "Texto copiado";
 "起動時におすすめを開く" = "Abrir en Destacados";
-"「笑った」を押した作品が並びます。" = "Aquí aparecen los textos y ejemplos a los que has reaccionado.";
 "届いた笑い" = "Reacciones recibidas";
 "最初の「笑った」が届きました" = "Primera reacción a tu texto";
-"あなたの作品に届いた「笑った」が並びます。" = "Aquí verás tus frases que hicieron reír a alguien.";
 "この写真のベスト" = "La mejor de esta foto";
 "この機能はまだ使えません。" = "Esta función aún no está disponible.";
 "代表作" = "Selección del autor";
@@ -232,7 +230,7 @@
 "自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Solo los textos de tu selección pueden llevar tu nombre público. Solo tú ves cuánto tardaste en guardarlos.";
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Se eliminarán tus publicaciones, selección, nombre público, reacciones, votos y denuncias. Se quitarán los bloqueos y se volverá a mostrar lo oculto. Tus textos guardados y borradores seguirán en este iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Las risas antes de las 21 h de Japón deciden la mejor frase de cada foto y del día.";
-"週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Elige una foto para Destacados antes del viernes a las 9:00 (hora de Japón). Nadie más verá quién votó.";
+"週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Vota por una foto para Destacados antes del viernes a las 9:00 (JST).";
 "今週の投票は終わりました。" = "La votación semanal ha terminado.";
 "みんなが選んだお題" = "Elección de la comunidad";
 "答えが届きました" = "Ya hay otros textos";
@@ -253,17 +251,13 @@
 "投稿一覧を見る" = "Ver publicaciones";
 "このお題には、まだほかの投稿がありません" = "Aún no hay otras respuestas a esta foto";
 "設定を開く" = "Abrir ajustes";
-"お題を見る" = "Ver foto";
 "投稿の操作" = "Opciones de la publicación";
 "公開範囲を確認したり変更したりできます。" = "Consulta o cambia quién puede leerlo.";
-"「保存済み」では見つかりませんでした。" = "No hay coincidencias en los textos guardados.";
-"すべてのお題を見る" = "Ver todas las fotos";
-"すべてのお題から探す" = "Buscar en todas las fotos";
 "下書き" = "Borrador";
 "まだ書いていません" = "Aún sin texto";
 "「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。" = "«Compartir solo la foto» incluye la imagen y el enlace. «Compartir con mi texto» añade lo que escribiste. Ninguna opción cambia quién puede leerlo aquí.";
 "「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。" = "En Todas las fotos puedes encontrar tus borradores y fotos anteriores.";
-"朝と夕方は別のお題です。下書きや「自分だけに保存」では、ほかの人の投稿は読めません。" = "La mañana y la tarde cuentan por separado. Con un borrador o con «Guardar en privado» no podrás leer las demás respuestas.";
+"朝と夕方は別のお題です。下書きや「自分だけ」では、ほかの人の投稿は読めません。" = "La mañana y la tarde cuentan por separado. Con un borrador o con «Solo yo» no podrás leer las demás respuestas.";
 "「自分だけ」に切り替えると保存できます" = "Elige «Solo yo» para guardar el texto";
 "この投稿と、もらった「笑った」を削除します。このお題の投稿は読めなくなります。このiPhoneに保存したひとことは残ります。" = "Se borrarán tu publicación y sus reacciones. Ya no podrás leer las demás respuestas a esta foto. Tu texto se quedará en este iPhone.";
 "このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。" = "Se eliminarán para siempre el texto guardado en este iPhone y la publicación. Las imágenes y los textos que compartiste en otras apps seguirán allí.";
@@ -274,5 +268,3 @@
 "匿名で代表作にする" = "Mostrar sin mi nombre";
 "次の作例" = "Siguiente ejemplo";
 "笑った作品" = "Mis reacciones";
-"今読める代表作はありません" = "Ahora no puedes leer ningún texto de esta selección.";
-"今はおすすめの投稿がありません" = "No hay publicaciones recomendadas por ahora";
