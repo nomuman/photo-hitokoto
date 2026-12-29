@@ -12,8 +12,11 @@ struct TopicPhoto: Sendable {
 
 struct PhotoClient: Sendable {
     static let origin = URL(string: "https://photo-hitokoto-images.nomuman625.workers.dev")!
-    static var privacyURL: URL {
-        let url = origin.appending(path: "privacy.html")
+    static var privacyURL: URL { page("privacy.html") }
+    static var supportURL: URL { page("support.html") }
+
+    private static func page(_ name: String) -> URL {
+        let url = origin.appending(path: name)
         var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         parts?.fragment = Bundle.main.preferredLocalizations.first ?? "en"
         return parts?.url ?? url

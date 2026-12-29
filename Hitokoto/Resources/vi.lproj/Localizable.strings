@@ -90,7 +90,8 @@
 "隠した投稿を再表示" = "Hiện lại mọi bài đã ẩn";
 "同じお題に何度でも書けます。1件60文字まで。" = "Bạn có thể viết nhiều chú thích cho cùng một ảnh, mỗi chú thích tối đa 60 ký tự.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Chú thích và bản nháp được lưu trên iPhone này. Thời gian tính từ lần đầu mở ảnh đến khi lưu chú thích, kể cả lúc bạn đóng ứng dụng.";
-"問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Để báo cáo bài viết, chạm vào “…”. Để được hỗ trợ, hãy gửi phản hồi qua TestFlight.";
+"投稿のルールとお問い合わせ" = "Quy tắc đăng bài và hỗ trợ";
+"投稿の「…」から通報したり、投稿者をブロックしたりできます。" = "Mở menu … trên bài viết để báo cáo hoặc chặn tác giả.";
 "写真を読み込めません" = "Không tải được ảnh";
 "ダブルタップで拡大" = "Mở ảnh lớn hơn";
 "最新のお題に戻る" = "Về ảnh mới nhất";
@@ -235,6 +236,7 @@
 "自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Bạn chỉ có thể thêm tên hiển thị vào các bài đã chọn làm bài nổi bật. Chỉ bạn thấy thời gian từ lúc mở ảnh đến khi lưu chú thích.";
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Thao tác này xóa bài viết, bài nổi bật, tên hiển thị, cảm xúc, phiếu bầu và báo cáo của bạn, đồng thời bỏ chặn và bỏ ẩn tất cả. Chú thích và bản nháp vẫn còn trên iPhone này.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Số lượt “Cười” trước 21 giờ theo giờ Nhật Bản quyết định chú thích hay nhất của từng ảnh và của cả ngày.";
+"同票の場合と主催者について" = "Bạn có thể bình chọn một lần cho mỗi bài của người khác. Nếu nhiều bài cùng được nhiều phiếu nhất, tất cả đều được chọn. Bài không có phiếu nào sẽ không được tính. Tham gia miễn phí và không có giải thưởng. OUR ENGINEERING tổ chức hoạt động này. Apple không tài trợ hay tham gia dưới bất kỳ hình thức nào.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Chọn một ảnh cho mục “Đề xuất” trước 9 giờ sáng thứ Sáu theo giờ Nhật Bản.";
 "今週の投票は終わりました。" = "Đã hết thời gian bình chọn tuần này.";
 "みんなが選んだお題" = "Ảnh được bình chọn";

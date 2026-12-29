@@ -90,7 +90,8 @@
 "隠した投稿を再表示" = "Mostrar todas as publicações ocultas";
 "同じお題に何度でも書けます。1件60文字まで。" = "Você pode escrever várias legendas de até 60 caracteres cada.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Legendas e rascunhos ficam neste iPhone. O tempo desde a primeira vez que você abre a foto até salvar a legenda inclui o período em que o app ficou fechado.";
-"問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Use “…” para denunciar. Para falar conosco, envie comentários pelo TestFlight.";
+"投稿のルールとお問い合わせ" = "Regras e suporte";
+"投稿の「…」から通報したり、投稿者をブロックしたりできます。" = "Abra o menu … de uma publicação para denunciá-la ou bloquear o autor.";
 "写真を読み込めません" = "Erro ao carregar a foto";
 "ダブルタップで拡大" = "Abre a foto ampliada";
 "最新のお題に戻る" = "Foto mais recente";
@@ -235,6 +236,7 @@
 "自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Só as legendas que você colocar no portfólio podem mostrar seu nome público. Só você vê quanto tempo levou para salvar.";
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Isso apaga suas publicações, seu portfólio, seu nome público, suas reações, votos e denúncias. Os bloqueios serão removidos e as publicações ocultas voltarão a aparecer. As legendas salvas e os rascunhos ficam neste iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "As risadas antes das 21h no Japão definem a melhor legenda por foto e por dia.";
+"同票の場合と主催者について" = "Você pode votar uma vez em cada publicação de outra pessoa. Se houver empate em primeiro lugar, todas as legendas empatadas ficam em destaque. Legendas sem votos ficam de fora. A participação é gratuita e não há prêmios. A organização é da OUR ENGINEERING. A Apple não patrocina nem participa de nenhuma forma.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Vote em uma foto para Destaques até sexta-feira às 9h (JST).";
 "今週の投票は終わりました。" = "A votação da semana terminou.";
 "みんなが選んだお題" = "Escolha da comunidade";

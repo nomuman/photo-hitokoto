@@ -9,7 +9,15 @@ build/
 *.xcresult/
 *.p8
 *.p12
+*.pem
+*.pfx
+*.key
 *.mobileprovision
+*.provisionprofile
+.asc/
+.npmrc
+*.sqlite*
+*.db
 *.blend[0-9]*
 .env*
 .dev.vars*

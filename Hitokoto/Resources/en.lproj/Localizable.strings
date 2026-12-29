@@ -90,7 +90,8 @@
 "隠した投稿を再表示" = "Unhide all posts";
 "同じお題に何度でも書けます。1件60文字まで。" = "Write as many captions as you like, up to 60 characters each.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Captions and drafts are saved on this iPhone. The time from opening a photo for the first time to saving a caption includes time with the app closed.";
-"問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Report a post under “…”. For support, send feedback in TestFlight.";
+"投稿のルールとお問い合わせ" = "Posting rules and support";
+"投稿の「…」から通報したり、投稿者をブロックしたりできます。" = "Open the … menu on a post to report it or block the author.";
 "写真を読み込めません" = "Can’t load the photo";
 "ダブルタップで拡大" = "Opens a larger view of the photo";
 "最新のお題に戻る" = "Latest photo";
@@ -235,6 +236,7 @@
 "自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "You can add a public name to just the captions you select for your showcase. Only you see how long you took to save a caption.";
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "This deletes your posts, showcase, public name, reactions, votes and reports. It also clears your blocked and hidden lists. Saved captions and drafts stay on this iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Laughs before 9 PM in Japan decide the best caption for each photo and for the whole day.";
+"同票の場合と主催者について" = "You can vote once on each post by someone else. Tied posts share first place. Posts with no votes don’t qualify. Entry is free and there are no prizes. OUR ENGINEERING runs this activity. Apple does not sponsor it or take part in any way.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Vote for one photo for Picks by Friday at 9 AM JST.";
 "今週の投票は終わりました。" = "Voting has closed for this week.";
 "みんなが選んだお題" = "Community pick";

@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { schedule, validated } from './club.mjs'
 
 const root = process.env.HITOKOTO_BASE ?? 'http://127.0.0.1:8797'
+assert.match(root, /^http:\/\/127\.0\.0\.1:\d+$/)
 const day = '2026-12-27'
 const slot = 9
 function client() {
@@ -54,6 +55,16 @@ test('only the approved invitation script can run on the public pages', async ()
 })
 
 test('private endpoints, iPhone invitation link and privacy page', async () => {
+  for (const path of ['/moderate', '/moderation', '/queue', '/status']) {
+    assert.equal((await fetch(root + path, { method: 'POST' })).status, 404)
+  }
+  const headers = { Authorization: 'Bearer ' + randomBytes(32).toString('hex'), 'Content-Type': 'application/json' }
+  for (const action of ['queue', 'suspend', 'restore', 'remove']) {
+    const res = await fetch(root + '/v3', { method: 'POST', headers, body: JSON.stringify({ action }) })
+    assert.equal(res.status, 400)
+    assert.equal(res.headers.get('Cache-Control'), 'no-store')
+    assert.deepEqual(await res.json(), { error: 'invalid' })
+  }
   assert.equal((await fetch(root + '/v1')).status, 404)
   assert.equal((await fetch(root + '/v1', {method:'POST'})).status, 401)
   const invitation = await fetch(root + '/invite')

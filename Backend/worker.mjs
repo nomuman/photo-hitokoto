@@ -1,6 +1,7 @@
-import { DurableObject } from 'cloudflare:workers'
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
 import { ClubError, initialize, operate } from './club.mjs'
 import { setupWorld, worldAction, reviewWorld } from './world.mjs'
+import { allowedAtEdge } from './rate-limit.mjs'
 import { language, promptPage } from './prompt.mjs'
 import { invitationPage, privacyPage } from './pages.mjs'
 import invitation from './invite.html'
@@ -49,7 +50,8 @@ class LimitedObject extends DurableObject {
         (input.action === 'create' && !this.allow('new:' + network, 24, now)) ||
         (input.action === 'publish' && (!this.allow('publish:' + network, 30, now) || !this.allow('write:' + credential, 8, now))) ||
         (['choose','showcase'].includes(input.action) && !this.allow('edit:' + credential, 10, now)) ||
-        (input.action === 'report' && !this.allow('report:' + network, 12, now))) {
+        (['withdraw','erase'].includes(input.action) && !this.allow('delete:' + network, 60, now)) ||
+        (input.action === 'report' && (!this.allow('report:' + network, 12, now) || !this.allow('flag:' + credential, 5, now)))) {
       return { status: 429, body: { error: 'limit' } }
     }
     try {
@@ -88,6 +90,18 @@ export class HitokotoWorld extends LimitedObject {
   }
 }
 
+export class Moderation extends WorkerEntrypoint {
+  async fetch(request) {
+    if (request.method !== 'POST') return json({ error: 'route' }, 404)
+    const decision = await request.json().catch(() => null)
+    if (!['status', 'queue', 'restore', 'remove', 'suspend'].includes(decision?.action)) {
+      return json({ error: 'invalid' }, 400)
+    }
+    const value = await this.env.WORLD.getByName('captions-v2').moderate(decision)
+    return json(value)
+  }
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
@@ -108,7 +122,8 @@ export default {
     if (!['/v1', '/v2', '/v3'].includes(pathname) || request.method !== 'POST') return json({ error: 'route' }, 404)
     const auth = request.headers.get('Authorization')
     if (!/^Bearer [0-9a-f]{64}$/.test(auth || '')) return json({ error: 'auth' }, 401)
-    if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return json({ error: 'format' }, 415)
+    if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json' ||
+        !['identity', null].includes(request.headers.get('Content-Encoding'))) return json({ error: 'format' }, 415)
     if (!request.headers.has('Content-Length') || Number(request.headers.get('Content-Length')) > 4096) return json({ error: 'size' }, 413)
     const input = await request.json().catch(() => null)
     if (!input || typeof input.action !== 'string') return json({ error: 'invalid' }, 400)
@@ -122,8 +137,7 @@ export default {
       digest((world ? 'world:' : 'device:') + auth), digest('rate:' + (request.headers.get('CF-Connecting-IP') || 'local')),
       invite ? digest('invite:' + invite) : null
     ])
-    const limit = await env.API_RATE_LIMITER.limit({ key: credential }).catch(() => null)
-    if (limit?.success === false) {
+    if (!await allowedAtEdge(env.API_RATE_LIMITER, input.action, credential, network)) {
       const response = json({ error: 'limit' }, 429)
       response.headers.set('Retry-After', '60')
       return response
@@ -135,7 +149,9 @@ export default {
         ? await env.WORLD.getByName('captions-v2').run(credential, network, input, pathname === '/v3' ? 3 : 2, country)
         : await env.CLUB.getByName('testflight-v1').run(credential, network, input, inviteHash)
       if (status === 200 && input.action === 'invite') body.invite = invite
-      return json(body, status)
+      const response = json(body, status)
+      if (status === 429) response.headers.set('Retry-After', '60')
+      return response
     } catch {
       return json({ error: 'unavailable' }, 503)
     }

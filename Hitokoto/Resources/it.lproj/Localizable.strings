@@ -90,7 +90,8 @@
 "隠した投稿を再表示" = "Mostra tutti i post nascosti";
 "同じお題に何度でも書けます。1件60文字まで。" = "Puoi scrivere più didascalie, fino a 60 caratteri ciascuna.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Le didascalie e le bozze restano su questo iPhone. Il tempo tra la prima apertura della foto e il salvataggio include anche i momenti in cui l’app è chiusa.";
-"問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Segnala un post con “…”. Per assistenza invia un commento in TestFlight.";
+"投稿のルールとお問い合わせ" = "Regole e assistenza";
+"投稿の「…」から通報したり、投稿者をブロックしたりできます。" = "Apri il menu … di un post per segnalarlo o bloccare chi lo ha scritto.";
 "写真を読み込めません" = "Foto non disponibile";
 "ダブルタップで拡大" = "Apre la foto ingrandita";
 "最新のお題に戻る" = "Ultima foto";
@@ -235,6 +236,7 @@
 "自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Puoi mostrare il nome pubblico solo sulle didascalie che metti in vetrina. Solo tu vedi il tempo trascorso prima del salvataggio.";
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Verranno eliminati i tuoi post, la vetrina, il nome pubblico, le reazioni, i voti e le segnalazioni. I blocchi verranno rimossi e i post nascosti torneranno visibili. Le didascalie salvate e le bozze resteranno su questo iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Le risate prima delle 21 in Giappone scelgono il meglio per foto e per giorno.";
+"同票の場合と主催者について" = "Puoi votare una volta per ogni post di altre persone. In caso di parità al primo posto, vengono scelte tutte le didascalie a pari merito. Quelle senza voti sono escluse. La partecipazione è gratuita e non ci sono premi. Organizza OUR ENGINEERING. Apple non sponsorizza l’iniziativa e non vi partecipa in alcun modo.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Vota una foto per «In evidenza» entro venerdì alle 9:00 (JST).";
 "今週の投票は終わりました。" = "Le votazioni della settimana sono chiuse.";
 "みんなが選んだお題" = "Scelta del pubblico";

@@ -441,6 +441,7 @@ final class PlayTests: XCTestCase {
         open()
         button("page-menu")
         button("設定")
+        XCTAssertTrue(field("support-link").waitForExistence(timeout: waitTime))
         button("遊び方と公開範囲")
         let timing = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "お題を初めて開いてから保存するまで")).firstMatch
         XCTAssertTrue(timing.waitForExistence(timeout: waitTime))
@@ -456,9 +457,14 @@ final class PlayTests: XCTestCase {
         let moderation = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "「公開する」を選んだときだけ")).firstMatch
         show(moderation)
         XCTAssertTrue(moderation.label.contains("このiPhoneで内容を確認します"))
-        let help = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "ベータフィードバックを送信")).firstMatch
+        let rules = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "賞品はありません")).firstMatch
+        show(rules)
+        XCTAssertTrue(rules.label.contains("OUR ENGINEERING"))
+        XCTAssertTrue(rules.label.contains("Apple"))
+        let help = field("about-support")
         show(help)
-        XCTAssertTrue(help.label.contains("投稿の「…」から通報"))
+        XCTAssertEqual(help.label, "投稿のルールとお問い合わせ")
+        XCTAssertTrue(app.staticTexts["投稿の「…」から通報したり、投稿者をブロックしたりできます。"].exists)
         picture("Copy-About")
     }
 

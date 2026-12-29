@@ -2,6 +2,36 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
+import { allowedAtEdge } from './rate-limit.mjs'
+
+test('edge checks credentials and separates shared writes from privacy controls', async () => {
+  const keys = []
+  const limiter = { async limit({ key }) {
+    keys.push(key)
+    return { success: key !== 'write:network' && key !== 'blocked' }
+  } }
+  const allowed = (action, user = 'user') => allowedAtEdge(limiter, action, user, 'network')
+  for (const action of ['create', 'join', 'post', 'rename', 'invite', 'publish', 'showcase', 'choose', 'laugh', 'report']) {
+    assert.equal(await allowed(action), false)
+    assert.deepEqual(keys.splice(0), ['user', 'write:network'])
+  }
+  for (const action of ['withdraw', 'erase', 'removeFlag', 'forget', 'unshare', 'revoke', 'leave', 'remove', 'close']) {
+    assert.equal(await allowed(action), true)
+    assert.deepEqual(keys.splice(0), ['user', 'delete:network'])
+  }
+  assert.equal(await allowed('status'), true)
+  assert.equal(await allowed('feed', 'blocked'), false)
+  assert.deepEqual(keys, ['user', 'blocked'])
+})
+
+test('a temporary limiter error does not discard a denial or stop the object from checking an allowed request', async () => {
+  const limiter = { async limit({ key }) {
+    if (key.startsWith('write:')) throw new Error('temporarily unavailable')
+    return { success: key === 'allowed' }
+  } }
+  assert.equal(await allowedAtEdge(limiter, 'publish', 'blocked', 'network'), false)
+  assert.equal(await allowedAtEdge(limiter, 'publish', 'allowed', 'network'), true)
+})
 
 const root = new URL(process.env.HITOKOTO_BASE ?? 'http://127.0.0.1:8797')
 const token = () => randomBytes(32).toString('hex')

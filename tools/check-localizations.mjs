@@ -46,8 +46,11 @@ for (const file of readdirSync(new URL(app, root), { recursive: true })) {
 const project = read('Hitokoto.xcodeproj/project.pbxproj')
 const invitation = read('Backend/invite.html')
 const privacy = read('Backend/public/privacy.html')
+const support = read('Backend/public/support.html')
+assert(!/TestFlight|<script\b/i.test(privacy + support))
 for (const pattern of [/<article id="([^"]+)"/g, /<a href="#([^"]+)"/g]) {
   assert.deepEqual([...privacy.matchAll(pattern)].map(m => m[1]).sort(), languages, 'privacy languages')
+  assert.deepEqual([...support.matchAll(pattern)].map(m => m[1]).sort(), languages, 'support languages')
 }
 
 for (const lang of languages) {
@@ -76,7 +79,14 @@ for (const lang of languages) {
   assert(policy.includes('<article data-preferred id="' + lang + '"'), lang + ' preferred language')
   const article = privacy.split('<article id="' + lang + '" lang="' + lang + '"')[1]?.split('</article>')[0]
   assert(article && (lang !== 'ar' || article.startsWith(' dir="rtl"')), lang + ' privacy section')
-  for (const term of ['Cloudflare', 'VPN', 'GPS', 'IP', 'TestFlight', labels.get('国旗を外す'), labels.get('保存したお題写真を削除')]) {
+  const contact = labels.get('投稿のルールとお問い合わせ')
+  const help = support.split('<article id="' + lang + '" lang="' + lang + '"')[1]?.split('</article>')[0]
+  assert(help && (lang !== 'ar' || help.startsWith(' dir="rtl"')), lang + ' support section')
+  for (const term of [name, contact, '60', '/privacy.html#' + lang, 'https://github.com/nomuman/photo-hitokoto/issues/new',
+    'https://github.com/nomuman/photo-hitokoto/security/advisories/new']) {
+    assert(help.includes(term), lang + ' support missing ' + term)
+  }
+  for (const term of ['Cloudflare', 'VPN', 'GPS', 'IP', 'support.html#' + lang, contact, labels.get('国旗を外す'), labels.get('保存したお題写真を削除')]) {
     assert(article.includes(term), lang + ' privacy missing ' + term)
   }
 }

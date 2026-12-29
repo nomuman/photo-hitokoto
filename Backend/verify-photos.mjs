@@ -21,9 +21,10 @@ function read(path, limit) {
   return readFileSync(path)
 }
 
-directory(publicDir, ['_headers', 'privacy.html', 'topics'])
+directory(publicDir, ['_headers', 'privacy.html', 'support.html', 'topics'])
 read(join(publicDir, '_headers'), 2048)
 read(join(publicDir, 'privacy.html'), 128 * 1024)
+read(join(publicDir, 'support.html'), 64 * 1024)
 directory(join(publicDir, 'topics'), ['v1'])
 directory(root, hashes.flatMap((_, index) => [String(index + 1), 'year-' + (index + 1) + '.json']))
 let bytes = 0

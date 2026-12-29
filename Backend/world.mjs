@@ -11,6 +11,7 @@ const schema = [
   'CREATE INDEX IF NOT EXISTS reactionsByWriter ON reactions(writer)',
   'CREATE TABLE IF NOT EXISTS reports (post TEXT NOT NULL REFERENCES captions(id) ON DELETE CASCADE, reporter TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE, reason TEXT NOT NULL, sent INTEGER NOT NULL, resolved INTEGER, PRIMARY KEY(post, reporter))',
   'CREATE INDEX IF NOT EXISTS reportsByWriter ON reports(reporter)',
+  'CREATE INDEX IF NOT EXISTS reportsByState ON reports(resolved,post,sent)',
   'CREATE TABLE IF NOT EXISTS pendingReviews (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS retired (credential TEXT NOT NULL, ticket TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY(credential, ticket))',
   'CREATE INDEX IF NOT EXISTS expires ON retired(until)',
@@ -68,9 +69,14 @@ function photo(input, now) {
   check(input.slot !== 18 || now >= evening, 'future')
 }
 
+const addressNumber = '[\\p{Nd}〇零一二三四五六七八九十百]{1,5}'
+const streetAddress = new RegExp(addressNumber + '丁目' + addressNumber + '番地?' + addressNumber + '号', 'u')
+
 export function publicCaption(value, max = 60) {
   const message = validated(value, max)
   const line = message.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\s]/gu, '')
+  check(!streetAddress.test(line), 'content')
+  check(!/https?:|www\.|[都道府県].{1,14}[市区町村].{1,12}\p{Nd}|死ね|しねよ|殺す|消えろ/u.test(line), 'content')
   check(!/[@＠]|(?:\p{Nd}[-().ー–−]*){9,}|(?:\w+\.)+(?:com|net|org|jp|io|app|dev|co|me|xyz|ru|cn)(?:$|[/?#])|(?:kill|hurt)yourself|(?:i[l’']*|iwill)killyou|gokillyourself|自殺しろ|ぶっ殺|自害しろ|去死|杀了你|殺了你|죽어라|죽여버|mátate|vamatart[eé]|vaimorrer|tötedich|tue-toi|くたばれ/u.test(line), 'content')
   return message
 }
@@ -370,6 +376,10 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
 }
 
 export function reviewWorld(sql, decision, now) {
+  if (decision.action === 'status') {
+    const [row] = sql.exec('SELECT EXISTS(SELECT 1 FROM pendingReviews) OR EXISTS(SELECT 1 FROM reports WHERE resolved IS NULL) AS pending').toArray()
+    return { pending: Boolean(row.pending) }
+  }
   if (decision.action === 'queue') {
     return sql.exec(
       'WITH pending AS (SELECT post,reason,sent FROM reports WHERE resolved IS NULL UNION ALL ' +

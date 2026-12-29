@@ -90,7 +90,8 @@
 "隠した投稿を再表示" = "Alle ausgeblendeten Beiträge einblenden";
 "同じお題に何度でも書けます。1件60文字まで。" = "Du kannst mehrere Beiträge mit je bis zu 60 Zeichen schreiben.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Texte und Entwürfe werden auf diesem iPhone gespeichert. Die Zeit vom ersten Öffnen des Fotos bis zum Speichern zählt auch dann weiter, wenn du die App schließt.";
-"問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Melde Beiträge über „…“. Für Hilfe sende Feedback über TestFlight.";
+"投稿のルールとお問い合わせ" = "Regeln und Hilfe";
+"投稿の「…」から通報したり、投稿者をブロックしたりできます。" = "Über … kannst du einen Beitrag melden oder die Person blockieren, die ihn verfasst hat.";
 "写真を読み込めません" = "Foto nicht verfügbar";
 "ダブルタップで拡大" = "Öffnet das Foto in Großansicht";
 "最新のお題に戻る" = "Zum neuesten Foto";
@@ -235,6 +236,7 @@
 "自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Dein Anzeigename kann nur bei deinen ausgewählten Beiträgen erscheinen. Die Zeit bis zum Speichern siehst nur du.";
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Deine Beiträge, Auswahl, dein Anzeigename, deine Reaktionen, Stimmen und Meldungen werden gelöscht. Blockierungen werden aufgehoben und Beiträge wieder eingeblendet. Gespeicherte Texte und Entwürfe bleiben auf diesem iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Lacher vor 21 Uhr in Japan entscheiden über die besten Beiträge pro Foto und Tag.";
+"同票の場合と主催者について" = "Du kannst für jeden Beitrag anderer einmal stimmen. Bei Gleichstand teilen sich alle mit den meisten Stimmen den ersten Platz. Beiträge ohne Stimmen zählen nicht. Die Teilnahme ist kostenlos, es gibt keine Preise. Veranstalter ist OUR ENGINEERING. Apple ist weder Sponsor noch anderweitig beteiligt.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Wähle ein Foto für „Tipps“ bis Freitag, 9 Uhr (JST).";
 "今週の投票は終わりました。" = "Die Abstimmung dieser Woche ist beendet.";
 "みんなが選んだお題" = "Publikumswahl";

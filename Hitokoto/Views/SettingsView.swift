@@ -73,6 +73,10 @@ struct SettingsView: View {
                         NavigationLink(L("ブロックと非表示")) { BlockedList() }
                     }
                     NavigationLink(L("遊び方と公開範囲")) { AboutView(version: version) }
+                    Link(destination: PhotoClient.supportURL) {
+                        Label(L("投稿のルールとお問い合わせ"), systemImage: "questionmark.circle")
+                    }
+                    .accessibilityIdentifier("support-link")
                     Link(destination: PhotoClient.privacyURL) {
                         HStack {
                             Text(L("プライバシー"))
@@ -284,10 +288,13 @@ private struct AboutView: View {
                 Text(L("国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。"))
                 Text(L("「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
                 Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
+                Text(L("同票の場合と主催者について"))
             }
             Divider()
             VStack(alignment: .leading, spacing: 12) {
-                Text(L("問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。"))
+                Text(L("投稿の「…」から通報したり、投稿者をブロックしたりできます。"))
+                Link(L("投稿のルールとお問い合わせ"), destination: PhotoClient.supportURL)
+                    .accessibilityIdentifier("about-support")
                 Text(verbatim: version).font(.seedFootnote).foregroundStyle(Color.softInk)
             }
         }

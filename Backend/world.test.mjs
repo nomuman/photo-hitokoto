@@ -247,18 +247,21 @@ test('one laugh per reader, cutoff applies to votes, ties survive; account erasu
 
 test('a report hides immediately, staff may restore or suspend; no public moderation route', t => {
   const send = world(t)
+  assert.deepEqual(send('review', { action: 'status' }), { pending: false })
   for (const user of ['reader','different-reader']) send(user, caption(user))
   const data = caption('お昼休みにします')
   const {post} = send('author',data)
   const report = {action:'report',post,reason:'abuse'}
   assert.throws(()=>send('reader',{...report,reason:'???'}))
   send('reader', report)
+  assert.deepEqual(send('review', { action: 'status' }), { pending: true })
   assert.ok(!send('reader',{action:'feed'}).items.some(i=>i.id===post))
   assert.equal(send('author',{action:'feed'}).items.length,0)
   assert.equal(send('author',{action:'status',ticket:data.ticket}).state,'held')
   assert.equal(send('review',{action:'queue'}).length,1)
   assert.throws(()=>send('guest',{action:'restore',post}))
   send('review',{action:'restore',post})
+  assert.deepEqual(send('review', { action: 'status' }), { pending: false })
   send('reader',report)
   assert.ok(send('reader',{action:'feed'}).items.some(i=>i.id===post))
   send('different-reader',report)
@@ -267,6 +270,16 @@ test('a report hides immediately, staff may restore or suspend; no public modera
   assert.throws(()=>send('author',caption('again',{slot:18})),/suspended/)
   send('author',{action:'withdraw',ticket:data.ticket})
   assert.equal(send('review',{action:'queue'}).length,0)
+})
+
+test('public captions and display names use the same contact and abuse rules as the app', t => {
+  const { v3 } = world(t)
+  const { post } = v3('writer', caption('一丁目の猫が宇宙に出勤'))
+  for (const message of ['桜町一丁目二番三号', '空町３丁目４番地５号', '死\u2060ね', 'ｗｗｗ．example.test']) {
+    assert.throws(() => v3('writer', caption(message)), /content/)
+    assert.throws(() => v3('writer', { action: 'showcase', works: [post], pen: message }), /content/)
+  }
+  assert.equal(v3('writer', { action: 'feed' }).items.length, 1)
 })
 
 test('original Unicode preserved without external translation; personal data and threats rejected', () => {
@@ -505,6 +518,7 @@ test('erasing the only reporter forgets the report without losing review of a he
   send.v3('author', { action: 'showcase', works: [post], pen: '小鳥' })
   send.v3('reader', { action: 'report', post, reason: 'privacy' })
   send.v3('reader', { action: 'erase' })
+  assert.deepEqual(send('review', { action: 'status' }), { pending: true })
   assert.equal(send.v3('author', { action: 'status', ticket: data.ticket }).state, 'held')
   assert.deepEqual(send.v3('guest', { action: 'feed' }).items, [])
   assert.deepEqual(send('review', { action: 'queue' }).map(row => ({ ...row })), [

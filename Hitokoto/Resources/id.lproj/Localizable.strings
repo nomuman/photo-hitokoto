@@ -90,7 +90,8 @@
 "隠した投稿を再表示" = "Tampilkan semua unggahan tersembunyi";
 "同じお題に何度でも書けます。1件60文字まで。" = "Kamu bisa menulis beberapa jawaban, masing-masing hingga 60 karakter.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Tulisan dan draf disimpan di iPhone ini. Waktu sejak foto pertama kali dibuka sampai tulisan disimpan juga mencakup saat aplikasi ditutup.";
-"問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Laporkan lewat “…”. Hubungi kami melalui umpan balik di TestFlight.";
+"投稿のルールとお問い合わせ" = "Aturan dan bantuan";
+"投稿の「…」から通報したり、投稿者をブロックしたりできます。" = "Buka menu … untuk melaporkan unggahan atau memblokir penulisnya.";
 "写真を読み込めません" = "Gagal memuat foto";
 "ダブルタップで拡大" = "Membuka foto dalam ukuran besar";
 "最新のお題に戻る" = "Foto terbaru";
@@ -235,6 +236,7 @@
 "自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Nama tampilan hanya bisa dicantumkan pada karya pilihanmu. Hanya kamu yang bisa melihat waktu yang dibutuhkan untuk menyimpan tulisan.";
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Unggahan, karya pilihan, nama tampilan, reaksi, suara, dan laporanmu akan dihapus. Blokir akan dibuka dan unggahan yang disembunyikan akan terlihat lagi. Tulisan tersimpan dan draf tetap ada di iPhone ini.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Tawa sebelum pukul 21.00 waktu Jepang menentukan tulisan terbaik per foto dan per hari.";
+"同票の場合と主催者について" = "Kamu bisa memberi satu suara untuk tiap kiriman orang lain. Jika beberapa kiriman meraih suara terbanyak yang sama, semuanya terpilih. Kiriman tanpa suara tidak dihitung. Partisipasi gratis dan tidak ada hadiah. Kegiatan ini diselenggarakan oleh OUR ENGINEERING. Apple tidak mensponsori atau terlibat dalam bentuk apa pun.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Pilih satu foto untuk Pilihan sebelum Jumat pukul 09.00 JST.";
 "今週の投票は終わりました。" = "Pemungutan suara minggu ini sudah ditutup.";
 "みんなが選んだお題" = "Pilihan bersama";

@@ -90,7 +90,8 @@
 "隠した投稿を再表示" = "Réafficher toutes les publications masquées";
 "同じお題に何度でも書けます。1件60文字まで。" = "Vous pouvez écrire plusieurs légendes de 60 caractères chacune maximum.";
 "下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。" = "Vos légendes et brouillons sont enregistrés sur cet iPhone. Le temps écoulé entre la première ouverture de la photo et l’enregistrement inclut les moments où l’app est fermée.";
-"問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。" = "Signalez un problème via « … ». Pour nous contacter, envoyez un commentaire dans TestFlight.";
+"投稿のルールとお問い合わせ" = "Règles et assistance";
+"投稿の「…」から通報したり、投稿者をブロックしたりできます。" = "Le menu … permet de signaler une publication ou de bloquer son auteur.";
 "写真を読み込めません" = "Photo indisponible";
 "ダブルタップで拡大" = "Ouvre la photo en grand";
 "最新のお題に戻る" = "Dernière photo";
@@ -235,6 +236,7 @@
 "自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Seules les légendes que vous mettez en avant peuvent porter votre nom public. Vous seul voyez le temps écoulé avant l’enregistrement.";
 "公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。" = "Vos publications, votre sélection, votre nom public, vos réactions, vos votes et vos signalements seront supprimés. Les blocages et les masquages seront levés. Vos légendes enregistrées et vos brouillons resteront sur cet iPhone.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Les rires avant 21 h au Japon déterminent la meilleure légende par photo et par jour.";
+"同票の場合と主催者について" = "Vous pouvez voter une fois par publication d’une autre personne. En cas d’égalité en tête, toutes les légendes ex æquo sont retenues. Celles sans vote sont exclues. La participation est gratuite et il n’y a aucun lot à gagner. OUR ENGINEERING organise cette activité. Apple ne la parraine pas et n’y participe d’aucune façon.";
 "週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。" = "Vote pour une photo de la Sélection avant vendredi à 9 h (JST).";
 "今週の投票は終わりました。" = "Le vote de cette semaine est clos.";
 "みんなが選んだお題" = "Choix du public";

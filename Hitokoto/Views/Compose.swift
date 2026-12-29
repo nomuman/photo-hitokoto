@@ -8,12 +8,18 @@ private extension Error {
 
 private struct PublicationInfo: View {
     var body: some View {
-        Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。"))
-            .font(.seedSubheadline)
-            .lineSpacing(2)
-            .foregroundStyle(Color.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。"))
+                .font(.seedSubheadline)
+                .lineSpacing(2)
+                .foregroundStyle(Color.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Link(L("投稿のルールとお問い合わせ"), destination: PhotoClient.supportURL)
+                .font(.seedFootnote)
+                .frame(minHeight: LayoutScale.control)
+                .accessibilityIdentifier("publication-rules")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
