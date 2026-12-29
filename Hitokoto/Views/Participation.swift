@@ -13,6 +13,7 @@ struct SharePrompt: View {
                 .font(.seedSubheadline)
                 .frame(minHeight: 44)
         }
+        .buttonStyle(ActionStyle(level: .tertiary))
         .accessibilityIdentifier("share-prompt")
     }
 }
@@ -20,6 +21,7 @@ struct SharePrompt: View {
 struct ShowcaseView: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     @State private var selection = Set<String>()
     @State private var pen = ""
     @State private var ready = false
@@ -44,18 +46,21 @@ struct ShowcaseView: View {
                 if let errorText { ErrorNote(text: errorText) }
                 if ready {
                     if !selection.isEmpty {
-                        HStack {
-                            TextField(L("公開名（任意・16文字まで）"), text: $pen)
-                                .autocorrectionDisabled()
-                                .tint(Color.mainInk)
-                                .textInputAutocapitalization(.never)
-                                .frame(minHeight: 44)
-                                .accessibilityIdentifier("pen")
-                            if (12...16).contains(pen.clean.count) {
-                                Text(verbatim: "\(pen.clean.count) / 16")
-                                    .monospacedDigit().font(.seedCaption)
-                                    .foregroundStyle(Color.softInk)
+                        VStack(spacing: 5) {
+                            HStack {
+                                TextField(L("公開名（任意・16文字まで）"), text: $pen, prompt: Text(L("公開名（任意・16文字まで）")).foregroundColor(.softInk))
+                                    .autocorrectionDisabled()
+                                    .tint(Color.mainInk)
+                                    .textInputAutocapitalization(.never)
+                                    .frame(minHeight: 44)
+                                    .accessibilityIdentifier("pen")
+                                if (12...16).contains(pen.clean.count) {
+                                    Text(verbatim: "\(pen.clean.count) / 16")
+                                        .monospacedDigit().font(.seedCaption)
+                                        .foregroundStyle(Color.softInk)
+                                }
                             }
+                            WritingRule()
                         }
                         if pen.clean.count > 16 {
                             Text(L("あと%ld文字減らしてください", pen.clean.count - 16))
@@ -65,7 +70,6 @@ struct ShowcaseView: View {
                         Text(L("公開名は選んだ投稿にだけ表示されます。本名や連絡先は入れないでください。"))
                             .font(.seedFootnote).foregroundStyle(Color.softInk)
                             .accessibilityIdentifier("name-visibility")
-                        WritingRule()
                     }
                     if !previous.isSubset(of: selection) {
                         Text(L("代表作から外しても、投稿は公開されたままです。"))
@@ -84,8 +88,10 @@ struct ShowcaseView: View {
                             pen = ""
                         }.frame(minHeight: 44)
                     }
+                    if size.isAccessibilitySize { saveButton }
                 } else if errorText != nil {
-                    Button(L("もう一度読む")) { Task { await load() } }.frame(minHeight: 44)
+                    Button(L("もう一度読む")) { Task { await load() } }
+                        .buttonStyle(ActionStyle(level: .secondary))
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -93,19 +99,9 @@ struct ShowcaseView: View {
             .disabled(model.working)
             .pageScroll()
             .safeAreaInset(edge: .bottom) {
-                if ready {
-                    Button(saveTitle) {
-                        Task {
-                            do {
-                                try await model.saveShowcase(works: selection, pen: pen)
-                                dismiss()
-                            } catch { errorText = error.localizedDescription }
-                        }
-                    }
-                    .accessibilityIdentifier("save-showcase")
-                    .buttonStyle(ActionStyle(level: .main))
-                    .disabled(model.working || !changed || (!selection.isEmpty && pen.clean.count > 16))
-                    .padding(.horizontal, LayoutScale.margin).padding(.vertical, 8).background(Color.paper)
+                if ready && !size.isAccessibilitySize {
+                    saveButton
+                        .padding(.horizontal, LayoutScale.margin).padding(.vertical, 8).background(Color.paper)
                 }
             }
             .navigationTitle(L("代表作を選ぶ"))
@@ -114,6 +110,20 @@ struct ShowcaseView: View {
             .interactiveDismissDisabled(model.working)
             .task { await load() }
         }
+    }
+
+    private var saveButton: some View {
+        Button(saveTitle) {
+            Task {
+                do {
+                    try await model.saveShowcase(works: selection, pen: pen)
+                    dismiss()
+                } catch { errorText = error.localizedDescription }
+            }
+        }
+        .accessibilityIdentifier("save-showcase")
+        .buttonStyle(ActionStyle(level: .main))
+        .disabled(model.working || !changed || (!selection.isEmpty && pen.clean.count > 16))
     }
 
     private func choice(_ record: Record, id: String) -> some View {
@@ -180,7 +190,8 @@ struct WeeklyView: View {
                         }
                     }
                 } else if errorText != nil {
-                    Button(L("もう一度読む")) { Task { await load() } }.frame(minHeight: 44)
+                    Button(L("もう一度読む")) { Task { await load() } }
+                        .buttonStyle(ActionStyle(level: .secondary))
                 } else if ballot != nil {
                     Text(Problem.future.localizedDescription)
                 } else {
@@ -258,7 +269,9 @@ struct WeeklyView: View {
     }
 
     private func controls(_ choice: WeeklyChoice, topic: Topic, ballot: WeeklyBallot) -> some View {
-        HStack {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                             : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             if ballot.voting && ballot.selected == nil {
                 Button(L("この写真に投票")) { candidate = topic }
                     .buttonStyle(ActionStyle(level: .secondary)).accessibilityIdentifier("vote-" + topic.id)
@@ -271,8 +284,8 @@ struct WeeklyView: View {
                     if canRead { model.showWorld(topic) }
                     else { model.receive(.prompt(topic)) }
                 }
-                .frame(minHeight: 44).accessibilityIdentifier("replies-" + topic.id)
-                Spacer(minLength: 8)
+                .buttonStyle(ActionStyle(level: .secondary)).accessibilityIdentifier("replies-" + topic.id)
+                if !size.isAccessibilitySize { Spacer(minLength: 0) }
                 SharePrompt(topic: topic) { sharing = $0 }
             } else {
                 Label(topic.time, systemImage: "clock")

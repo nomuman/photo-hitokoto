@@ -208,7 +208,7 @@ struct WorldView: View {
 
     private var allPhotos: some View {
         Button(L("投稿一覧を見る")) { model.showWorld(nil) }
-            .font(.seedSubheadline).frame(minHeight: 44)
+            .buttonStyle(ActionStyle(level: .secondary))
             .accessibilityIdentifier("all-photos")
     }
 
@@ -231,9 +231,11 @@ struct WorldView: View {
         if showImage {
             if model.journal.hasPublishedAnswer(for: topic) && !timeline.lockedTopics.contains(topic) {
                 CaptionPhoto(topic: topic)
-                HStack {
+                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                                      : AnyLayout(HStackLayout(spacing: 12))
+                layout {
                     AnswerAction(topic: topic)
-                    Spacer()
+                    if !type.isAccessibilitySize { Spacer(minLength: 0) }
                     SharePrompt(topic: topic)
                 }
                 Divider()
@@ -325,17 +327,22 @@ struct WorldView: View {
         VStack(spacing: 12) {
             Text(L("表示できる投稿はありません"))
                 .accessibilityIdentifier("hidden-posts")
-            Button(L("設定を開く")) { model.page = .settings }.frame(minHeight: 44)
+            Button(L("設定を開く")) { model.page = .settings }
+                .buttonStyle(ActionStyle(level: .secondary))
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.top, 24)
     }
 
+    private static let emptyArtwork = LaunchFrames()?.image(at: 17)
+
     private var empty: some View {
         VStack(spacing: 15) {
             if timeline.filter == nil && timeline.lockedTopics.isEmpty && timeline.posts.isEmpty {
-                Image("Print").resizable().scaledToFit().frame(maxHeight: 132).accessibilityHidden(true)
+                if let image = Self.emptyArtwork {
+                    Image(decorative: image, scale: 3).resizable().scaledToFit().frame(width: 108)
+                }
             }
             Text(emptyMessage).font(.seedHeadline).accessibilityIdentifier("empty-world")
         }
@@ -360,9 +367,33 @@ private struct Shelves: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 22) { buttons }.fixedSize(horizontal: true, vertical: false)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 22) { buttons }
+            Menu {
+                Picker(L("みんなの投稿"), selection: Binding(
+                    get: { model.timeline.shelf }, set: { model.showShelf($0) }
+                )) {
+                    Text(L("おすすめ")).tag(Shelf.picks)
+                    Text(L("新着")).tag(Shelf.latest)
+                    Text(L("笑った作品")).tag(Shelf.liked)
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(currentTitle)
+                    Image(systemName: "chevron.down").font(.caption)
+                }
+                .font(.seedSubheadlineBold)
+                .foregroundStyle(Color.ink)
+                .frame(minHeight: LayoutScale.control)
+                .overlay(alignment: .bottom) { SelectionRule() }
             }
+            .accessibilityIdentifier("shelf-menu")
+        }
+    }
+
+    private var currentTitle: String {
+        switch model.timeline.shelf {
+        case .latest: L("新着")
+        case .liked: L("笑った作品")
+        default: L("おすすめ")
         }
     }
 
@@ -486,8 +517,8 @@ struct CaptionExamples: View {
             if entries.count > 1 {
                 if inJournal {
                     Button(L("次の作例")) { index = (position + 1) % entries.count }
-                        .font(.seedSubheadline)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .buttonStyle(ActionStyle(level: .secondary))
+                        .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("next-example")
                 } else {
                     PromptActions(topic: topic, isExample: true) { index = (position + 1) % entries.count }
@@ -516,6 +547,12 @@ private struct TopicHeading: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("filter-\(topic.id)")
         .accessibilityHint(L("このお題の投稿を見る"))
+    }
+}
+
+private struct ReactionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.65 : 1)
     }
 }
 
@@ -549,8 +586,10 @@ private struct WorldRow: View {
                         if let pen = post.pen { Text(verbatim: pen) }
                         Text(L("代表作"))
                         Image(systemName: "chevron.forward").font(.caption2)
-                    }.font(.seedSubheadline).frame(minHeight: 44)
-                }.accessibilityIdentifier("artist-" + post.id)
+                    }
+                }
+                .buttonStyle(ActionStyle(level: .secondary))
+                .accessibilityIdentifier("artist-" + post.id)
             }
             if let errorText { ErrorNote(text: errorText).padding(.top, 8) }
             HStack(spacing: 12) {
@@ -606,7 +645,7 @@ private struct WorldRow: View {
             .foregroundStyle(Color.ink)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ReactionStyle())
         .disabled(post.mine || model.working || post.reacted)
         .accessibilityLabel(post.reacted || post.mine ? L("笑った") + " " + String(post.laughs) : L("笑った"))
         .accessibilityAddTraits(post.reacted ? .isSelected : [])
@@ -626,6 +665,7 @@ private struct WorldRow: View {
             }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 18, weight: .medium))
+                .foregroundStyle(Color.softInk)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .disabled(model.working)

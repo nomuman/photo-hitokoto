@@ -69,7 +69,7 @@ struct HistoryView: View {
                 if (Topic.latest(at: model.current)?.number ?? 0) > 6 || !search.isEmpty {
                     HStack {
                         Image(systemName: "magnifyingglass").foregroundStyle(Color.softInk)
-                        TextField(L("ひとこと・日付で探す"), text: $search)
+                        TextField(L("ひとこと・日付で探す"), text: $search, prompt: Text(L("ひとこと・日付で探す")).foregroundColor(.softInk))
                             .submitLabel(.search).accessibilityIdentifier("search")
                         if !search.isEmpty {
                             Button { search = "" } label: {
@@ -160,6 +160,7 @@ private struct HistoryRow: View {
                     .font(.seedFootnoteBold).foregroundStyle(Color.softInk)
                 if let record {
                     Text(verbatim: record.text).font(.seedHeadline).lineLimit(type.isAccessibilitySize ? nil : 3)
+                        .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 5) {
                         if hasUnread {
                             LaughFace(active: true)
@@ -176,6 +177,7 @@ private struct HistoryRow: View {
                 } else if let draft = model.journal.drafts[topic.id], !draft.clean.isEmpty {
                     Text(L("下書き")).font(.seedFootnoteBold).foregroundStyle(Color.mainInk)
                     Text(verbatim: draft).lineLimit(type.isAccessibilitySize ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if !type.isAccessibilitySize {

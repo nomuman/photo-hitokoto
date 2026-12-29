@@ -211,7 +211,7 @@ private struct AboutView: View {
         VStack(alignment: .leading, spacing: 16) {
             if #available(iOS 18, *) {
                 NavigationLink(L("翻訳の例")) { SampleViewContent() }
-                    .frame(minHeight: 44)
+                    .buttonStyle(ActionStyle(level: .secondary))
             }
             Text(L("お題")).font(.seedHeadline)
             Text(L("同じお題に何度でも書けます。1件60文字まで。"))

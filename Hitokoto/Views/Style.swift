@@ -200,11 +200,12 @@ struct TopicImage: View {
                         if failed == topic.id {
                             ViewThatFits {
                                 VStack(spacing: 8) {
-                                    Text(L("写真を読み込めません")).font(.seedSubheadline)
+                                    Text(L("写真を読み込めません")).font(.seedSubheadline).foregroundStyle(Color.ink)
                                     Label(L("読み直す"), systemImage: "arrow.clockwise").font(.seedSubheadlineBold)
                                 }.fixedSize()
                                 Image(systemName: "arrow.clockwise")
                             }
+                            .foregroundStyle(Color.secondaryInk)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .contentShape(Rectangle())
                             .onTapGesture { attempt += 1 }
