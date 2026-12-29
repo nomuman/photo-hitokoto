@@ -2,7 +2,7 @@
 
 写真にひとこと添えて、同じお題で遊ぶ人と答えを読み合うiPhoneの大喜利アプリです。
 
-[TestFlight 0.3.0（6）](docs/testflight-6.md)では、写真と入力に集中できるよう、お題画面や設定の表示を減らしました。保存したひとことや下書きを引き継ぐには、アプリを削除せずにTestFlightからアップデートしてください。
+[TestFlight 0.3.0（7）](docs/testflight-7.md)では、365日分のお題写真を同梱し、お題画面や設定の表示を減らしました。保存したひとことや下書きを引き継ぐには、アプリを削除せずにTestFlightからアップデートしてください。
 
 | やりたいこと | 操作 |
 | --- | --- |
@@ -40,7 +40,7 @@
 画面、アクセシビリティ用の写真説明、アプリ名は日本語、英語、韓国語、簡体字中国語、繁体字中国語、スペイン語、フランス語、ドイツ語、イタリア語、ポルトガル語、アラビア語、インドネシア語に対応しています。投稿の翻訳で使える言語の組み合わせはiPhoneに依存します。
 
 - [この版のデータの扱い](Backend/privacy.html)・[サーバー上の説明](https://photo-hitokoto.nomuman625.workers.dev/privacy)
-- [TestFlight 0.3.0（6）の配信記録](docs/testflight-6.md)・[ビルド4の記録](docs/testflight-4.md)・[ビルド3の記録](docs/testflight-3.md)・[ビルド2の記録](docs/testflight.md)
+- [TestFlight 0.3.0（7）の配信記録](docs/testflight-7.md)・[ビルド6の記録](docs/testflight-6.md)・[ビルド4の記録](docs/testflight-4.md)・[ビルド3の記録](docs/testflight-3.md)・[ビルド2の記録](docs/testflight.md)
 - [追加機能の検証手順と結果](docs/participation-qa.md)
 - [画面の文言を見直した理由と点検結果](docs/ui-copy.md)
 - [バックエンドと無料枠の見積もり](Backend/README.md)
