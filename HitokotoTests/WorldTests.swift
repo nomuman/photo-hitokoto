@@ -7,9 +7,15 @@ final class WorldTests: XCTestCase {
 
     @MainActor
     func testLaunchArtworkAndLocalizedNames() throws {
-        let atlas = try XCTUnwrap(UIImage(named: "LaunchFrames")?.cgImage)
-        XCTAssertEqual(atlas.width, 5 * 320)
-        XCTAssertEqual(atlas.height, 4 * 320)
+        let frames = try XCTUnwrap(LaunchFrames())
+        XCTAssertEqual(LaunchFrames.count, 30)
+        for index in 0..<LaunchFrames.count {
+            let frame = try XCTUnwrap(frames.image(at: index))
+            XCTAssertEqual(frame.width, 384)
+            XCTAssertEqual(frame.height, 384)
+            XCTAssertTrue([CGImageAlphaInfo.premultipliedFirst, .premultipliedLast, .first, .last].contains(frame.alphaInfo))
+        }
+        XCTAssertNil(frames.image(at: LaunchFrames.count))
         for (brand, title) in [(Brand.ja, "写真でひとこと"), (.en, "Caption This!")] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: brand.rawValue.lowercased(), ofType: "lproj"))
             let localized = try XCTUnwrap(Bundle(path: path))

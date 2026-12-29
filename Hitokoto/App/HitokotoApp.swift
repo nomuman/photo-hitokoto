@@ -75,48 +75,80 @@ enum Brand: String {
     }
 }
 
+struct LaunchFrames {
+    static let count = 30
+    private static let columns = 6
+    private static let size = 384
+    private let sheet: CGImage
+
+    init?() {
+        guard let asset = NSDataAsset(name: "LaunchFrames"),
+              let image = UIImage(data: asset.data)?.cgImage,
+              image.width == Self.columns * Self.size,
+              image.height == Self.count / Self.columns * Self.size else { return nil }
+        sheet = image
+    }
+
+    func image(at index: Int) -> CGImage? {
+        guard (0..<Self.count).contains(index) else { return nil }
+        return sheet.cropping(to: CGRect(
+            x: index % Self.columns * Self.size, y: index / Self.columns * Self.size,
+            width: Self.size, height: Self.size
+        ))
+    }
+}
+
 private struct LaunchIntro: View {
     @Environment(\.scenePhase) private var phase
-    @State private var frame = 0
-    @State private var fading = false
+    @State private var frame: CGImage?
+    @State private var index = 0
     let finish: () -> Void
+
+    private var nameProgress: Double {
+        let remaining = min(1, max(0, Double(11 - index) / 7))
+        return 1 - remaining * remaining
+    }
 
     var body: some View {
         ZStack {
             Color.paper.ignoresSafeArea()
-            VStack(spacing: 22) {
-                Image("LaunchFrames").resizable()
-                    .frame(width: 500, height: 400)
-                    .offset(x: -100 * CGFloat(frame % 5), y: -100 * CGFloat(frame / 5))
-                    .frame(width: 100, height: 100, alignment: .topLeading)
-                    .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
-                    .environment(\.layoutDirection, .leftToRight)
-                if let brand = Brand.current {
-                    Image("Wordmark" + brand.rawValue)
-                        .resizable().scaledToFit().frame(width: 228)
-                } else {
-                    Text(verbatim: L("写真でひとこと")).font(.seedTitle2)
-                        .multilineTextAlignment(.center).padding(.horizontal)
+            VStack(spacing: 8) {
+                if let frame {
+                    Image(decorative: frame, scale: 2)
+                        .resizable().frame(width: 176, height: 176)
+                        .shadow(color: .black.opacity(0.16), radius: 7, y: 8)
                 }
+                Group {
+                    if let brand = Brand.current {
+                        Image("Wordmark" + brand.rawValue)
+                            .resizable().scaledToFit().frame(width: 228)
+                    } else {
+                        Text(verbatim: L("写真でひとこと")).font(.seedTitle2)
+                            .multilineTextAlignment(.center).padding(.horizontal)
+                    }
+                }
+                .offset(y: 11 * (1 - nameProgress))
+                .opacity(nameProgress)
             }
         }
         .accessibilityHidden(true)
         .onTapGesture(perform: finish)
-        .opacity(fading ? 0 : 1)
+        .compositingGroup()
+        .opacity(min(1, Double(LaunchFrames.count - index) / 6))
         .task(id: phase) {
             guard phase == .active else { return }
             defer { finish() }
+            guard let frames = LaunchFrames() else { return }
+            frame = frames.image(at: 0)
             let clock = ContinuousClock()
             let start = clock.now
             do {
-                for index in 1..<20 {
-                    try await clock.sleep(until: start + .seconds(Double(index) / 30))
-                    frame = index
-                    if index == 16 {
-                        withAnimation(.easeOut(duration: 0.14)) { fading = true }
-                    }
+                for next in 1..<LaunchFrames.count {
+                    try await clock.sleep(until: start + .seconds(Double(next) / 30))
+                    index = next
+                    frame = frames.image(at: next)
                 }
-                try await clock.sleep(until: start + .milliseconds(680))
+                try await clock.sleep(until: start + .seconds(1))
             } catch { return }
         }
     }

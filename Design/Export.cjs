@@ -7,15 +7,15 @@ const destination = process.argv[2] || 'BrandAssets'
 
 async function exportBrand() {
   fs.mkdirSync(destination, { recursive: true })
-  const frames = Array.from({ length: 20 }, (_, index) => ({
+  const frames = Array.from({ length: 30 }, (_, index) => ({
     input: path.join('frames', String(index).padStart(2, '0') + '.png'),
-    left: (index % 5) * 320,
-    top: Math.floor(index / 5) * 320,
+    left: (index % 6) * 384,
+    top: Math.floor(index / 6) * 384,
   }))
-  await sharp({ create: { width: 1600, height: 1280, channels: 3, background: '#ffffff' } })
+  await sharp({ create: { width: 2304, height: 1920, channels: 4, background: '#00000000' } })
     .composite(frames)
-    .jpeg({ quality: 94, chromaSubsampling: '4:4:4' })
-    .toFile(path.join(destination, 'LaunchFrames.jpg'))
+    .webp({ quality: 92, alphaQuality: 100, smartSubsample: true })
+    .toFile(path.join(destination, 'LaunchFrames.webp'))
   for (const lang of ['ja', 'en']) {
     const suffix = lang.toUpperCase()
     for (const [key, name, width] of [

@@ -28,38 +28,30 @@ ${holes ? `<defs><mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="12
 <circle cx="61.5" cy="34" r="9.3" fill="${sun}"/></g>`
 }
 function letters(ink, accent, lang, small) {
-  const to = 'M28 14Q29 28 40 47M79 33C55 39 15 51 18 73C20 90 53 91 80 85'
+  const to = 'M28 14Q29 28 39 45M79 33C55 39 15 51 18 73C20 90 53 91 80 85'
   const p = (x, d, w, c = ink, transform = '') =>
     `<path transform="translate(${x}) ${transform}" d="${d}" stroke="${c}" stroke-width="${w}"/>`
   const dot = (x, y, r, c = ink) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
+  const kana = small ? 15.1 : 13.8
+  const eye = small
+    ? 'M23 21.3H77Q87.2 21.3 87.2 31V58Q87.2 67.7 77 67.7H23Q12.8 67.7 12.8 58V31Q12.8 21.3 23 21.3ZM25.2 28.6H74.8V60.4H25.2Z'
+    : 'M23 20.8H77Q87.2 20.8 87.2 31V58Q87.2 68.2 77 68.2H23Q12.8 68.2 12.8 58V31Q12.8 20.8 23 20.8ZM25.2 29.2H74.8V59.8H25.2Z'
   const ja = [
-    p(
-      0,
-      'M9 26V17Q9 10 16 10H84Q91 10 91 17V26M34 25Q32 36 26 51H68Q78 51 76 62L73 78Q71 95 48 90M33 33H71M8 70H92',
-      11.6,
-    ),
-    p(108, 'M11 12H89M50 4V24', 10),
-    p(
-      108,
-      small
-        ? 'M24 25H76Q81 25 81 30V59Q81 64 76 64H24Q19 64 19 59V30Q19 25 24 25Z'
-        : 'M24 25H76Q81 25 81 30V60Q81 65 76 65H24Q19 65 19 60V30Q19 25 24 25Z',
-      small ? 7.2 : 8.1,
-    ),
-    p(108, small ? 'M21 38H79M21 51H79' : 'M21 38.3H79M21 51.7H79', small ? 5.7 : 6.8),
-    p(
-      108,
-      small
-        ? 'M8 79H92M35 86Q24 93 10 95M65 86Q76 92 90 95'
-        : 'M8 77.5H92M35 85Q24 92 10 94M65 85Q76 91 90 94',
-      9.7,
-    ),
-    p(213, 'M9 22L82 18C38 30 21 85 72 88', 16.2, accent, 'rotate(-4 50 50)'),
-    p(213, 'M71 47L77 57M88 40L94 50', 9.6, accent, 'rotate(-4 50 50)'),
-    p(317, 'M8 26Q23 26 35 21C-10 104 92 116 76 19Q82 34 96 45', 16.6),
-    p(420, to, 16.6),
-    p(513, 'M19 23Q43 19 75 23L61 34M18 62C4 88 43 93 81 85', 16.6),
-    p(604, to, 16.6),
+    p(0, 'M10 26V17Q10 10 17 10H83Q90 10 90 17V26', 13.2),
+    p(0, 'M35 26Q33 37 27 51H67Q78 51 76 62L73 78Q71 95 47 90', 13.2),
+    p(0, 'M34 34H70M9 70H91', 12.7),
+    p(110, 'M12 11H88', 11),
+    p(110, 'M50 4V23', 12.4),
+    `<path transform="translate(110)" fill="${ink}" fill-rule="evenodd" d="${eye}"/>`,
+    p(110, 'M20 38H80M20 51H80', small ? 6.0 : 7.1),
+    p(110, 'M9 78.5H91', 10.9),
+    p(110, 'M35 86Q24 93 12 94M65 86Q76 92 88 94', 11.8),
+    p(214, 'M9 22L82 18C38 30 21 85 72 88', kana, accent, 'rotate(-4 50 50)'),
+    p(214, 'M71 47L77 57M88 40L94 50', 9.6, accent, 'rotate(-4 50 50)'),
+    p(316, 'M8 26Q23 26 35 21C-10 104 92 116 76 19Q82 34 96 45', kana),
+    p(416, to, kana),
+    p(507, 'M19 23Q43 19 75 23L61 34M18 62C4 88 43 93 81 85', kana),
+    p(596, to, kana),
   ]
   const en = [
     p(0, 'M68 24C47 3 10 14 10 49C10 83 46 96 69 74', 16.5),
@@ -89,7 +81,7 @@ for (const [name, palette] of Object.entries(swatches)) {
   save('svg/mark-' + name, 128, 128, mark(palette), '写真でひとこと / Caption This!')
   for (const lang of ['en', 'ja']) {
     const title = lang === 'ja' ? '写真でひとこと' : 'Caption This!'
-    const w = lang === 'ja' ? 705 : 761
+    const w = lang === 'ja' ? 694 : 761
     const y = lang === 'ja' ? 10 : 9
     const word = letters(palette[4], palette[5], lang, name === 'compact')
     save(
