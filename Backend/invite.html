@@ -3,7 +3,24 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>{{name}} · {{title}}</title>
-<style>body{font:17px/1.65 system-ui,sans-serif;background:#fff9ed;color:#202a31;max-width:27em;overflow-wrap:anywhere;margin:auto;padding:10vh 7vw}h1{font-size:1.8em;letter-spacing:.02em;line-height:1.4}#open{display:block;background:#193c5a;color:white;padding:1em;border-radius:99px;text-decoration:none;text-align:center;font-weight:bold}small{color:#5a636a}#open[hidden],p[hidden]{display:none}a{color:#006384}</style>
+<style>
+:root{color-scheme:light dark;--paper:#fdfcf9;--ink:#21201d;--sub:#5d5c56;--action:#08688f;--rule:#deddd7}
+@media(prefers-color-scheme:dark){:root{--paper:#151514;--ink:#f6f4ee;--sub:#c3c2bc;--action:#75d1f9;--rule:#454440}}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:1.0625rem/1.75 system-ui,sans-serif;margin:auto;overflow-wrap:anywhere;line-break:strict}
+a{color:var(--action);text-underline-offset:.22em}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--action);outline-offset:4px}
+h1,h2{line-height:1.38;text-wrap:balance}
+p{text-wrap:pretty}
+
+main{padding:clamp(2rem,7.5vh,5rem) clamp(1.25rem,4vw,2rem) 2rem;margin:auto;max-width:31rem}
+main>small:first-child{display:block;font-size:1.0625rem;font-weight:700;color:var(--ink);border-bottom:1px solid var(--rule);padding-block-end:1rem}
+h1{font-size:1.7rem;margin-block:2.5rem 1rem}
+small,#help{color:var(--sub);font-size:.94rem}
+small a{display:inline-block;min-height:44px;margin-block-start:1rem;padding-block:.625rem}
+#open{display:block;font-weight:650;line-height:1.5;text-decoration:none;text-align:center;color:var(--paper);background:var(--ink);border-radius:.75rem;min-height:3.375rem;padding:.91rem 1rem;margin-block:1.8rem 2rem}
+#open[hidden],p[hidden]{display:none}
+</style>
 <main>
 <small>{{name}}</small>
 <h1>{{title}}</h1>

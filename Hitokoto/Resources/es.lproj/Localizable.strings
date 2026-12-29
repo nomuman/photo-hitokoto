@@ -41,7 +41,7 @@
 "現在、公開を停止しています。" = "Por ahora no puedes publicar, reaccionar ni denunciar.";
 "この操作は取り消されました。" = "Operación cancelada.";
 "ひとこと" = "Pie de foto";
-"%ld文字、上限60文字" = "%ld de 60 caracteres";
+"%ld文字、上限%ld文字" = "%ld de %ld caracteres";
 "下書きを保存できません。閉じる前に文章をコピーしてください。" = "El borrador no se pudo guardar. Copia el texto antes de cerrar.";
 "公開する" = "Publicar";
 "保存" = "Guardar";
@@ -219,7 +219,9 @@
 "この機能はまだ使えません。" = "Esta función aún no está disponible.";
 "代表作" = "Selección del autor";
 "代表作を選ぶ" = "Editar mi selección";
+"%ld件を選択中、最大%ld件" = "Has elegido %ld de %ld";
 "公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。" = "Elige hasta tres textos publicados. Solo los que elijas se mostrarán juntos como tuyos.";
+"公開名（任意）" = "Nombre público (opcional)";
 "公開名（任意・16文字まで）" = "Nombre público (opcional, máx. 16 caracteres)";
 "すべて外す" = "Desmarcar todo";
 "代表作と公開名を外す" = "Quitar selección y nombre";

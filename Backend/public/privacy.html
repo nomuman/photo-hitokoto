@@ -4,17 +4,50 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>写真でひとこと ｜ プライバシー / Caption This! Privacy</title>
 <style>
-:root{color-scheme:light dark;--bg:#fffdf9;--ink:#1a1918;--sub:#595654;--accent:#ae391f}
-@media(prefers-color-scheme:dark){:root{--bg:#191817;--ink:#fcfaf4;--sub:#c4c1b8;--accent:#ff9b80}}
-body{font:17px/1.8 system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:38em;margin:auto;overflow-wrap:anywhere;padding:5vh 7vw 10vh}
-h1{font-size:1.65em;line-height:1.35}h2{font-size:1.14em;margin:1.7em 0 .4em}p{margin:.4em 0 1em}small{color:var(--sub)}
-a{color:var(--accent);text-underline-offset:.2em}article{padding:1em 0 3em}article+article{border-top:1px solid var(--sub)}
-nav{display:flex;flex-wrap:wrap;align-items:baseline;gap:.35em 1em;font-size:.95em}
-nav a{display:inline-block;padding-block:.45em}
+:root{color-scheme:light dark;--paper:#fdfcf9;--ink:#21201d;--sub:#5d5c56;--action:#08688f;--rule:#deddd7}
+@media(prefers-color-scheme:dark){:root{--paper:#151514;--ink:#f6f4ee;--sub:#c3c2bc;--action:#75d1f9;--rule:#454440}}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:1.0625rem/1.75 system-ui,sans-serif;margin:auto;overflow-wrap:anywhere;line-break:strict}
+a{color:var(--action);text-underline-offset:.22em}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--action);outline-offset:4px}
+h1,h2{line-height:1.38;text-wrap:balance}
+p{text-wrap:pretty}
+
+body{max-width:42rem;padding:1.1rem clamp(1.25rem,4vw,2rem) 4rem}
+html:lang(ar):not(:has(article:target)) body,body:has(#ar:target){direction:rtl}
+summary{display:flex;align-items:center;gap:.55rem;min-height:44px;cursor:pointer;color:var(--action);font-weight:550;width:fit-content;font-size:.94rem}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";width:.42rem;height:.42rem;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg) translateY(-2px);margin-inline-start:.15rem}
+details[open] summary:after{transform:rotate(225deg) translate(-1px,-1px)}
+summary span{display:none}
+html:lang(ja):not(:has(article:target)) summary [lang=ja],body:has(#ja:target) summary [lang=ja],
+html:lang(en):not(:has(article:target)) summary [lang=en],body:has(#en:target) summary [lang=en],
+html:lang(ko):not(:has(article:target)) summary [lang=ko],body:has(#ko:target) summary [lang=ko],
+html:lang(zh-Hans):not(:has(article:target)) summary [lang=zh-Hans],body:has(#zh-Hans:target) summary [lang=zh-Hans],
+html:lang(zh-Hant):not(:has(article:target)) summary [lang=zh-Hant],body:has(#zh-Hant:target) summary [lang=zh-Hant],
+html:lang(es):not(:has(article:target)) summary [lang=es],body:has(#es:target) summary [lang=es],
+html:lang(fr):not(:has(article:target)) summary [lang=fr],body:has(#fr:target) summary [lang=fr],
+html:lang(de):not(:has(article:target)) summary [lang=de],body:has(#de:target) summary [lang=de],
+html:lang(it):not(:has(article:target)) summary [lang=it],body:has(#it:target) summary [lang=it],
+html:lang(pt):not(:has(article:target)) summary [lang=pt],body:has(#pt:target) summary [lang=pt],
+html:lang(id):not(:has(article:target)) summary [lang=id],body:has(#id:target) summary [lang=id],
+html:lang(ar):not(:has(article:target)) summary [lang=ar],body:has(#ar:target) summary [lang=ar],
+html:lang(th):not(:has(article:target)) summary [lang=th],body:has(#th:target) summary [lang=th],
+html:lang(vi):not(:has(article:target)) summary [lang=vi],body:has(#vi:target) summary [lang=vi]{display:inline}
+nav{display:flex;flex-wrap:wrap;column-gap:1.25rem;padding:.5rem 0;font-size:.95rem}
+nav a{display:flex;min-height:44px;align-items:center}
+details{border-bottom:1px solid var(--rule);padding-block-end:.58rem}
+article{scroll-margin-block-start:5rem;padding-top:1.6rem}
+h1{font-size:clamp(1.44rem,6.6vw,1.85rem);margin:0}
+h2{font-size:1.22rem;margin:2rem 0 .65rem}
+p{margin:.6em 0 1em}
+small{color:var(--sub)}
 main:not(:has([data-preferred],article:target)) article:not(#ja),main:has(article:target) article:not(:target),main:has([data-preferred]):not(:has(article:target)) article:not([data-preferred]){display:none}
 </style>
 </head>
 <body>
+<details>
+<summary><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></svg><span lang="ja">日本語</span><span lang="en">English</span><span lang="ko">한국어</span><span lang="zh-Hans">简体中文</span><span lang="zh-Hant">繁體中文</span><span lang="es">Español</span><span lang="fr">Français</span><span lang="de">Deutsch</span><span lang="it">Italiano</span><span lang="pt">Português</span><span lang="id">Bahasa Indonesia</span><span lang="ar" dir="rtl">العربية</span><span lang="th">ไทย</span><span lang="vi">Tiếng Việt</span></summary>
 <nav>
 <a href="#ja" lang="ja">日本語</a>
 <a href="#en" lang="en">English</a>
@@ -31,6 +64,7 @@ main:not(:has([data-preferred],article:target)) article:not(#ja),main:has(articl
 <a href="#th" lang="th">ไทย</a>
 <a href="#vi" lang="vi">Tiếng Việt</a>
 </nav>
+</details>
 <main>
 <article id="ja" lang="ja">
 <h1>記録の保存とプライバシー</h1>

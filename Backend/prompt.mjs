@@ -52,17 +52,24 @@ export function promptPage(path, preferences, now) {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${name} · No. ${number}</title>
 <style>
+:root{color-scheme:light dark;--paper:#fdfcf9;--ink:#21201d;--sub:#5d5c56;--action:#08688f;--pen:#b3321e;--rule:#deddd7}
+@media(prefers-color-scheme:dark){:root{--paper:#151514;--ink:#f6f4ee;--sub:#c3c2bc;--action:#75d1f9;--pen:#ff9177;--rule:#454440}}
 *{box-sizing:border-box}
-body{background:#faf8f2;color:#24221f;font:1rem/1.65 system-ui,sans-serif;margin:0}
-main{margin:auto;max-width:31rem;padding:clamp(2rem,13vh,7rem) 1.45rem 2rem;overflow-wrap:anywhere}
-header{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid #c4c1b8;padding-block-end:1rem}
-header bdi{font:600 .92rem ui-monospace,monospace;color:#a7361d}
-h1{font-size:clamp(1.65rem,7.4vw,2.15rem);line-height:1.34;margin:1.7em 0 .7em;text-wrap:balance}
-p{color:#5b574f;text-wrap:pretty}
-a{display:block;text-align:center;margin:1.7rem 0 2.5rem;padding:.87rem;border-radius:12px;color:#fff;background:#24221f;font-weight:600;text-decoration:none}
-a:focus-visible{outline:3px solid #c04426;outline-offset:5px}
-aside{padding-block-start:1.2rem;border-top:1px solid #c4c1b8;font-size:.94rem}
-@media(prefers-color-scheme:dark){body{color:#fcf8ef;background:#191815}header bdi{color:#ff9b80}p{color:#ccc8bf}a{color:#191815;background:#fcf8ef}}
+body{background:var(--paper);color:var(--ink);font:1.0625rem/1.75 system-ui,sans-serif;margin:auto;overflow-wrap:anywhere;line-break:strict}
+a{color:var(--action);text-underline-offset:.22em}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--action);outline-offset:4px}
+h1,h2{line-height:1.38;text-wrap:balance}
+p{text-wrap:pretty}
+
+main{margin:auto;max-width:31rem;padding:clamp(2rem,7.5vh,5rem) clamp(1.25rem,4vw,2rem) 2rem}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding-block-end:1rem;border-bottom:1px solid var(--rule)}
+header bdi{color:var(--sub);font:600 .87rem ui-monospace,monospace}
+h1{font-size:clamp(1.5rem,7vw,2rem);position:relative;line-height:1.5;text-align:center;padding:1.35rem .65rem;margin:clamp(2.25rem,7vh,4rem) 0 2rem}
+h1:before,h1:after{content:"";position:absolute;inline-size:.9rem;block-size:.9rem;border:0 solid var(--pen)}
+h1:before{inset-block-start:0;inset-inline-start:0;border-inline-start-width:3px;border-block-start-width:3px;border-start-start-radius:.24rem}
+h1:after{inset-block-end:0;inset-inline-end:0;border-inline-end-width:3px;border-block-end-width:3px;border-end-end-radius:.24rem}
+a{display:block;font-weight:650;line-height:1.5;text-decoration:none;text-align:center;color:var(--paper);background:var(--ink);border-radius:.75rem;min-height:3.375rem;padding:.91rem 1rem;margin-block:1.8rem 2rem}
+aside{color:var(--sub);font-size:.94rem;border-top:1px solid var(--rule);padding-block-start:1.35rem}
 </style>
 <main>
 <header><strong>${name}</strong><bdi dir="ltr">No. ${number}</bdi></header>

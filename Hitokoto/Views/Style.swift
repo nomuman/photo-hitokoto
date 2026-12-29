@@ -30,11 +30,21 @@ extension Color {
 
 enum LayoutScale {
     static let margin: CGFloat = 20
+    static let pageTop: CGFloat = 12
+    static let tabGap: CGFloat = 12
     static let column: CGFloat = 610
+    static let pageBottom: CGFloat = 44
     static let control: CGFloat = 44
+    static let edgeControlInset: CGFloat = (control - 24) / 2
+    static let fieldInset: CGFloat = 12
+    static let fieldGap: CGFloat = 4
+    static let ruleThickness: CGFloat = 2
+    static let rowGap: CGFloat = 12
+    static let rowPhoto: CGFloat = 92
+    static let photoHeight: CGFloat = 288
     static let action: CGFloat = 54
     static let radius: CGFloat = 12
-    static let thumbnail: CGFloat = 8
+    static let thumbnail: CGFloat = 10
 }
 
 struct ActionStyle: ButtonStyle {
@@ -44,7 +54,7 @@ struct ActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduce
 
-    private var prominent: Bool { level == .main || level == .withdrawal }
+    private var prominent: Bool { level == .main }
     private var ink: Color {
         switch level {
         case .main: .paper
@@ -61,30 +71,177 @@ struct ActionStyle: ButtonStyle {
             .foregroundStyle(ink)
             .padding(.horizontal, prominent ? 16 : 0)
             .padding(.vertical, prominent ? 12 : 0)
-            .frame(maxWidth: prominent ? .infinity : nil,
+            .frame(minWidth: LayoutScale.control,
+                   maxWidth: prominent || level == .withdrawal ? .infinity : nil,
                    minHeight: prominent ? LayoutScale.action : LayoutScale.control)
             .background(level == .main ? Color.ink : .clear, in: RoundedRectangle(cornerRadius: LayoutScale.radius))
-            .overlay {
-                if level == .withdrawal {
-                    RoundedRectangle(cornerRadius: LayoutScale.radius).strokeBorder(Color.warningInk, lineWidth: 1.5)
-                }
-            }
             .contentShape(Rectangle())
             .scaleEffect(prominent && !reduce && configuration.isPressed ? 0.985 : 1)
-            .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.40)
+            .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.56)
             .animation(reduce ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
-struct WritingRule: View {
+struct ReadingToggleStyle: ToggleStyle {
+    @Environment(\.dynamicTypeSize) private var type
+
+    func makeBody(configuration: Configuration) -> some View {
+        if type >= .accessibility4 {
+            VStack(alignment: .leading, spacing: 4) {
+                configuration.label
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentShape(Rectangle())
+                    .onTapGesture { configuration.isOn.toggle() }
+                    .accessibilityHidden(true)
+                Toggle(configuration)
+                    .labelsHidden()
+                    .frame(minHeight: LayoutScale.control)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Toggle(configuration)
+        }
+    }
+}
+
+struct WritingField<Content: View>: View {
+    let focus: FocusState<Bool>.Binding
+    @ViewBuilder let content: () -> Content
+
     var body: some View {
-        Capsule().fill(Color.mainRule).frame(height: 2)
+        VStack(alignment: .leading, spacing: LayoutScale.fieldGap) {
+            content()
+                .frame(maxWidth: .infinity, minHeight: LayoutScale.control, alignment: .leading)
+                .padding(.horizontal, LayoutScale.fieldInset)
+            Capsule().fill(Color.mainRule).frame(height: LayoutScale.ruleThickness)
+        }
+        .background {
+            Color.clear.contentShape(Rectangle()).onTapGesture { focus.wrappedValue = true }
+        }
+    }
+}
+
+struct CharacterCount: View {
+    let count: Int
+    let limit: Int
+
+    var body: some View {
+        Text(verbatim: "\u{2066}\(count.formatted()) / \(limit.formatted())\u{2069}")
+            .monospacedDigit()
+            .fixedSize()
+            .accessibilityLabel(L("%ld文字、上限%ld文字", count, limit))
     }
 }
 
 struct SelectionRule: View {
     var body: some View {
-        Capsule().fill(Color.secondaryRule).frame(height: 3).padding(.bottom, 3)
+        Capsule().fill(Color.secondaryRule).frame(height: LayoutScale.ruleThickness).padding(.bottom, 1)
+    }
+}
+
+private struct CaptionCorners: Shape {
+    func path(in rect: CGRect) -> Path {
+        let reach = min(16, rect.height / 3)
+        return Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY + reach))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + 4))
+            path.addQuadCurve(to: CGPoint(x: rect.minX + 4, y: rect.minY),
+                              control: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.minX + reach, y: rect.minY))
+            path.move(to: CGPoint(x: rect.maxX - reach, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.maxX - 4, y: rect.maxY))
+            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY - 4),
+                              control: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - reach))
+        }
+    }
+}
+
+struct NotebookTextField: View {
+    let label: String
+    let identifier: String
+    @Binding var text: String
+    let focus: FocusState<Bool>.Binding
+    var returnKey: SubmitLabel = .done
+    var hint: String?
+
+    private var entry: Binding<String> {
+        Binding(get: { text }, set: { value in
+            if value.contains("\n"), value.utf8.count == text.utf8.count + 1 {
+                let changes = value.difference(from: text)
+                if changes.count == 1, case .insert(_, "\n", _) = changes.first {
+                    focus.wrappedValue = false
+                    return
+                }
+            }
+            text = value
+        })
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if text.isEmpty {
+                TextField(text: .constant(hint ?? label), axis: .vertical) { EmptyView() }
+                    .textFieldStyle(.plain)
+                    .writingDirection(strategy: .layoutBased)
+                    .disabled(true)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Color.softInk)
+                    .accessibilityRepresentation { EmptyView() }
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+            TextField(text: entry, axis: .vertical) { EmptyView() }
+                .focused(focus)
+                .submitLabel(returnKey)
+                .onSubmit(of: [.text, .search]) { focus.wrappedValue = false }
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.leading)
+                .writingDirection(strategy: text.isEmpty ? .layoutBased : .contentBased)
+                .accessibilityLabel(Text(verbatim: label))
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+extension View {
+    func captionSpace(verticalInset: CGFloat) -> some View {
+        padding(.vertical, verticalInset)
+            .padding(.horizontal, LayoutScale.fieldInset)
+            .frame(maxWidth: .infinity, minHeight: 72)
+            .overlay {
+                CaptionCorners()
+                    .stroke(Color.mainRule, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .flipsForRightToLeftLayoutDirection(true)
+                    .padding(1.5)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+            .contentShape(Rectangle())
+    }
+}
+
+struct AnswerText: View {
+    let value: String
+    var large = false
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            if large {
+                Text(verbatim: value)
+                    .font(.seedTitle)
+            }
+            Text(verbatim: value)
+                .font(.seedTitle2)
+            Text(verbatim: value)
+                .font(.seedTitle3)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+                .lineSpacing(5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -126,7 +283,7 @@ struct PageMenu<Actions: View>: View {
                 .accessibilityIdentifier("settings")
         } label: {
             Image(systemName: "ellipsis.circle")
-                .font(.system(size: 21))
+                .font(.system(size: 23, weight: .regular))
                 .overlay(alignment: .topTrailing) {
                     if hasUnread {
                         Circle().fill(Color.tertiaryFill)
@@ -136,13 +293,13 @@ struct PageMenu<Actions: View>: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .frame(width: 44, height: 44).contentShape(Rectangle())
+                .frame(width: LayoutScale.control, height: LayoutScale.control).contentShape(Rectangle())
         }
         .tint(Color.ink)
         .accessibilityLabel(L("その他"))
         .accessibilityValue(hasUnread ? L("最初の「笑った」が届きました") : "")
         .accessibilityIdentifier("page-menu")
-        .padding(.trailing, -9)
+        .padding(.trailing, -LayoutScale.edgeControlInset)
     }
 }
 
@@ -153,12 +310,12 @@ struct SettingsButton: View {
         Button { model.page = .settings } label: {
             Image(systemName: "gearshape")
                 .font(.system(size: 20))
-                .frame(width: 44, height: 44).contentShape(Rectangle())
+                .frame(width: LayoutScale.control, height: LayoutScale.control).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L("設定"))
         .accessibilityIdentifier("settings")
-        .padding(.trailing, -9)
+        .padding(.trailing, -LayoutScale.edgeControlInset)
     }
 }
 
@@ -168,8 +325,7 @@ struct PageTitle: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(verbatim: title)
-                .font(.seedTitle)
-                .tracking(-0.6)
+                .font(.seedTitle2)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
@@ -200,7 +356,9 @@ struct TopicImage: View {
                         if failed == topic.id {
                             ViewThatFits {
                                 VStack(spacing: 8) {
-                                    Text(L("写真を読み込めません")).font(.seedSubheadline).foregroundStyle(Color.ink)
+                                    Image(systemName: "photo.badge.exclamationmark")
+                                        .font(.title).foregroundStyle(Color.softInk)
+                                    Text(L("写真を読み込めません")).font(.seedBody).foregroundStyle(Color.ink)
                                     Label(L("読み直す"), systemImage: "arrow.clockwise").font(.seedSubheadlineBold)
                                 }.fixedSize()
                                 Image(systemName: "arrow.clockwise")
@@ -252,18 +410,31 @@ struct DateLine: View {
                 times.fixedSize()
             }
             VStack(alignment: .leading, spacing: 6) {
-                date
+                ViewThatFits(in: .horizontal) {
+                    date.fixedSize()
+                    Text(verbatim: topic.stamp)
+                        .font(.seedSubheadlineBold)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 times
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var date: some View {
-        Text(verbatim: topic.stamp).font(.seedSubheadline).accessibilityAddTraits(.isHeader)
+        Text(verbatim: topic.stamp).font(.seedHeadline).accessibilityAddTraits(.isHeader)
     }
 
     private var times: some View {
-        HStack(spacing: 6) {
+        ViewThatFits(in: .horizontal) {
+            choices(compact: false).fixedSize()
+            choices(compact: true)
+        }
+    }
+
+    private func choices(compact: Bool) -> some View {
+        HStack(spacing: LayoutScale.rowGap) {
             ForEach(Slot.allCases) { slot in
                 let other = topic.other(slot)
                 let chosen = topic == other
@@ -271,13 +442,22 @@ struct DateLine: View {
                 Button {
                     withAnimation(reduce ? nil : .easeInOut(duration: 0.18)) { select(other) }
                 } label: {
-                    HStack(spacing: 4) {
-                        if !ready { Image(systemName: "lock").font(.caption) }
-                        Text(other.choice)
+                    HStack(spacing: DateText.japaneseClock ? 6 : 4) {
+                        if !ready {
+                            Image(systemName: "lock")
+                                .font(DateText.japaneseClock ? .footnote : .caption)
+                        } else if DateText.japaneseClock && !compact {
+                            Image(systemName: slot == .morning ? "sun.max" : "sun.horizon")
+                                .font(.subheadline)
+                        }
+                        let label = other.choice
+                        Text(verbatim: compact ? label.split(whereSeparator: \.isWhitespace).joined(separator: "\n") : label)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .font(chosen ? .seedSubheadlineBold : .seedSubheadline)
-                    .foregroundStyle(chosen ? Color.ink : Color.softInk)
-                    .frame(minWidth: 44, minHeight: 44)
+                    .foregroundStyle(chosen ? Color.secondaryInk : Color.softInk)
+                    .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
                     .contentShape(Rectangle())
                     .overlay(alignment: .bottom) {
                         if chosen {
@@ -286,7 +466,7 @@ struct DateLine: View {
                         }
                     }
                 }
-                .accessibilityLabel(other.stamp + " " + other.time)
+                .accessibilityLabel(Text(verbatim: other.stamp + " " + other.time))
                 .accessibilityIdentifier("slot-\(slot.rawValue)")
                 .accessibilityAddTraits(chosen ? .isSelected : [])
                 .buttonStyle(.plain)
@@ -316,6 +496,7 @@ struct ErrorNote: View {
     var body: some View {
         Text(verbatim: text)
             .font(.seedSubheadline)
+            .lineSpacing(2)
             .foregroundStyle(Color.warningInk)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -328,7 +509,11 @@ struct CloseButton: ToolbarContent {
     var disabled = false
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(L("閉じる")) { dismiss() }.disabled(disabled)
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+            }
+            .accessibilityLabel(L("閉じる"))
+            .disabled(disabled)
         }
     }
 }
@@ -338,16 +523,49 @@ extension View {
         foregroundStyle(Color.ink).background(Color.paper.ignoresSafeArea())
     }
 
-    func columns() -> some View {
+    func columns(bottom: CGFloat = LayoutScale.pageBottom) -> some View {
         padding(.horizontal, LayoutScale.margin)
-            .padding(.top, 12)
-            .padding(.bottom, 30)
+            .padding(.top, LayoutScale.pageTop)
+            .padding(.bottom, bottom)
             .frame(maxWidth: LayoutScale.column).frame(maxWidth: .infinity)
     }
 
-    func pageScroll() -> some View {
-        ScrollView { self.columns() }
+    func pageScroll(bottom: CGFloat = LayoutScale.pageBottom, aboveTabs: Bool = false) -> some View {
+        ScrollView { self.columns(bottom: bottom) }
             .scrollDismissesKeyboard(.interactively)
+            .padding(.bottom, aboveTabs ? LayoutScale.tabGap : 0)
             .canvas()
+    }
+}
+
+struct RetryView: View {
+    let message: String
+    var identifier = "retry-page"
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if message == Problem.connection.localizedDescription {
+                Image(systemName: "wifi.exclamationmark")
+                    .font(.largeTitle)
+                    .foregroundStyle(Color.softInk)
+                    .accessibilityHidden(true)
+            }
+            Text(verbatim: message)
+                .font(.seedBody)
+                .lineSpacing(2)
+                .foregroundStyle(Color.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("error")
+            Button(action: retry) {
+                Label(L("もう一度読む"), systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(ActionStyle(level: .secondary))
+            .accessibilityIdentifier(identifier)
+        }
+        .padding(.horizontal, LayoutScale.fieldInset)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
     }
 }

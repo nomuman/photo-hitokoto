@@ -41,7 +41,7 @@
 "現在、公開を停止しています。" = "Por enquanto, você não pode publicar, reagir ou denunciar.";
 "この操作は取り消されました。" = "Ação cancelada.";
 "ひとこと" = "Legenda";
-"%ld文字、上限60文字" = "%ld de 60 caracteres";
+"%ld文字、上限%ld文字" = "%ld de %ld caracteres";
 "下書きを保存できません。閉じる前に文章をコピーしてください。" = "Não foi possível salvar o rascunho. Copie o texto antes de fechar.";
 "公開する" = "Publicar";
 "保存" = "Salvar";
@@ -219,7 +219,9 @@
 "この機能はまだ使えません。" = "Este recurso ainda não está disponível.";
 "代表作" = "Portfólio";
 "代表作を選ぶ" = "Editar portfólio";
+"%ld件を選択中、最大%ld件" = "%ld de %ld selecionados";
 "公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。" = "Escolha até três legendas publicadas. Só as que você escolher aparecerão juntas como suas.";
+"公開名（任意）" = "Nome público (opcional)";
 "公開名（任意・16文字まで）" = "Nome público (opcional, até 16 caracteres)";
 "すべて外す" = "Desmarcar tudo";
 "代表作と公開名を外す" = "Remover portfólio e nome";

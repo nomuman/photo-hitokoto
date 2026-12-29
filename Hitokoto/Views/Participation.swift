@@ -11,7 +11,8 @@ struct SharePrompt: View {
         } label: {
             Label(L("お題だけを送る"), systemImage: "square.and.arrow.up")
                 .font(.seedSubheadline)
-                .frame(minHeight: 44)
+                .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
+                .contentShape(Rectangle())
         }
         .buttonStyle(ActionStyle(level: .tertiary))
         .accessibilityIdentifier("share-prompt")
@@ -19,15 +20,31 @@ struct SharePrompt: View {
 }
 
 struct ShowcaseView: View {
+    private let nameLimit = 16
+    private let selectionLimit = 3
     @Environment(Notebook.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var size
     @State private var selection = Set<String>()
+    @State private var scrolling = false
     @State private var pen = ""
+    @FocusState private var editingPen: Bool
+    @ScaledMetric(relativeTo: .body) private var nameLineHeight: CGFloat = 28
+    @State private var availableHeight: CGFloat = 0
+    @State private var warningHeight: CGFloat = 0
     @State private var ready = false
     @State private var errorText: String?
     @State private var previous = Set<String>()
     @State private var previousName = ""
+
+    private var showsNameLimitFromStart: Bool { size >= .accessibility4 }
+
+    private var nameLineLimit: Int {
+        guard editingPen, size.isAccessibilitySize else { return 3 }
+        let insets = 2 * LayoutScale.fieldGap + LayoutScale.ruleThickness + 16
+        let needsRoom = availableHeight < 2 * nameLineHeight + warningHeight + insets
+        return pen.clean.count > nameLimit && needsRoom ? 1 : 2
+    }
 
     private var saveTitle: String {
         if selection.isEmpty && !previous.isEmpty { return L("代表作と公開名を外す") }
@@ -40,80 +57,128 @@ struct ShowcaseView: View {
 
     var body: some View {
         NavigationStack {
-            LazyVStack(alignment: .leading, spacing: 14) {
-                Text(L("公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。"))
-                    .font(.seedSubheadline).foregroundStyle(Color.softInk)
-                if let errorText { ErrorNote(text: errorText) }
-                if ready {
-                    if !selection.isEmpty {
-                        VStack(spacing: 5) {
-                            HStack {
-                                TextField(L("公開名（任意・16文字まで）"), text: $pen, prompt: Text(L("公開名（任意・16文字まで）")).foregroundColor(.softInk))
-                                    .autocorrectionDisabled()
-                                    .tint(Color.mainInk)
-                                    .textInputAutocapitalization(.never)
-                                    .frame(minHeight: 44)
-                                    .accessibilityIdentifier("pen")
-                                if (12...16).contains(pen.clean.count) {
-                                    Text(verbatim: "\(pen.clean.count.formatted()) / \(16.formatted())")
-                                        .monospacedDigit().font(.seedCaption)
-                                        .foregroundStyle(Color.softInk)
-                                }
-                            }
-                            WritingRule()
-                        }
-                        if pen.clean.count > 16 {
-                            Text(L("あと%ld文字減らしてください", pen.clean.count - 16))
-                                .font(.seedFootnote).foregroundStyle(Color.warningInk)
-                                .accessibilityIdentifier("name-excess")
-                        }
-                        Text(L("公開名は選んだ投稿にだけ表示されます。本名や連絡先は入れないでください。"))
-                            .font(.seedFootnote).foregroundStyle(Color.softInk)
-                            .accessibilityIdentifier("name-visibility")
+            ScrollViewReader { proxy in
+                showcase
+                    .onChange(of: ready && selection.isEmpty) { wasEmpty, _ in
+                        guard wasEmpty, size.isAccessibilitySize,
+                              let first = model.journal.published.first?.publication?.post,
+                              selection.contains(first) else { return }
+                        proxy.scrollTo("nameField")
                     }
-                    if !previous.isSubset(of: selection) {
-                        Text(L("代表作から外しても、投稿は公開されたままです。"))
-                            .font(.seedSubheadline).foregroundStyle(Color.softInk)
-                            .accessibilityIdentifier("unfeature-note")
+                    .onChange(of: editingPen) { _, active in
+                        if active && size.isAccessibilitySize { proxy.scrollTo("nameField", anchor: .top) }
                     }
-                    ForEach(model.journal.published) { record in
-                        if let id = record.publication?.post {
-                            choice(record, id: id)
-                            Divider()
-                        }
-                    }
-                    if !previous.isEmpty && !selection.isEmpty {
-                        Button(L("すべて外す")) {
-                            selection.removeAll()
-                            pen = ""
-                        }.frame(minHeight: 44)
-                    }
-                    if size.isAccessibilitySize { saveButton }
-                } else if errorText != nil {
-                    Button(L("もう一度読む")) { Task { await load() } }
-                        .buttonStyle(ActionStyle(level: .secondary))
-                } else {
-                    ProgressView().frame(maxWidth: .infinity)
-                }
-            }
-            .disabled(model.working)
-            .pageScroll()
-            .safeAreaInset(edge: .bottom) {
-                if ready && !size.isAccessibilitySize {
-                    saveButton
-                        .padding(.horizontal, LayoutScale.margin).padding(.vertical, 8).background(Color.paper)
-                }
             }
             .navigationTitle(L("代表作を選ぶ"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { CloseButton(disabled: model.working) }
+            .toolbar {
+                CloseButton(disabled: model.working)
+                if ready {
+                    ToolbarItem(placement: .primaryAction) {
+                        Text(verbatim: "\u{2066}\(selection.count.formatted()) / \(selectionLimit.formatted())\u{2069}")
+                            .font(.seedSubheadlineBold.monospacedDigit())
+                            .foregroundStyle(selection.isEmpty ? Color.softInk : Color.secondaryInk)
+                            .fixedSize()
+                            .accessibilityLabel(L("%ld件を選択中、最大%ld件", selection.count, selectionLimit))
+                            .accessibilityIdentifier("work-count")
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                }
+            }
             .interactiveDismissDisabled(model.working)
             .task { await load() }
         }
     }
 
+    private var showcase: some View {
+        LazyVStack(alignment: .leading, spacing: LayoutScale.rowGap) {
+            Text(L("公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。"))
+                .font(.seedSubheadline)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let errorText, ready { ErrorNote(text: errorText) }
+            if ready {
+                if !selection.isEmpty {
+                    nameField
+                    Text(L("公開名は選んだ投稿にだけ表示されます。本名や連絡先は入れないでください。"))
+                        .font(.seedFootnote).foregroundStyle(Color.softInk)
+                        .accessibilityIdentifier("name-visibility")
+                }
+                if !previous.isSubset(of: selection) {
+                    Text(L("代表作から外しても、投稿は公開されたままです。"))
+                        .font(.seedSubheadline).foregroundStyle(Color.softInk)
+                        .accessibilityIdentifier("unfeature-note")
+                }
+                let choices = model.journal.published
+                ForEach(choices) { record in
+                    if let id = record.publication?.post {
+                        choice(record, id: id)
+                        if record.id != choices.last?.id {
+                            Divider().padding(.leading, size.isAccessibilitySize ? 0 : LayoutScale.rowPhoto + LayoutScale.rowGap)
+                        }
+                    }
+                }
+                if !previous.isEmpty && !selection.isEmpty {
+                    Button(L("すべて外す")) {
+                        guard !scrolling else { return }
+                        selection.removeAll()
+                        pen = ""
+                    }.frame(minHeight: LayoutScale.control)
+                }
+                if size.isAccessibilitySize { saveButton }
+            } else if let errorText {
+                RetryView(message: errorText, identifier: "retry-showcase") { Task { await load() } }
+            } else {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+        }
+        .disabled(model.working)
+        .pageScroll()
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
+        .onScrollPhaseChange { _, phase in
+            scrolling = phase == .interacting || phase == .decelerating
+        }
+        .safeAreaInset(edge: .bottom) {
+            if ready && !size.isAccessibilitySize {
+                saveButton
+                    .padding(.horizontal, LayoutScale.margin).padding(.vertical, 8).background(Color.paper)
+            }
+        }
+    }
+
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: LayoutScale.fieldGap) {
+            WritingField(focus: $editingPen) {
+                NotebookTextField(
+                    label: L("公開名（任意・16文字まで）"), identifier: "pen", text: $pen, focus: $editingPen,
+                    hint: showsNameLimitFromStart ? L("公開名（任意）") : nil
+                )
+                .lineLimit(1...nameLineLimit)
+                .autocorrectionDisabled()
+                .tint(Color.mainInk)
+                .textInputAutocapitalization(.never)
+                .frame(minHeight: LayoutScale.control)
+            }
+            let count = pen.clean.count
+            if count > nameLimit {
+                Text(L("あと%ld文字減らしてください", count - nameLimit))
+                    .font(.seedFootnote).foregroundStyle(Color.warningInk)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { warningHeight = $0 }
+                    .accessibilityIdentifier("name-excess")
+            } else if showsNameLimitFromStart || count >= nameLimit - 4 {
+                CharacterCount(count: count, limit: nameLimit)
+                    .font(.seedFootnote)
+                    .foregroundStyle(Color.softInk)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityIdentifier("name-count")
+            }
+        }
+        .id("nameField")
+    }
+
     private var saveButton: some View {
         Button(saveTitle) {
+            guard !scrolling else { return }
             Task {
                 do {
                     try await model.saveShowcase(works: selection, pen: pen)
@@ -123,27 +188,34 @@ struct ShowcaseView: View {
         }
         .accessibilityIdentifier("save-showcase")
         .buttonStyle(ActionStyle(level: .main))
-        .disabled(model.working || !changed || (!selection.isEmpty && pen.clean.count > 16))
+        .disabled(model.working || !changed || (!selection.isEmpty && pen.clean.count > nameLimit))
     }
 
     private func choice(_ record: Record, id: String) -> some View {
         let selected = selection.contains(id)
         return Button {
+            guard !scrolling else { return }
             if selected { selection.remove(id) } else { selection.insert(id) }
         } label: {
-            HStack(spacing: 12) {
-                TopicImage(topic: record.topic).frame(width: 88)
-                Text(verbatim: record.text)
-                    .font(.seedSubheadline)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3).foregroundStyle(selected ? Color.secondaryInk : Color.softInk)
+            let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                                                 : AnyLayout(HStackLayout(spacing: LayoutScale.rowGap))
+            layout {
+                TopicImage(topic: record.topic).frame(width: size.isAccessibilitySize ? 132 : LayoutScale.rowPhoto)
+                HStack(alignment: .center, spacing: 8) {
+                    Text(verbatim: record.text)
+                        .font(selected ? .seedHeadline : .seedBody)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(selected ? Color.secondaryInk : Color.softInk)
+                        .accessibilityHidden(true)
+                }
             }.contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!selected && selection.count >= 3)
+        .disabled(!selected && selection.count >= selectionLimit)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("select-work-" + record.id)
     }
@@ -152,7 +224,7 @@ struct ShowcaseView: View {
         errorText = nil
         do {
             let page: WorldPage = try await model.api.send(.page(for: nil, before: nil, shelf: .portfolio))
-            guard page.items.count <= 3, page.items.allSatisfy({ $0.mine && $0.featured == true }) else {
+            guard page.items.count <= selectionLimit, page.items.allSatisfy({ $0.mine && $0.featured == true }) else {
                 throw Problem.changed
             }
             let available = Set(model.journal.published.compactMap { $0.publication?.post })
@@ -177,8 +249,8 @@ struct WeeklyView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 14) {
-                if let errorText { ErrorNote(text: errorText) }
+            VStack(alignment: .leading, spacing: 12) {
+                if let errorText, ballot != nil { ErrorNote(text: errorText) }
                 if let ballot, !ballot.choices.isEmpty {
                     if !ballot.voting || ballot.selected == nil {
                         Text(ballot.voting ? L("週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。") : L("今週の投票は終わりました。"))
@@ -187,11 +259,11 @@ struct WeeklyView: View {
                     ForEach(ballot.choices) { choice in
                         if let topic = choice.topic {
                             row(choice, topic: topic, ballot: ballot)
+                            if choice.id != ballot.choices.last?.id { Divider() }
                         }
                     }
-                } else if errorText != nil {
-                    Button(L("もう一度読む")) { Task { await load() } }
-                        .buttonStyle(ActionStyle(level: .secondary))
+                } else if let errorText {
+                    RetryView(message: errorText, identifier: "retry-weekly") { Task { await load() } }
                 } else if ballot != nil {
                     Text(Problem.future.localizedDescription)
                 } else {
@@ -230,47 +302,54 @@ struct WeeklyView: View {
     }
 
     private func row(_ choice: WeeklyChoice, topic: Topic, ballot: WeeklyBallot) -> some View {
-        let stacked = size.isAccessibilitySize || !ballot.voting
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+        let stacked = size.isAccessibilitySize || size >= .xxLarge
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: LayoutScale.rowGap))
                              : AnyLayout(HStackLayout(spacing: 16))
-        return VStack(spacing: 14) {
-            layout {
-                Button { zoomed = topic } label: {
-                    TopicImage(topic: topic)
-                        .frame(maxWidth: stacked ? .infinity : 134)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(L("ダブルタップで拡大"))
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack {
-                        Text(verbatim: topic.title)
-                        Spacer(minLength: 0)
-                        if choice.mine {
-                            Image(systemName: "checkmark.circle.fill").accessibilityLabel(L("選んだお題"))
-                        }
-                        if !ballot.voting || ballot.selected != nil {
-                            if ballot.leaders.contains(choice) {
-                                Image(systemName: "rosette").foregroundStyle(Color.tertiaryInk).accessibilityLabel(L("最多票"))
-                            }
-                            Text(L("%ld票", choice.count))
-                        }
-                    }
-                    .font(.seedSubheadline)
-                    .foregroundStyle(choice.mine ? Color.secondaryInk : Color.softInk)
-                    if choice.mine && choice.answered == true {
-                        Label(L("答えが届きました"), systemImage: "bubble.left.fill")
-                            .font(.seedFootnoteBold).foregroundStyle(Color.tertiaryInk)
-                    }
-                    controls(choice, topic: topic, ballot: ballot)
-                }
+        return layout {
+            Button { zoomed = topic } label: {
+                TopicImage(topic: topic)
+                    .frame(maxWidth: stacked ? .infinity : ballot.voting ? 164 : 136)
             }
-            Divider()
+            .buttonStyle(.plain)
+            .accessibilityHint(L("ダブルタップで拡大"))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: topic.title)
+                    .font(.seedHeadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if !ballot.voting || ballot.selected != nil {
+                    HStack(spacing: 6) {
+                        if choice.mine {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(Color.secondaryInk)
+                                .accessibilityLabel(L("選んだお題"))
+                        }
+                        if ballot.leaders.contains(choice) {
+                            Image(systemName: "rosette").accessibilityLabel(L("最多票"))
+                        }
+                        Text(L("%ld票", choice.count)).monospacedDigit()
+                    }
+                    .font(.seedSubheadlineBold)
+                    .foregroundStyle(ballot.leaders.contains(choice) ? Color.tertiaryInk : Color.softInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if choice.mine && choice.answered == true {
+                    Text(L("答えが届きました"))
+                        .font(.seedFootnoteBold)
+                        .foregroundStyle(Color.tertiaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                controls(choice, topic: topic, ballot: ballot)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.vertical, 4)
     }
 
     private func controls(_ choice: WeeklyChoice, topic: Topic, ballot: WeeklyBallot) -> some View {
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                                             : AnyLayout(HStackLayout(spacing: 12))
+        let stacked = size >= .xxLarge
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                             : AnyLayout(HStackLayout(spacing: 6))
         return layout {
             if ballot.voting && ballot.selected == nil {
                 Button(L("この写真に投票")) { candidate = topic }
@@ -285,10 +364,17 @@ struct WeeklyView: View {
                     else { model.receive(.prompt(topic)) }
                 }
                 .buttonStyle(ActionStyle(level: .secondary)).accessibilityIdentifier("replies-" + topic.id)
-                if !size.isAccessibilitySize { Spacer(minLength: 0) }
-                SharePrompt(topic: topic) { sharing = $0 }
+                if stacked {
+                    SharePrompt(topic: topic) { sharing = $0 }
+                } else {
+                    Spacer(minLength: 0)
+                    SharePrompt(topic: topic) { sharing = $0 }
+                        .labelStyle(.iconOnly)
+                        .accessibilityLabel(L("お題だけを送る"))
+                }
             } else {
                 Label(topic.time, systemImage: "clock")
+                    .font(.seedFootnote)
                     .foregroundStyle(Color.softInk)
                     .accessibilityIdentifier("waiting-" + topic.id)
             }

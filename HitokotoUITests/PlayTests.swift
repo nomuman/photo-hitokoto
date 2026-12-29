@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 @MainActor
@@ -10,13 +11,13 @@ final class PlayTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func open(_ language: String = "ja", locale: String = "ja_JP", large: Bool = false, reader: Bool = false) {
+    private func open(_ language: String = "ja", locale: String = "ja_JP", size: UIContentSizeCategory? = nil, reader: Bool = false) {
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale]
         app.launchEnvironment["HITOKOTO_TEST_JOURNAL"] = fixture
         #if HITOKOTO_LOCAL_WORLD && DEBUG && targetEnvironment(simulator)
         app.launchEnvironment["HITOKOTO_TEST_BLOCKED_CAPTION"] = "Free gift"
         #endif
-        if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"] }
+        if let size { app.launchArguments += ["-UIPreferredContentSizeCategoryName", size.rawValue] }
         app.launch()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: waitTime))
         if !reader && app.buttons["shelf-picks"].exists { tap(app.tabBars.buttons.element(boundBy: 0)) }
@@ -76,6 +77,20 @@ final class PlayTests: XCTestCase {
 
     private func field(_ key: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: key).firstMatch
+    }
+
+    private func verifySingleInput(_ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let frame = field.frame
+        let inputs = app.textFields.allElementsBoundByIndex + app.textViews.allElementsBoundByIndex + app.searchFields.allElementsBoundByIndex
+        let identifiers = inputs.filter { $0.frame.intersects(frame) }.map(\.identifier)
+        XCTAssertEqual(identifiers, [field.identifier], file: file, line: line)
+    }
+
+    private func verifyWritingInsets(_ input: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let screen = app.frame
+        let rect = input.frame
+        XCTAssertEqual(rect.minX - screen.minX, 32, accuracy: 0.5, file: file, line: line)
+        XCTAssertEqual(screen.maxX - rect.maxX, 32, accuracy: 0.5, file: file, line: line)
     }
 
     private func enterCaption(_ value: String) {
@@ -150,6 +165,98 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["answer"].exists)
     }
 
+    func testCaptionKeepsBothInsetsWhenTyping() {
+        open()
+        button("write")
+        let caption = field("caption")
+        XCTAssertTrue(caption.waitForExistence(timeout: waitTime))
+        XCTAssertEqual(caption.label, "ひとこと")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: waitTime))
+        verifySingleInput(caption)
+        verifyWritingInsets(caption)
+        tap(caption)
+        caption.typeText("ひ")
+        XCTAssertEqual(caption.value as? String, "ひ")
+        verifyWritingInsets(caption)
+        let send = app.buttons["send"].frame
+        XCTAssertEqual(app.frame.maxX - send.maxX, 20, accuracy: 0.5)
+        XCTAssertGreaterThanOrEqual(send.height, 53.5)
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(send.maxY + 7.5, app.keyboards.firstMatch.frame.minY)
+        }
+        caption.typeText(XCUIKeyboardKey.return.rawValue)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: waitTime))
+        XCTAssertEqual(caption.value as? String, "ひ")
+        verifyWritingInsets(caption)
+    }
+
+    func testArabicCaptionKeepsInsetsAndOriginalText() {
+        open("ar", locale: "ar_EG")
+        button("write")
+        let caption = field("caption")
+        tap(caption)
+        verifyWritingInsets(caption)
+        caption.typeText("ت")
+        XCTAssertEqual(caption.value as? String, "ت")
+        verifyWritingInsets(caption)
+        caption.typeText("جربة")
+        XCTAssertEqual(caption.value as? String, "تجربة")
+        button("send")
+        XCTAssertTrue(app.staticTexts["answer"].waitForExistence(timeout: waitTime))
+        XCTAssertEqual(app.staticTexts["answer"].label, "تجربة")
+    }
+
+    func testMaximumTypeKeepsLongCaptionHintVisible() {
+        open("id", locale: "id_ID", size: .accessibilityExtraExtraExtraLarge)
+        button("write")
+        let input = field("caption")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: waitTime))
+        XCTAssertTrue(keyboard.waitForExistence(timeout: waitTime))
+        XCTAssertEqual(input.label, "Satu kalimat")
+        XCTAssertTrue(input.isHittable)
+        verifyWritingInsets(input)
+        XCTAssertGreaterThanOrEqual(input.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertLessThan(input.frame.maxY, keyboard.frame.minY)
+        picture("LargestType-Hint")
+        input.typeText("Coba")
+        XCTAssertEqual(input.value as? String, "Coba")
+        verifyWritingInsets(input)
+        XCTAssertEqual(app.buttons["audience"].value as? String, "Hanya saya")
+        XCTAssertTrue(app.buttons["send"].isHittable)
+        button("send")
+        XCTAssertTrue(app.staticTexts["answer"].waitForExistence(timeout: waitTime))
+        XCTAssertEqual(app.staticTexts["answer"].label, "Coba")
+    }
+
+    func testMaximumTypeCanCorrectAndSaveCaption() {
+        open(size: .accessibilityExtraExtraExtraLarge)
+        let answer = String(repeating: "a", count: 60)
+        enterCaption(answer + "b")
+        let input = field("caption")
+        let warning = app.staticTexts["excess-characters"]
+        let send = app.buttons["send"]
+        XCTAssertTrue(warning.waitForExistence(timeout: waitTime))
+        XCTAssertTrue(warning.isHittable)
+        XCTAssertFalse(send.isEnabled)
+        XCTAssertTrue(input.isHittable)
+        verifyWritingInsets(input)
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(warning.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        }
+        picture("LargestType-Limit")
+        input.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(warning.waitForNonExistence(timeout: waitTime))
+        XCTAssertEqual(input.value as? String, answer)
+        verifyWritingInsets(input)
+        XCTAssertTrue(app.buttons["audience"].isHittable)
+        XCTAssertTrue(send.isEnabled && send.isHittable)
+        picture("LargestType-Corrected")
+        button("send")
+        XCTAssertTrue(app.staticTexts["answer"].waitForExistence(timeout: waitTime))
+        XCTAssertEqual(app.staticTexts["answer"].label, answer)
+    }
+
     func testComposerReturnsWithDraftAfterBackgrounding() {
         open()
         enterCaption("Tomorrow")
@@ -197,6 +304,7 @@ final class PlayTests: XCTestCase {
         enterCaption("Tomorrow")
         button("閉じる")
         XCTAssertEqual(app.buttons["write"].label, "下書きの続きを書く")
+        XCTAssertEqual(app.buttons["write"].value as? String, "Tomorrow")
         XCTAssertFalse(app.staticTexts["自分のひとことを公開している間だけ、同じお題の投稿が読めます。"].exists)
         tap(app.tabBars.buttons["お題一覧"])
         let draft = app.buttons[historyID]
@@ -380,14 +488,19 @@ final class PlayTests: XCTestCase {
     }
 
     func testLargeTypeCanOpenComposer() {
-        open(large: true)
+        open(size: .accessibilityLarge)
         picture("10-Large")
         button("write")
         XCTAssertTrue(field("caption").waitForExistence(timeout: waitTime))
         picture("11-LargeCompose")
         let input = field("caption")
+        verifyWritingInsets(input)
         tap(input)
         input.typeText("Tomorrow")
+        verifyWritingInsets(input)
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(app.buttons["send"].frame.maxY + 7.5, app.keyboards.firstMatch.frame.minY)
+        }
         XCTAssertFalse(app.staticTexts["閉じても下書きが残ります"].exists)
         selectAudience("同じお題の投稿者")
         XCTAssertEqual(app.buttons["send"].label, "公開する")
@@ -478,7 +591,7 @@ final class PlayTests: XCTestCase {
             ("ar", "ar_EG", "المشاركون", "إظهار علم مع هذا المنشور", "نشر"),
             ("de", "de_DE", "Wer mitmacht", "Flagge für diesen Beitrag anzeigen", "Veröffentlichen")
         ] {
-            open(language, locale: locale, large: language == "de")
+            open(language, locale: locale, size: language == "de" ? .accessibilityLarge : nil)
             button("write")
             selectAudience(audience)
             let explanation = enableFlag()
@@ -500,8 +613,13 @@ final class PlayTests: XCTestCase {
         tap(app.tabBars.buttons["お題一覧"])
         let search = field("search")
         if search.exists, search.value as? String != "2026-12-27" {
+            XCTAssertEqual(search.label, "ひとことや日付で検索")
+            verifySingleInput(search)
             tap(search)
-            search.typeText("2026-12-27\n")
+            search.typeText("2026-12-27")
+            search.typeText(XCUIKeyboardKey.return.rawValue)
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: waitTime))
+            XCTAssertEqual(search.value as? String, "2026-12-27")
         }
         button("history-0.\(slot)")
     }
@@ -920,9 +1038,12 @@ final class PlayTests: XCTestCase {
         button("more-answers-0.18")
         XCTAssertTrue(app.staticTexts[older].waitForExistence(timeout: waitTime))
         XCTAssertFalse(app.staticTexts[newest].exists)
+        XCTAssertTrue(app.staticTexts["このお題の投稿"].exists)
+        XCTAssertFalse(app.buttons["shelf-latest"].exists)
         picture("29-SamePhoto")
         button("reader-back")
         XCTAssertTrue(app.staticTexts[newest].waitForExistence(timeout: waitTime))
+        XCTAssertTrue(app.buttons["shelf-picks"].isSelected)
         button("my-answer-0.18")
         verifyVisibility("公開中")
         XCTAssertEqual(app.staticTexts["answer"].label, "Does anyone have a biscuit?")
@@ -1033,6 +1154,63 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: waitTime))
     }
 
+    func testMaximumTypeCanCorrectAnOverlongPublicName() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
+        open()
+        enterCaption("出番が来るまで、ここで待ってます。")
+        selectAudience("同じお題の投稿者")
+        button("send")
+        verifyVisibility("公開中")
+        app.terminate()
+
+        open("pt", locale: "pt_BR", size: .accessibilityExtraExtraExtraLarge)
+        tap(app.tabBars.buttons.element(boundBy: 2))
+        button("page-menu")
+        button("Editar portfólio")
+        let work = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'select-work-'")).firstMatch
+        XCTAssertTrue(field("work-count").waitForExistence(timeout: waitTime))
+        for _ in 0..<4 where !work.isHittable { app.swipeUp() }
+        tap(work)
+        let pen = field("pen")
+        XCTAssertTrue(pen.waitForExistence(timeout: waitTime))
+        let header = app.navigationBars.firstMatch
+        XCTAssertGreaterThanOrEqual(pen.frame.minY, header.frame.maxY)
+        picture("PublicName-Selected")
+        tap(pen)
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: waitTime))
+        XCTAssertEqual(pen.label, "Nome público (opcional, até 16 caracteres)")
+        verifySingleInput(pen)
+        verifyWritingInsets(pen)
+        let count = app.staticTexts["name-count"]
+        XCTAssertEqual(count.label, "0 de 16 caracteres")
+        XCTAssertTrue(count.isHittable)
+        XCTAssertLessThanOrEqual(count.frame.maxY, keyboard.frame.minY)
+        picture("PublicName-Hint")
+
+        pen.typeText("abcdefghijklmnopq")
+        let warning = app.staticTexts["name-excess"]
+        XCTAssertTrue(warning.waitForExistence(timeout: waitTime))
+        XCTAssertEqual(warning.label, "Caracteres acima do limite (1)")
+        XCTAssertTrue(warning.isHittable)
+        XCTAssertGreaterThanOrEqual(warning.frame.minY, pen.frame.maxY)
+        XCTAssertLessThanOrEqual(warning.frame.maxY, keyboard.frame.minY)
+        verifyWritingInsets(pen)
+        picture("PublicName-Warning")
+        pen.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(warning.waitForNonExistence(timeout: waitTime))
+        XCTAssertEqual(count.label, "16 de 16 caracteres")
+        XCTAssertTrue(count.isHittable)
+        XCTAssertEqual(pen.value as? String, "abcdefghijklmnop")
+        verifyWritingInsets(pen)
+        picture("PublicName-Corrected")
+
+        app.terminate()
+        open()
+        button("visibility")
+        withdrawPost()
+    }
+
     func testOptInShowcaseAndFirstReaction() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         let visitor = LocalWriter()
@@ -1059,21 +1237,51 @@ final class PlayTests: XCTestCase {
         button("page-menu")
         button("代表作を選ぶ")
         let selection = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'select-work-'")).firstMatch
+        show(selection)
+        let workCount = field("work-count")
+        XCTAssertEqual(workCount.label, "0件を選択中、最大3件")
         tap(selection)
-        let pen = app.textFields["pen"]
+        XCTAssertEqual(workCount.label, "1件を選択中、最大3件")
+        let pen = field("pen")
+        XCTAssertTrue(pen.waitForExistence(timeout: waitTime))
+        XCTAssertTrue([XCUIElement.ElementType.textField, .textView].contains(pen.elementType))
+        XCTAssertEqual(pen.label, "公開名（任意・16文字まで）")
+        verifySingleInput(pen)
+        verifyWritingInsets(pen)
         let save = app.buttons["save-showcase"]
         XCTAssertEqual(save.label, "匿名で代表作にする")
         XCTAssertTrue(app.staticTexts["name-visibility"].exists)
         tap(pen)
-        pen.typeText("12345678901234567")
+        pen.typeText("12345678901")
+        let count = app.staticTexts["name-count"]
+        XCTAssertFalse(count.exists)
+        pen.typeText("2")
+        XCTAssertTrue(count.waitForExistence(timeout: waitTime))
+        XCTAssertEqual(count.label, "12文字、上限16文字")
+        verifyWritingInsets(pen)
+        pen.typeText("3456")
+        XCTAssertEqual(count.label, "16文字、上限16文字")
+        verifyWritingInsets(pen)
+        XCTAssertTrue(save.isEnabled)
+        pen.typeText("7")
+        verifyWritingInsets(pen)
+        XCTAssertFalse(count.exists)
         XCTAssertTrue(app.staticTexts["name-excess"].waitForExistence(timeout: waitTime))
         XCTAssertEqual(app.staticTexts["name-excess"].label, "あと1文字減らしてください")
         XCTAssertFalse(save.isEnabled)
         picture("Copy-NameLimit")
+        pen.typeText(XCUIKeyboardKey.return.rawValue)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: waitTime))
+        XCTAssertEqual(pen.value as? String, "12345678901234567")
+        XCTAssertEqual(workCount.label, "1件を選択中、最大3件")
+        XCTAssertFalse(save.isEnabled)
+        pen.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         pen.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 17))
         pen.typeText("Taro")
+        verifyWritingInsets(pen)
         XCTAssertTrue(app.staticTexts["name-excess"].waitForNonExistence(timeout: waitTime))
         XCTAssertEqual(save.label, "公開名付きで代表作にする")
+        XCTAssertEqual(pen.value as? String, "Taro")
         picture("25-Showcase")
         button("save-showcase")
         button("page-menu")

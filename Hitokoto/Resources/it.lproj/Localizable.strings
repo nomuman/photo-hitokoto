@@ -41,7 +41,7 @@
 "現在、公開を停止しています。" = "Per ora non puoi pubblicare, reagire o inviare segnalazioni.";
 "この操作は取り消されました。" = "Operazione annullata.";
 "ひとこと" = "Didascalia";
-"%ld文字、上限60文字" = "Caratteri inseriti: %ld su 60";
+"%ld文字、上限%ld文字" = "Caratteri inseriti, %ld su %ld";
 "下書きを保存できません。閉じる前に文章をコピーしてください。" = "Impossibile salvare la bozza. Copia il testo prima di chiudere.";
 "公開する" = "Pubblica";
 "保存" = "Salva";
@@ -219,7 +219,9 @@
 "この機能はまだ使えません。" = "Questa funzione non è ancora disponibile.";
 "代表作" = "In vetrina";
 "代表作を選ぶ" = "Modifica vetrina";
+"%ld件を選択中、最大%ld件" = "Hai selezionato %ld su %ld";
 "公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。" = "Scegli fino a tre didascalie pubblicate. Solo queste compariranno insieme come tue.";
+"公開名（任意）" = "Nome pubblico (facoltativo)";
 "公開名（任意・16文字まで）" = "Nome pubblico (facoltativo, max 16 caratteri)";
 "すべて外す" = "Deseleziona tutto";
 "代表作と公開名を外す" = "Rimuovi vetrina e nome";

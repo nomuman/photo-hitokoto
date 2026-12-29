@@ -41,7 +41,7 @@
 "現在、公開を停止しています。" = "Hiện bạn không thể đăng bài, thả cảm xúc hay gửi báo cáo.";
 "この操作は取り消されました。" = "Thao tác này đã bị hủy.";
 "ひとこと" = "Chú thích";
-"%ld文字、上限60文字" = "%ld trên 60 ký tự";
+"%ld文字、上限%ld文字" = "%ld trên %ld ký tự";
 "下書きを保存できません。閉じる前に文章をコピーしてください。" = "Không lưu được bản nháp. Hãy sao chép nội dung trước khi đóng.";
 "公開する" = "Đăng";
 "保存" = "Lưu";
@@ -219,7 +219,9 @@
 "この機能はまだ使えません。" = "Tính năng này chưa khả dụng.";
 "代表作" = "Bài nổi bật";
 "代表作を選ぶ" = "Chọn bài nổi bật";
+"%ld件を選択中、最大%ld件" = "Đã chọn %ld trên %ld";
 "公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。" = "Chọn tối đa 3 bài đã đăng. Chỉ những bài bạn chọn mới được tập hợp thành các bài nổi bật của bạn.";
+"公開名（任意）" = "Tên hiển thị (tùy chọn)";
 "公開名（任意・16文字まで）" = "Tên hiển thị (không bắt buộc, tối đa 16 ký tự)";
 "すべて外す" = "Bỏ chọn tất cả";
 "代表作と公開名を外す" = "Gỡ bài nổi bật và tên";

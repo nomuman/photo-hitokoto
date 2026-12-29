@@ -149,11 +149,11 @@ private struct LaunchIntro: View {
     var body: some View {
         ZStack {
             Color.paper.ignoresSafeArea()
-            VStack(spacing: 8) {
+            VStack(spacing: 2) {
                 if let frame {
                     Image(decorative: frame, scale: 2)
-                        .resizable().frame(width: 176, height: 176)
-                        .shadow(color: .black.opacity(0.16), radius: 7, y: 8)
+                        .resizable().frame(width: 168, height: 168)
+                        .shadow(color: .black.opacity(0.13), radius: 6, y: 6)
                 }
                 Group {
                     if let brand = Brand.current {
@@ -161,12 +161,13 @@ private struct LaunchIntro: View {
                             .resizable().scaledToFit().frame(width: 228)
                     } else {
                         Text(verbatim: L("写真でひとこと")).font(.seedTitle2)
-                            .multilineTextAlignment(.center).padding(.horizontal)
+                            .multilineTextAlignment(.center).padding(.horizontal, LayoutScale.margin)
                     }
                 }
                 .offset(y: 11 * (1 - nameProgress))
                 .opacity(nameProgress)
             }
+            .offset(y: -20)
         }
         .accessibilityHidden(true)
         .onTapGesture(perform: finish)
@@ -199,16 +200,33 @@ private struct RootView: View {
         @Bindable var model = model
         Group {
             if model.readError {
-                VStack(spacing: 20) {
-                    ErrorNote(text: Problem.read.localizedDescription)
-                    Button(L("読み直す")) {
-                        model.load()
-                        if !model.readError {
-                            model.resumeEvent()
-                            Task { await reminders.update(model.journal.notifications) }
-                        }
-                    }.buttonStyle(ActionStyle(level: .main))
-                }.padding(24)
+                ScrollView {
+                    VStack(spacing: 24) {
+                        Image(systemName: "lock.iphone")
+                            .font(.largeTitle)
+                            .foregroundStyle(Color.softInk)
+                            .accessibilityHidden(true)
+                        Text(Problem.read.localizedDescription)
+                            .font(.seedBody)
+                            .lineSpacing(4)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("error")
+                        Button(L("読み直す")) {
+                            model.load()
+                            if !model.readError {
+                                model.resumeEvent()
+                                Task { await reminders.update(model.journal.notifications) }
+                            }
+                        }.buttonStyle(ActionStyle(level: .main))
+                    }
+                    .padding(.horizontal, LayoutScale.margin)
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: LayoutScale.column)
+                    .frame(maxWidth: .infinity)
+                }
+                .defaultScrollAnchor(.center, for: .alignment)
+                .scrollBounceBehavior(.basedOnSize)
+                .canvas()
             } else {
                 TabView(selection: $model.tab) {
                     TodayView()

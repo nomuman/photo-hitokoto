@@ -21,10 +21,15 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle(L("起動時におすすめを開く"), isOn: Binding(
+                    Toggle(isOn: Binding(
                         get: { model.journal.opensReader == true },
                         set: { value in model.note { $0.opensReader = value } }
-                    ))
+                    )) {
+                        Text(L("起動時におすすめを開く"))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .toggleStyle(ReadingToggleStyle())
                     .accessibilityIdentifier("open-reader")
                 }
                 Section {
@@ -33,7 +38,16 @@ struct SettingsView: View {
                             get: { selections.contains(slot) },
                             set: { active in setReminder(slot, to: active) }
                         )) {
-                            Text(verbatim: DateText.japaneseClock ? slot.time : slot.localTime)
+                            HStack(spacing: 12) {
+                                if DateText.japaneseClock {
+                                    Image(systemName: slot == .morning ? "sun.max" : "sun.horizon")
+                                        .foregroundStyle(Color.softInk)
+                                        .frame(minWidth: 24)
+                                        .accessibilityHidden(true)
+                                }
+                                Text(verbatim: DateText.japaneseClock ? slot.time : slot.localTime)
+                                    .monospacedDigit()
+                            }
                         }
                         .disabled(reminders.busy)
                         .accessibilityIdentifier("notify-\(slot.rawValue)")
@@ -47,7 +61,9 @@ struct SettingsView: View {
                             .disabled(reminders.busy)
                             .accessibilityIdentifier("retry-notifications")
                     }
-                } header: { Text(L("お題の通知")).font(.seedSubheadlineBold) } footer: {
+                } header: {
+                    Text(L("お題の通知")).font(.seedSubheadlineBold).foregroundStyle(Color.softInk)
+                } footer: {
                     if let warning = reminders.status.warning {
                         Text(verbatim: warning).font(.seedFootnote).foregroundStyle(Color.warningInk).accessibilityIdentifier("notification-status")
                     }
@@ -57,33 +73,49 @@ struct SettingsView: View {
                         NavigationLink(L("ブロックと非表示")) { BlockedList() }
                     }
                     NavigationLink(L("遊び方と公開範囲")) { AboutView(version: version) }
-                    Link(L("プライバシー"), destination: PhotoClient.privacyURL)
+                    Link(destination: PhotoClient.privacyURL) {
+                        HStack {
+                            Text(L("プライバシー"))
+                            Spacer()
+                            Image(systemName: "arrow.up.right").font(.footnote.bold())
+                                .accessibilityHidden(true)
+                        }
+                    }
                 }
                 Section {
                     DisclosureGroup(L("データの削除"), isExpanded: $showDeletion) {
+                        Text(L("アプリを削除すると端末の記録は消えます。公開した投稿は先にここで削除してください。"))
+                            .font(.seedFootnote).foregroundStyle(Color.softInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(role: .destructive) { confirmPhotos = true } label: {
+                            Label {
+                                Text(L("保存したお題写真を削除"))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            } icon: {
+                                Image(systemName: "photo.on.rectangle")
+                            }
+                                .foregroundStyle(Color.ink)
+                        }
+                        .disabled(model.working || clearedPhotos || (!selections.isEmpty && reminders.busy))
+                        .accessibilityIdentifier("clear-photos")
+                        if clearedPhotos {
+                            Label(L("お題写真を削除しました。"), systemImage: "checkmark")
+                                .font(.seedFootnote).foregroundStyle(Color.softInk)
+                                .accessibilityIdentifier("photos-cleared")
+                        }
                         if model.journal.usesWorld || publicIdentity {
                             eraseButton(.world)
                         }
                         if hasLegacy { eraseButton(.legacy) }
-                        Button(L("保存したお題写真を削除"), role: .destructive) { confirmPhotos = true }
-                            .disabled(model.working || clearedPhotos || (!selections.isEmpty && reminders.busy))
-                            .accessibilityIdentifier("clear-photos")
-                        if clearedPhotos {
-                            Text(L("お題写真を削除しました。")).font(.seedFootnote)
-                                .accessibilityIdentifier("photos-cleared")
-                        }
                         eraseButton(.all)
                     }
                     if let errorText { ErrorNote(text: errorText) }
-                } footer: {
-                    if showDeletion {
-                        Text(L("アプリを削除すると端末の記録は消えます。公開した投稿は先にここで削除してください。")).font(.seedFootnote)
-                    }
                 }
             }
             .font(.seedBody)
             .scrollContentBackground(.hidden)
-            .background(Color.paper)
+            .background(Color.surface)
             .tint(Color.secondaryInk)
             .navigationTitle(L("設定"))
             .navigationBarTitleDisplayMode(.inline)
@@ -118,9 +150,19 @@ struct SettingsView: View {
     }
 
     private func eraseButton(_ mode: Notebook.Erasure) -> some View {
-        Button(mode.title, role: .destructive) { erasure = mode }
-            .disabled(model.working)
-            .accessibilityIdentifier("erase-" + mode.rawValue)
+        let symbol = switch mode {
+        case .world: "person.2"
+        case .legacy: "person.3"
+        case .all: "trash"
+        }
+        return Button(role: .destructive) { erasure = mode } label: {
+            Label(mode.title, systemImage: symbol)
+                .foregroundStyle(Color.warningInk)
+                .font(mode == .all ? .seedHeadline : .seedBody)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .disabled(model.working)
+        .accessibilityIdentifier("erase-" + mode.rawValue)
     }
 
     private var version: String {
@@ -179,14 +221,18 @@ private struct BlockedList: View {
     var body: some View {
         List {
             if !model.journal.blocked.isEmpty {
-                Section(L("ブロックした人")) {
+                Section {
                     ForEach(model.journal.blocked.keys.sorted(), id: \.self) { key in
                         HStack {
                             Text(verbatim: model.journal.blocked[key] ?? "")
                             Spacer()
                             Button(L("解除")) { model.note { $0.blocked[key] = nil } }
+                                .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
+                                .buttonStyle(.borderless)
                         }
                     }
+                } header: {
+                    Text(L("ブロックした人")).font(.seedSubheadlineBold).foregroundStyle(Color.softInk)
                 }
             }
             if !model.journal.hidden.isEmpty {
@@ -195,9 +241,10 @@ private struct BlockedList: View {
         }
         .font(.seedBody)
         .scrollContentBackground(.hidden)
-        .background(Color.paper)
+        .background(Color.surface)
         .tint(Color.secondaryInk)
         .navigationTitle(L("ブロックと非表示"))
+        .navigationBarTitleDisplayMode(.inline)
         .onChange(of: model.journal.blocked.isEmpty && model.journal.hidden.isEmpty) { _, empty in
             if empty { dismiss() }
         }
@@ -208,29 +255,54 @@ private struct AboutView: View {
     let version: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            if #available(iOS 18, *) {
-                NavigationLink(L("翻訳の例")) { SampleViewContent() }
-                    .buttonStyle(ActionStyle(level: .secondary))
+        VStack(alignment: .leading, spacing: 24) {
+            section(L("お題")) {
+                Text(L("同じお題に何度でも書けます。1件60文字まで。"))
+                Text(L("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。"))
             }
-            Text(L("お題")).font(.seedHeadline)
-            Text(L("同じお題に何度でも書けます。1件60文字まで。"))
-            Text(L("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。"))
-            Text(L("自分だけ")).font(.seedHeadline)
-            Text(L("下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。"))
-            Text(L("「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。"))
-            Text(L("みんなの投稿")).font(.seedHeadline)
-            Text(L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"))
-            Text(L("朝と夕方は別のお題です。下書きや「自分だけ」では、ほかの人の投稿は読めません。"))
-            Text(L("自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。"))
-            Text(L("国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。"))
-            Text(L("「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
-            Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
-            Text(L("問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。"))
-            Text(verbatim: version).font(.seedFootnote).foregroundStyle(Color.softInk)
+            section(L("自分だけ")) {
+                Text(L("下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。"))
+                Text(L("「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。"))
+            }
+            section(L("みんなの投稿")) {
+                Text(L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"))
+                Text(L("朝と夕方は別のお題です。下書きや「自分だけ」では、ほかの人の投稿は読めません。"))
+                NavigationLink {
+                    SampleViewContent()
+                } label: {
+                    HStack {
+                        Image(systemName: "translate")
+                        Text(L("翻訳の例"))
+                        Spacer()
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                    }
+                    .frame(minHeight: LayoutScale.control)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(ActionStyle(level: .secondary))
+                Text(L("自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。"))
+                Text(L("国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。"))
+                Text(L("「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
+                Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L("問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。"))
+                Text(verbatim: version).font(.seedFootnote).foregroundStyle(Color.softInk)
+            }
         }
+        .lineSpacing(3)
         .pageScroll()
         .navigationTitle(L("遊び方と公開範囲"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: title).font(.seedTitle3)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
