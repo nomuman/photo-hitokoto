@@ -37,6 +37,32 @@ final class WorldTests: XCTestCase {
     }
 
     @MainActor
+    func testLongPublishTitlesFitNarrowScreensWithLargeText() throws {
+        for code in ["de", "id"] {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: code, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            let title = bundle.localizedString(forKey: "公開する", value: nil, table: nil)
+            XCTAssertNotEqual(title, "公開する", code)
+            for size in [DynamicTypeSize.accessibility3, .accessibility4, .accessibility5] {
+                func height<Label: View>(_ label: Label) throws -> CGFloat {
+                    let button = Button(action: {}) { label }
+                        .buttonStyle(ActionStyle(level: .main))
+                        .frame(width: 375 - 2 * LayoutScale.margin)
+                        .dynamicTypeSize(size)
+                        .environment(\.locale, Locale(identifier: code))
+                    return try XCTUnwrap(ImageRenderer(content: button).uiImage).size.height
+                }
+
+                let actual = try height(PublishTitle(title: title))
+                let standard = try height(Text(verbatim: title).fixedSize())
+                let compact = try height(Text(verbatim: title).font(.seedFootnoteBold).fixedSize())
+                XCTAssertGreaterThanOrEqual(actual, compact, "\(code) \(size)")
+                XCTAssertLessThanOrEqual(actual, standard, "\(code) \(size)")
+            }
+        }
+    }
+
+    @MainActor
     func testLaunchArtworkAndLocalizedNames() throws {
         let frames = try XCTUnwrap(LaunchFrames())
         XCTAssertEqual(LaunchFrames.count, 30)

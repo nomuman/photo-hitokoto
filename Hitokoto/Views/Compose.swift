@@ -58,6 +58,26 @@ private extension View {
     }
 }
 
+struct PublishTitle: View {
+    let title: String
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        let label = Text(verbatim: title)
+        if type >= .accessibility3 {
+            ViewThatFits(in: .horizontal) {
+                label.fixedSize()
+                label.font(.seedSubheadlineBold).fixedSize()
+                label.font(.seedFootnoteBold).fixedSize()
+                label.font(.seedFootnoteBold).tracking(-0.75).fixedSize()
+                label.fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            label.frame(minWidth: type.isAccessibilitySize ? 72 : 118)
+        }
+    }
+}
+
 struct Composer: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -300,6 +320,12 @@ struct Composer: View {
                 if !publish || !type.isAccessibilitySize {
                     audienceLabel(withIcon: true)
                         .fixedSize(horizontal: true, vertical: false)
+                } else if type >= .accessibility4 {
+                    audienceLabel(withIcon: false)
+                        .fixedSize(horizontal: true, vertical: false)
+                    audienceLabel(withIcon: false)
+                        .font(.seedFootnoteBold)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 audienceLabel(withIcon: false)
             }
@@ -329,7 +355,7 @@ struct Composer: View {
         Button { submit() } label: {
             if submitting && model.reviewing { Text(L("このiPhoneで確認中…")) }
             else if submitting { ProgressView().tint(Color.paper) }
-            else if publish { Text(L("公開する")).frame(minWidth: type.isAccessibilitySize ? 72 : 118) }
+            else if publish { PublishTitle(title: L("公開する")) }
             else { Text(L("保存")).frame(minWidth: type.isAccessibilitySize ? 72 : 118).accessibilityLabel(L("自分だけに保存")) }
         }
         .disabled(disabled)
