@@ -7,6 +7,35 @@ final class TopicTests: XCTestCase {
     let morning = Topic(day: 1, slot: .morning)
     let evening = Topic(day: 1, slot: .evening)
 
+    @MainActor
+    func testSnapshotCoverHidesEveryLayerAndRevealsTheOriginalWindow() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.isHidden = false
+        defer {
+            window.isHidden = true
+            window.windowScene = nil
+        }
+        let content = UIView(frame: window.bounds)
+        window.addSubview(content)
+        let center = NotificationCenter.default
+        defer { center.post(name: UIScene.didActivateNotification, object: scene) }
+        center.post(name: UIScene.willDeactivateNotification, object: scene)
+        let cover = try XCTUnwrap(window.subviews.last as? SnapshotCover)
+        XCTAssertEqual(cover.frame, window.bounds)
+        XCTAssertEqual(cover.backgroundColor?.resolvedColor(with: window.traitCollection).cgColor.alpha, 1)
+        let sheet = UIView(frame: window.bounds)
+        window.addSubview(sheet)
+        center.post(name: UIScene.didEnterBackgroundNotification, object: scene)
+        XCTAssertTrue(window.subviews.last === cover)
+        XCTAssertEqual(window.subviews.filter { $0 is SnapshotCover }.count, 1)
+        center.post(name: UIScene.didActivateNotification, object: scene)
+        XCTAssertNil(cover.superview)
+        XCTAssertTrue(window.subviews.last === sheet)
+        XCTAssertTrue(content.superview === window)
+    }
+
     func testJapanBoundariesBeforeAfterAndMidnight() {
         XCTAssertNil(Topic.latest(at: Topic.origin))
         XCTAssertEqual(Topic.latest(at: morning.release.addingTimeInterval(-0.1)), Topic(day: 0, slot: .evening))

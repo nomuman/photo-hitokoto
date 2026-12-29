@@ -1,5 +1,41 @@
 import SwiftUI
 
+@MainActor
+final class SnapshotCover: UIView {
+    static func observeScenes() {
+        for name in [UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification, UIScene.didActivateNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(update), name: name, object: nil)
+        }
+    }
+
+    @objc private static func update(_ notification: Notification) {
+        guard let scene = notification.object as? UIWindowScene else { return }
+        for window in scene.windows {
+            if notification.name == UIScene.didActivateNotification {
+                hide(on: window)
+            } else if window.windowLevel == .normal && !window.isHidden {
+                show(on: window)
+            }
+        }
+    }
+
+    static func show(on window: UIWindow) {
+        if let cover = window.subviews.first(where: { $0 is SnapshotCover }) {
+            window.bringSubviewToFront(cover)
+            return
+        }
+        let cover = SnapshotCover(frame: window.bounds)
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.backgroundColor = UIColor(Color.paper)
+        cover.accessibilityViewIsModal = true
+        window.addSubview(cover)
+    }
+
+    static func hide(on window: UIWindow) {
+        window.subviews.first(where: { $0 is SnapshotCover })?.removeFromSuperview()
+    }
+}
+
 @main
 struct HitokotoApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
@@ -12,6 +48,7 @@ struct HitokotoApp: App {
 
     init() {
         LineSeed.configureControls()
+        SnapshotCover.observeScenes()
     }
 
     var body: some Scene {

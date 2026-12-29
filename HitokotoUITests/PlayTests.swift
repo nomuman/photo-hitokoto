@@ -138,6 +138,19 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["answer"].exists)
     }
 
+    func testComposerReturnsWithDraftAfterBackgrounding() {
+        open()
+        enterCaption("Tomorrow")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: waitTime))
+        app.activate()
+        let draft = field("caption")
+        XCTAssertTrue(draft.waitForExistence(timeout: waitTime))
+        XCTAssertEqual(draft.value as? String, "Tomorrow")
+        button("閉じる")
+        XCTAssertTrue(app.staticTexts["Tomorrow"].waitForExistence(timeout: waitTime))
+    }
+
     func testDraftSurvivesRelaunchAndDefaultsToPrivate() {
         open()
         enterCaption("Tomorrow")

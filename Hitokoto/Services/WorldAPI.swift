@@ -167,6 +167,11 @@ final class NoRedirect: NSObject, URLSessionTaskDelegate {
 }
 
 actor WorldAPI {
+    private enum Limit: Hashable {
+        case world, legacy, operation(Command.Action)
+    }
+
+    private var retryAfter: [Limit: ContinuousClock.Instant] = [:]
     static let origin = URL(string: "https://photo-hitokoto.nomuman625.workers.dev")!
     #if HITOKOTO_LOCAL_WORLD && DEBUG && targetEnvironment(simulator)
     static let service = URL(string: "http://127.0.0.1:8797")!
@@ -233,6 +238,12 @@ actor WorldAPI {
 
     func send<T: Decodable>(_ command: Command, legacy: Bool = false, as type: T.Type = T.self) async throws -> T {
         guard !legacy || command.action == .forget || command.action == .erase else { throw Problem.changed }
+        let scope: Limit = legacy ? .legacy : .world
+        let now = ContinuousClock.now
+        if let deadline = retryAfter[scope], deadline > now { throw ServerFailure(error: "limit") }
+        if !legacy, let deadline = retryAfter[.operation(command.action)], deadline > now {
+            throw ServerFailure(error: "limit")
+        }
         let route = legacy ? "v1" : (usePrevious ? "v2" : "v3")
         if route == "v2", !command.compatibleWithV2 { throw ServerFailure(error: "unsupported") }
         var request = URLRequest(url: endpoint.appending(path: route))
@@ -242,12 +253,20 @@ actor WorldAPI {
         request.httpBody = try JSONEncoder().encode(command)
         do {
             let (data, response) = try await session.data(for: request)
-            if route == "v3", (response as? HTTPURLResponse)?.statusCode == 404,
+            guard let result = response as? HTTPURLResponse else { throw Problem.connection }
+            if result.statusCode == 429 {
+                let seconds = result.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init)
+                let limit: Limit = legacy || seconds != nil ? scope : .operation(command.action)
+                let deadline = ContinuousClock.now.advanced(by: .seconds(min(3600, max(1, seconds ?? 60))))
+                retryAfter[limit] = max(retryAfter[limit] ?? deadline, deadline)
+                throw ServerFailure(error: "limit")
+            }
+            if route == "v3", result.statusCode == 404,
                (try? JSONDecoder().decode(ServerFailure.self, from: data))?.error == "route" {
                 usePrevious = true
                 return try await send(command, as: type)
             }
-            guard let result = response as? HTTPURLResponse, result.statusCode == 200 else {
+            guard result.statusCode == 200 else {
                 throw (try? JSONDecoder().decode(ServerFailure.self, from: data)) ?? ServerFailure(error: "server")
             }
             return try JSONDecoder().decode(type, from: data)

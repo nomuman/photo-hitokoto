@@ -379,6 +379,8 @@ final class ParticipationTests: XCTestCase {
 
 #if DEBUG && targetEnvironment(simulator)
 private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    private static var limited = Set<URL>()
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
@@ -393,7 +395,13 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
         }
         let status: Int
         let response: String
+        var headers = [String: String]()
         switch url.path {
+        case let path where (path.hasPrefix("/limited-") || path.hasPrefix("/noheader-")) &&
+            Self.lock.withLock({ Self.limited.insert(url).inserted }):
+            status = 429
+            if path.hasPrefix("/limited-") { headers["Retry-After"] = "1" }
+            response = ""
         case "/missing/v3":
             status = 404
             response = #"{"error":"route"}"#
@@ -422,7 +430,7 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
             status = 200
             response = #"{"state":"public","post":"11111111-1111-1111-1111-111111111111","ok":true,"items":[],"locked":[],"next":null}"#
         }
-        guard let result = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else {
+        guard let result = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
@@ -450,6 +458,47 @@ extension ParticipationTests {
         let status: PublicStatus = try await start.send(.publish(record, ticket: UUID().uuidString))
         XCTAssertEqual(status.state, .published)
         return localAPI(route, account: account)
+    }
+
+    @MainActor
+    func testRateLimitHoldsRequestsWithoutLosingLocalEntries() async throws {
+        let api = localAPI("limited-" + UUID().uuidString)
+        let book = Notebook(file: JournalFile(directory: try folder()), api: api, moderator: CaptionModerator { _ in .allow })
+        do {
+            try await book.save("保存できる", for: first, publish: true)
+            XCTFail("Expected a rate limit")
+        } catch let failure as ServerFailure {
+            XCTAssertEqual(failure.error, "limit")
+        }
+        let saved = try XCTUnwrap(book.file.load().answers(for: first).first)
+        XCTAssertNil(saved.publication)
+        XCTAssertEqual(saved.text, "保存できる")
+        do {
+            _ = try await api.send(Command(action: .status, ticket: UUID().uuidString), as: PublicStatus.self)
+            XCTFail("The next request must wait")
+        } catch let failure as ServerFailure {
+            XCTAssertEqual(failure.error, "limit")
+        }
+        try await book.save("自分だけの記録", for: second, publish: false)
+        XCTAssertEqual(try book.file.load().answers(for: second).first?.text, "自分だけの記録")
+        try await Task.sleep(for: .milliseconds(1100))
+        let status: PublicStatus = try await api.send(Command(action: .status, ticket: UUID().uuidString))
+        XCTAssertEqual(status.state, .published)
+    }
+
+    @MainActor
+    func testMissingRetryHeaderOnlyPausesTheRejectedOperation() async throws {
+        let api = try await localReader("noheader-" + UUID().uuidString)
+        for _ in 0..<2 {
+            do {
+                _ = try await api.send(Command(action: .report), as: Receipt.self)
+                XCTFail("Report should be limited")
+            } catch let failure as ServerFailure {
+                XCTAssertEqual(failure.error, "limit")
+            }
+        }
+        let receipt: Receipt = try await api.send(Command(action: .withdraw, ticket: UUID().uuidString))
+        XCTAssertTrue(receipt.ok)
     }
 
     @MainActor
