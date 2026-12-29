@@ -2,6 +2,8 @@ import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
 import { ClubError, initialize, operate } from './club.mjs'
 import { setupWorld, worldAction, reviewWorld } from './world.mjs'
 import { allowedAtEdge } from './rate-limit.mjs'
+import { ReportAlerts } from './report-alerts.mjs'
+import { alertRoute } from './alert-route.mjs'
 import { language, promptPage } from './prompt.mjs'
 import { invitationPage, privacyPage } from './pages.mjs'
 import invitation from './invite.html'
@@ -79,13 +81,52 @@ export class HitokotoWorld extends LimitedObject {
   constructor(ctx, env) {
     super(ctx, env)
     ctx.storage.transactionSync(() => setupWorld(ctx.storage.sql))
+    this.alerts = new ReportAlerts(ctx.storage.sql)
+    if (env.REPORT_VAPID) ctx.waitUntil(this.scheduleAlerts())
   }
 
   run(credential, network, input, version, country) {
-    return this.execute(credential, network, input, (sql, now) => worldAction(sql, credential, input, now, version, country))
+    let wake = false
+    const result = this.execute(credential, network, input, (sql, now) =>
+      worldAction(sql, credential, input, now, version, country, time => {
+        wake = this.alerts.report(time)
+      }))
+    if (wake && result.status === 200) this.ctx.waitUntil(this.scheduleAlerts())
+    return result
+  }
+
+  async scheduleAlerts() {
+    if (!this.env.REPORT_VAPID) return
+    const scheduled = await this.ctx.storage.getAlarm()
+    const due = this.alerts.due()
+    if (due !== undefined && (scheduled === null || scheduled > due)) {
+      await this.ctx.storage.setAlarm(Math.max(due, Date.now() + 100))
+    }
+  }
+
+  async alarm() {
+    const storage = this.ctx.storage
+    const job = storage.transactionSync(() => this.alerts.take(Date.now(), () =>
+      reviewWorld(storage.sql, { action: 'status' }, Date.now()).pending))
+    if (job) {
+      const { status, retryAfter } = await this.alerts.send(job, this.env.REPORT_VAPID).catch(() => ({ status: 0 }))
+      storage.transactionSync(() => this.alerts.finish(job, status, Date.now(), retryAfter))
+    }
+    await this.scheduleAlerts()
+  }
+
+  alertClient(input) {
+    const result = this.ctx.storage.transactionSync(() => this.alerts.client(input, Date.now()))
+    if (result.ok && ['activate', 'test'].includes(input.action)) this.ctx.waitUntil(this.scheduleAlerts())
+    return result
   }
 
   moderate(decision) {
+    if (decision.action.startsWith('alert-')) {
+      const result = this.ctx.storage.transactionSync(() => this.alerts.manage(decision, Date.now()))
+      if (result.ok && decision.action === 'alert-test') this.ctx.waitUntil(this.scheduleAlerts())
+      return result
+    }
     return this.ctx.storage.transactionSync(() => reviewWorld(this.ctx.storage.sql, decision, Date.now()))
   }
 }
@@ -94,7 +135,8 @@ export class Moderation extends WorkerEntrypoint {
   async fetch(request) {
     if (request.method !== 'POST') return json({ error: 'route' }, 404)
     const decision = await request.json().catch(() => null)
-    if (!['status', 'queue', 'restore', 'remove', 'suspend'].includes(decision?.action)) {
+    if (!['status', 'queue', 'restore', 'remove', 'suspend',
+      'alert-invite', 'alert-status', 'alert-test', 'alert-revoke'].includes(decision?.action)) {
       return json({ error: 'invalid' }, 400)
     }
     const value = await this.env.WORLD.getByName('captions-v2').moderate(decision)
@@ -105,6 +147,9 @@ export class Moderation extends WorkerEntrypoint {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
+    if (pathname.startsWith('/alerts/')) {
+      return alertRoute(request, env, digest).catch(() => json({ error: 'unavailable' }, 503))
+    }
     if (request.method === 'GET') {
       const preferences = request.headers.get('Accept-Language')
       const page = promptPage(pathname, preferences, Date.now())

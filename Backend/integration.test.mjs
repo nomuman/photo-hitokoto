@@ -170,3 +170,27 @@ test('one-time invites, membership isolation, idempotent writes and deletion', a
   await host('close',key)
   assert.equal((await host('list')).circles.length, 1)
 })
+
+test('alert registration has a separate scope and never exposes an unauthenticated moderation route', async () => {
+  const page = await fetch(root + '/alerts/', { headers: { 'Accept-Language': 'ar' } })
+  assert.equal(page.status, 200)
+  assert.equal(page.headers.get('Set-Cookie'), null)
+  assert.equal(page.headers.get('Referrer-Policy'), 'no-referrer')
+  assert.match(page.headers.get('Content-Security-Policy'), /script-src 'self'/)
+  assert.match(page.headers.get('Cache-Control'), /no-store/)
+  assert.match(await page.text(), /lang="ar" dir="rtl"/)
+  const manifest = await (await fetch(root + '/alerts/manifest.webmanifest')).json()
+  assert.equal(manifest.scope, '/alerts/')
+  assert.equal(manifest.start_url, manifest.scope)
+  assert.equal(manifest.display, 'standalone')
+  const worker = await fetch(root + '/alerts/sw.js')
+  assert.match(worker.headers.get('Content-Type'), /javascript/)
+  assert(!worker.headers.has('Service-Worker-Allowed'))
+  for (const route of ['state', 'activate', 'test', 'stop', 'link', 'receipt', 'queue', 'alert-invite', 'alert-revoke']) {
+    const result = await fetch(root + '/alerts/' + route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: root }, body: '{}'
+    })
+    assert.equal(result.status, ['queue', 'alert-invite', 'alert-revoke'].includes(route) ? 404 : 403)
+    assert.equal(result.headers.get('Set-Cookie'), null)
+  }
+})

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { invitationPage, privacyPage } from '../Backend/pages.mjs'
 import { promptPage } from '../Backend/prompt.mjs'
+import { alertCopy } from '../Backend/alerts/strings.mjs'
 
 const root = new URL('../', import.meta.url)
 const read = file => readFileSync(new URL(file, root), 'utf8')
@@ -54,6 +55,11 @@ for (const pattern of [/<article id="([^"]+)"/g, /<a href="#([^"]+)"/g]) {
 }
 
 for (const lang of languages) {
+  const notifications = alertCopy(lang)
+  for (const [key, value] of Object.entries(notifications)) {
+    assert(value?.trim() && !value.includes('\uFFFD'), lang + ' alert text ' + key)
+  }
+  assert.notEqual(notifications.report, notifications.welcome, lang + ' test and report must differ')
   const labels = strings(lang, 'Localizable')
   const info = strings(lang, 'InfoPlist')
   for (const key of keys) assert(labels.has(key), lang + ' missing ' + key)

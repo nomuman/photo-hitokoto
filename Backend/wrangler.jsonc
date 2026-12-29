@@ -5,6 +5,10 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
+  "rules": [
+    { "type": "Text", "globs": ["**/alerts/client.js", "**/alerts/sw.js"], "fallthrough": true },
+    { "type": "Data", "globs": ["**/alerts/alerts.png"], "fallthrough": true }
+  ],
   "ratelimits": [
     {
       "name": "API_RATE_LIMITER",

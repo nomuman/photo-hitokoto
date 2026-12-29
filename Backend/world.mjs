@@ -286,7 +286,7 @@ const countries = new Set((
   'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'
 ).split(' '))
 
-export function worldAction(sql, credential, input, now, version = 2, networkCountry = null) {
+export function worldAction(sql, credential, input, now, version = 2, networkCountry = null, onReport) {
   const modern = version === 3
   const exec = (query, ...params) => sql.exec(query, ...params)
   const all = (query, ...params) => exec(query, ...params).toArray()
@@ -358,10 +358,10 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
   check(published(all, reader, item.day, item.slot), 'locked', 403)
   if (action === 'report') {
     check(['abuse', 'privacy', 'spam', 'other'].includes(input.reason))
-    const reporter = reader
-    exec('INSERT OR IGNORE INTO reports(post,reporter,reason,sent) VALUES(?,?,?,?)', post, reporter, input.reason, now)
-    if (one('SELECT 1 FROM reports WHERE post=? AND reporter=? AND resolved IS NULL', post, reporter)) {
+    const added = one('INSERT OR IGNORE INTO reports(post,reporter,reason,sent) VALUES(?,?,?,?) RETURNING post', post, reader, input.reason, now)
+    if (added) {
       exec('UPDATE captions SET held=1 WHERE id=?', post)
+      onReport?.(now)
     }
     return { ok: true }
   }

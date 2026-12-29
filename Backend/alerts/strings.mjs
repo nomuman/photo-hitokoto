@@ -1,0 +1,186 @@
+const keys = ['title','install','ready','enable','sending','active','test','stop','stopped','expired','blocked','error','slow','retry','privacy','welcome','report']
+const messages = {
+  ja: [
+    '通報のお知らせ',
+    'Safariの共有メニューで「ホーム画面に追加」を選びます。\n\n「Webアプリとして開く」をオンにして追加し、ホーム画面のベルのアイコンを開いてください。',
+    '通報が届いたら、このiPhoneにお知らせします。確認のため、最初にテスト通知を1件送ります。',
+    'このiPhoneで通知を受け取る',
+    'テスト通知を送信中です。しばらく待っても届かない場合は、通知の設定を確認してください。',
+    'このiPhoneで通報のお知らせを受け取れます。通報が続いたときは5分ごとにまとめます。',
+    'テスト通知を送る','通知を止める','通知を止めました。再開するには新しい登録用QRコードが必要です。',
+    '運営者専用です。新しい登録用QRコードをiPhoneで読み取ってください。',
+    'iPhoneの「設定」→「通知」でこのWebアプリの通知を許可し、ホーム画面から開いてください。',
+    '接続できませんでした。通信状況を確認してください。','1分ほど待ってからお試しください。','もう一度試す',
+    '通知先は1台だけです。登録すると、前のiPhoneへの通知は止まります。本文、名前、通報理由は通知に含めません。',
+    'テスト通知です。このiPhoneに通報のお知らせが届きます。','投稿の通報が届きました。確認をお願いします。'
+  ],
+  en: [
+    'Report alerts',
+    'In Safari, choose Add to Home Screen from the Share menu.\n\nKeep Open as Web App on, tap Add, then open the bell icon on your Home Screen.',
+    'Get an alert on this iPhone when someone reports a post. We’ll send a test first.',
+    'Enable alerts on this iPhone','Sending a test. Check your notification settings if it doesn’t arrive soon.',
+    'Alerts are on. Reports that arrive close together are grouped every five minutes.',
+    'Send a test alert','Stop alerts','Alerts stopped. Scan a new setup QR code to start again.',
+    'For moderators only. Scan a new setup QR code on your iPhone.',
+    'Allow notifications for this web app in Settings → Notifications, then open it from your Home Screen.',
+    'Couldn’t connect. Check your connection.','Wait a minute and try again.','Try again',
+    'Only one iPhone gets alerts. Setting up this one replaces the previous one. Alerts never include post text, names or reasons.',
+    'This is a test. Report alerts will arrive on this iPhone.','Someone reported a post. Please review it.'
+  ],
+  ko: [
+    '신고 알림',
+    'Safari 공유 메뉴에서 ‘홈 화면에 추가’를 선택하세요.\n\n‘웹 앱으로 열기’를 켠 채 추가하고 홈 화면에서 종 모양 아이콘을 여세요.',
+    '게시물이 신고되면 이 iPhone으로 알려 드려요. 먼저 테스트 알림을 보내요.',
+    '이 iPhone에서 알림 받기','테스트 알림을 보내고 있어요. 잠시 후에도 오지 않으면 알림 설정을 확인하세요.',
+    '신고 알림을 받고 있어요. 연달아 들어온 신고는 5분마다 모아서 보내요.',
+    '테스트 알림 보내기','알림 끄기','알림을 껐어요. 다시 받으려면 새 등록용 QR 코드를 스캔하세요.',
+    '운영자 전용이에요. iPhone으로 새 등록용 QR 코드를 스캔하세요.',
+    '설정 → 알림에서 이 웹 앱의 알림을 허용하고 홈 화면에서 여세요.',
+    '연결할 수 없어요. 인터넷 연결을 확인하세요.','1분 후에 다시 시도하세요.','다시 시도',
+    '한 대만 받을 수 있어요. 등록하면 이전 iPhone의 알림은 꺼져요. 게시물 내용, 이름, 신고 사유는 표시하지 않아요.',
+    '테스트 알림이에요. 이 iPhone에서 신고 알림을 받을 수 있어요.','게시물 신고가 들어왔어요. 확인해 주세요.'
+  ],
+  'zh-Hans': [
+    '举报提醒',
+    '在 Safari 的分享菜单中选择“添加到主屏幕”。\n\n保持“作为网页 App 打开”开启，添加后在主屏幕轻点铃铛图标。',
+    '有人举报帖子时，这台 iPhone 会收到提醒。我们会先发送一条测试通知。','在这台 iPhone 上接收提醒',
+    '正在发送测试通知。稍后仍未收到，请检查通知设置。','已开启提醒。多条连续举报会每 5 分钟合并提醒一次。',
+    '发送测试通知','关闭提醒','提醒已关闭。如需重新开启，请扫描新的注册二维码。',
+    '仅供管理员使用。请用 iPhone 扫描新的注册二维码。','请在“设置”→“通知”中允许这个网页 App 发送通知，再从主屏幕打开。',
+    '无法连接，请检查网络。','请稍等一分钟再试。','重试',
+    '仅一台设备可接收提醒。注册后，原来的 iPhone 将不再收到提醒。通知中不含帖子内容、姓名或举报原因。',
+    '这是一条测试通知。这台 iPhone 可以收到举报提醒。','有帖子被举报，请查看。'
+  ],
+  'zh-Hant': [
+    '檢舉通知',
+    '在 Safari 的分享選單選擇「加入主畫面」。\n\n將「以網頁 App 打開」保持開啟，加入後在主畫面點一下鈴鐺圖示。',
+    '有人檢舉貼文時，這支 iPhone 會收到通知。我們會先傳送一則測試通知。','在這支 iPhone 接收通知',
+    '正在傳送測試通知。稍後仍未收到，請檢查通知設定。','已開啟通知。連續收到的檢舉會每 5 分鐘彙整一次。',
+    '傳送測試通知','關閉通知','已關閉通知。若要重新開啟，請掃描新的註冊行動條碼。',
+    '僅供管理員使用。請用 iPhone 掃描新的註冊行動條碼。','請在「設定」→「通知」允許此網頁 App 傳送通知，再從主畫面打開。',
+    '無法連線，請檢查網路。','請等一分鐘再試。','再試一次',
+    '只有一支 iPhone 能接收通知。註冊後，原本的 iPhone 就不會再收到。通知不含貼文內容、姓名或檢舉原因。',
+    '這是測試通知。這支 iPhone 可以收到檢舉通知。','有貼文被檢舉，請查看。'
+  ],
+  es: [
+    'Avisos de denuncias',
+    'En Safari, abre el menú Compartir y elige «Añadir a pantalla de inicio».\n\nDeja activada la opción de abrir como app web, pulsa «Añadir» y abre el icono de la campana.',
+    'Recibe un aviso en este iPhone cuando alguien denuncie una publicación. Primero enviaremos una prueba.',
+    'Activar avisos en este iPhone','Enviando una prueba. Si tarda en llegar, revisa los ajustes de notificaciones.',
+    'Avisos activados. Si hay varias denuncias seguidas, se agrupan cada cinco minutos.',
+    'Enviar aviso de prueba','Desactivar avisos','Avisos desactivados. Escanea un nuevo código QR para volver a activarlos.',
+    'Solo para moderadores. Escanea un nuevo código QR de registro con tu iPhone.',
+    'En Ajustes → Notificaciones, permite las notificaciones de esta app web y ábrela desde la pantalla de inicio.',
+    'No se pudo conectar. Revisa tu conexión.','Espera un minuto y vuelve a intentarlo.','Reintentar',
+    'Los avisos llegan a un solo iPhone. Este sustituirá al anterior. No se incluyen textos, nombres ni motivos de la denuncia.',
+    'Es una prueba. Recibirás los avisos en este iPhone.','Han denunciado una publicación. Revísala, por favor.'
+  ],
+  fr: [
+    'Alertes de signalement',
+    'Dans Safari, ouvrez le menu Partager et choisissez « Sur l’écran d’accueil ».\n\nGardez l’ouverture en app web activée, touchez « Ajouter », puis ouvrez l’icône en forme de cloche.',
+    'Recevez une alerte sur cet iPhone quand une publication est signalée. Nous enverrons d’abord un test.',
+    'Activer les alertes sur cet iPhone','Envoi du test. Si rien n’arrive, vérifiez les réglages des notifications.',
+    'Alertes activées. Les signalements rapprochés sont regroupés toutes les cinq minutes.',
+    'Envoyer une alerte de test','Désactiver les alertes','Alertes désactivées. Scannez un nouveau code QR pour les réactiver.',
+    'Accès réservé à la modération. Scannez un nouveau code QR avec votre iPhone.',
+    'Dans Réglages → Notifications, autorisez les notifications de cette app web, puis ouvrez-la depuis l’écran d’accueil.',
+    'Connexion impossible. Vérifiez votre connexion.','Réessayez dans une minute.','Réessayer',
+    'Un seul iPhone reçoit les alertes. Il remplacera le précédent. Les alertes ne contiennent ni texte publié, ni nom, ni motif.',
+    'Ceci est un test. Les alertes arriveront sur cet iPhone.','Une publication a été signalée. Merci de la vérifier.'
+  ],
+  de: [
+    'Hinweise zu Meldungen',
+    'Wähle in Safari im Teilen-Menü „Zum Home-Bildschirm“.\n\nLass „Als Web-App öffnen“ aktiviert, tippe auf „Hinzufügen“ und öffne das Glockensymbol auf dem Home-Bildschirm.',
+    'Wenn jemand einen Beitrag meldet, erhältst du hier eine Nachricht. Zuerst senden wir einen Test.',
+    'Auf diesem iPhone aktivieren','Test wird gesendet. Prüfe die Mitteilungseinstellungen, falls nichts ankommt.',
+    'Mitteilungen sind aktiv. Kurz aufeinanderfolgende Meldungen fassen wir alle fünf Minuten zusammen.',
+    'Testmitteilung senden','Mitteilungen ausschalten','Mitteilungen sind aus. Scanne zum Aktivieren einen neuen QR-Code.',
+    'Nur für die Moderation. Scanne mit dem iPhone einen neuen QR-Code für die Einrichtung.',
+    'Erlaube für diese Web-App unter „Einstellungen“ → „Mitteilungen“ die Mitteilungen und öffne sie vom Home-Bildschirm aus.',
+    'Keine Verbindung. Überprüfe deine Internetverbindung.','Versuche es in einer Minute erneut.','Erneut versuchen',
+    'Nur ein iPhone erhält Mitteilungen. Dieses ersetzt das bisherige. Texte, Namen und Gründe der Meldung bleiben privat.',
+    'Das ist ein Test. Mitteilungen kommen auf diesem iPhone an.','Ein Beitrag wurde gemeldet. Bitte prüfe ihn.'
+  ],
+  it: [
+    'Avvisi di segnalazione',
+    'In Safari, apri il menu Condividi e scegli “Aggiungi alla schermata Home”.\n\nLascia attiva l’apertura come app web, tocca “Aggiungi” e apri l’icona con la campana.',
+    'Ricevi un avviso su questo iPhone quando viene segnalato un post. Prima invieremo una prova.',
+    'Attiva avvisi su questo iPhone','Invio della prova. Se non arriva, controlla le impostazioni delle notifiche.',
+    'Avvisi attivi. Le segnalazioni ravvicinate vengono raggruppate ogni cinque minuti.',
+    'Invia un avviso di prova','Disattiva avvisi','Avvisi disattivati. Per riattivarli, scansiona un nuovo codice QR.',
+    'Solo per chi modera. Scansiona un nuovo codice QR di registrazione con iPhone.',
+    'Autorizza le notifiche per questa app web in Impostazioni → Notifiche e aprila dalla schermata Home.',
+    'Connessione non riuscita. Controlla la rete.','Riprova tra un minuto.','Riprova',
+    'Solo un iPhone riceve gli avvisi. Questo sostituirà il precedente. Gli avvisi non includono testi, nomi o motivi della segnalazione.',
+    'È una prova. Riceverai gli avvisi su questo iPhone.','Un post è stato segnalato. Controllalo.'
+  ],
+  pt: [
+    'Alertas de denúncias',
+    'No Safari, abra o menu Compartilhar e escolha “Adicionar à Tela de Início”.\n\nMantenha a opção de abrir como app web ativada, toque em “Adicionar” e abra o ícone do sino.',
+    'Receba um aviso neste iPhone quando alguém denunciar uma publicação. Primeiro enviaremos um teste.',
+    'Ativar alertas neste iPhone','Enviando o teste. Se demorar, confira os ajustes de notificações.',
+    'Alertas ativados. Denúncias em sequência são agrupadas a cada cinco minutos.',
+    'Enviar alerta de teste','Desativar alertas','Alertas desativados. Para reativar, leia um novo código QR.',
+    'Acesso exclusivo da moderação. Leia um novo código QR de cadastro com o iPhone.',
+    'Permita as notificações deste app web em Ajustes → Notificações e abra o app pela Tela de Início.',
+    'Falha na conexão. Verifique sua internet.','Tente de novo em um minuto.','Tentar novamente',
+    'Só um iPhone recebe os alertas. Este substitui o anterior. Os alertas não incluem texto, nomes nem motivos da denúncia.',
+    'Este é um teste. Os alertas chegarão neste iPhone.','Uma publicação foi denunciada. Verifique, por favor.'
+  ],
+  ar: [
+    'تنبيهات البلاغات',
+    'من قائمة المشاركة في سفاري، اختر «إضافة إلى الشاشة الرئيسية».\n\nاترك خيار «فتح كتطبيق ويب» مفعّلًا، واضغط على «إضافة»، ثم افتح أيقونة الجرس من الشاشة الرئيسية.',
+    'سيصلك تنبيه على هذا الـ iPhone عند الإبلاغ عن منشور. سنرسل تنبيهًا تجريبيًا أولًا.',
+    'تفعيل التنبيهات على هذا الـ iPhone','جارٍ إرسال تنبيه تجريبي. إذا تأخر وصوله، فتحقق من إعدادات الإشعارات.',
+    'التنبيهات مفعّلة. تُجمع البلاغات المتتالية كل خمس دقائق.',
+    'إرسال تنبيه تجريبي','إيقاف التنبيهات','توقفت التنبيهات. امسح رمز تسجيل جديدًا لإعادة تفعيلها.',
+    'للمشرفين فقط. امسح رمز تسجيل جديدًا بكاميرا الـ iPhone.',
+    'اسمح بإشعارات تطبيق الويب هذا في الإعدادات ← الإشعارات، ثم افتحه من الشاشة الرئيسية.',
+    'تعذّر الاتصال. تحقق من اتصالك بالإنترنت.','حاول بعد دقيقة.','إعادة المحاولة',
+    'تصل التنبيهات إلى جهاز واحد. سيحل هذا الجهاز محل الجهاز السابق. لا تتضمن التنبيهات نص المنشور أو الأسماء أو سبب البلاغ.',
+    'هذا تنبيه تجريبي. ستصلك تنبيهات البلاغات على هذا الـ iPhone.','وصل بلاغ عن منشور. يرجى مراجعته.'
+  ],
+  id: [
+    'Notifikasi laporan',
+    'Di Safari, buka menu Bagikan lalu pilih “Tambah ke Layar Utama”.\n\nBiarkan “Buka sebagai App Web” aktif, ketuk “Tambah”, lalu buka ikon lonceng di Layar Utama.',
+    'Terima notifikasi di iPhone ini saat ada postingan yang dilaporkan. Kami akan mengirim notifikasi uji coba dulu.',
+    'Aktifkan di iPhone ini','Mengirim notifikasi uji coba. Jika belum masuk, periksa pengaturan notifikasi.',
+    'Notifikasi aktif. Laporan yang masuk beruntun dirangkum setiap lima menit.',
+    'Kirim notifikasi uji coba','Matikan notifikasi','Notifikasi dimatikan. Pindai kode QR baru untuk mengaktifkannya lagi.',
+    'Khusus moderator. Pindai kode QR pendaftaran baru dengan iPhone.',
+    'Izinkan notifikasi app web ini di Pengaturan → Notifikasi, lalu buka dari Layar Utama.',
+    'Tidak dapat terhubung. Periksa koneksi internet.','Coba lagi dalam satu menit.','Coba lagi',
+    'Hanya satu iPhone yang bisa menerima notifikasi. iPhone ini akan menggantikan yang lama. Isi postingan, nama, dan alasan laporan tidak disertakan.',
+    'Ini uji coba. Notifikasi laporan akan masuk ke iPhone ini.','Ada postingan yang dilaporkan. Mohon periksa.'
+  ],
+  th: [
+    'แจ้งเตือนเมื่อมีรายงาน',
+    'เปิดเมนูแชร์ใน Safari แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”\n\nเปิด “เปิดเป็นเว็บแอป” ไว้ แตะ “เพิ่ม” แล้วเปิดไอคอนรูประฆังจากหน้าจอโฮม',
+    'เมื่อมีคนรายงานโพสต์ คุณจะได้รับการแจ้งเตือนบน iPhone เครื่องนี้ เราจะส่งการแจ้งเตือนทดสอบก่อน',
+    'เปิดการแจ้งเตือนบน iPhone เครื่องนี้','กำลังส่งการแจ้งเตือนทดสอบ หากยังไม่ได้รับ โปรดตรวจสอบการตั้งค่าการแจ้งเตือน',
+    'เปิดการแจ้งเตือนแล้ว หากมีรายงานเข้ามาติดกัน เราจะรวมส่งทุก 5 นาที',
+    'ส่งการแจ้งเตือนทดสอบ','ปิดการแจ้งเตือน','ปิดการแจ้งเตือนแล้ว หากต้องการเปิดอีกครั้ง ให้สแกนคิวอาร์โค้ดใหม่',
+    'สำหรับผู้ดูแลเท่านั้น ใช้ iPhone สแกนคิวอาร์โค้ดลงทะเบียนใหม่',
+    'อนุญาตการแจ้งเตือนของเว็บแอปนี้ใน การตั้งค่า → การแจ้งเตือน แล้วเปิดจากหน้าจอโฮม',
+    'เชื่อมต่อไม่ได้ โปรดตรวจสอบอินเทอร์เน็ต','รอหนึ่งนาทีแล้วลองอีกครั้ง','ลองอีกครั้ง',
+    'รับการแจ้งเตือนได้เพียงเครื่องเดียว เครื่องนี้จะแทนที่เครื่องเดิม การแจ้งเตือนจะไม่มีข้อความในโพสต์ ชื่อ หรือเหตุผลที่รายงาน',
+    'นี่คือการทดสอบ คุณจะได้รับการแจ้งเตือนรายงานบน iPhone เครื่องนี้','มีผู้รายงานโพสต์ โปรดตรวจสอบ'
+  ],
+  vi: [
+    'Bài viết bị báo cáo',
+    'Trong Safari, mở menu Chia sẻ và chọn “Thêm vào MH chính”.\n\nBật “Mở dưới dạng ứng dụng web”, chạm “Thêm”, rồi mở biểu tượng chuông trên Màn hình chính.',
+    'Nhận thông báo trên iPhone này khi có người báo cáo bài viết. Bạn sẽ nhận một thông báo thử trước.',
+    'Bật thông báo trên iPhone này','Đang gửi thử. Nếu chưa nhận được, hãy kiểm tra cài đặt thông báo.',
+    'Đã bật thông báo. Các báo cáo liên tiếp được gộp lại mỗi 5 phút.',
+    'Gửi thông báo thử','Tắt thông báo','Đã tắt thông báo. Quét mã QR mới để bật lại.',
+    'Chỉ dành cho người kiểm duyệt. Hãy dùng iPhone quét mã QR đăng ký mới.',
+    'Cho phép ứng dụng web này gửi thông báo trong Cài đặt → Thông báo, rồi mở từ Màn hình chính.',
+    'Không thể kết nối. Hãy kiểm tra mạng.','Thử lại sau một phút.','Thử lại',
+    'Chỉ một iPhone nhận được thông báo. iPhone này sẽ thay thế máy cũ. Thông báo không chứa nội dung bài viết, tên hay lý do báo cáo.',
+    'Đây là thông báo thử. iPhone này sẽ nhận thông báo khi có báo cáo.','Có người báo cáo một bài viết. Vui lòng kiểm tra.'
+  ]
+}
+
+export function alertCopy(lang) {
+  return Object.fromEntries(keys.map((key, i) => [key, messages[lang][i]]))
+}
