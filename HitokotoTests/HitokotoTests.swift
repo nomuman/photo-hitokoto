@@ -116,6 +116,7 @@ final class TopicTests: XCTestCase {
             try autoreleasepool {
                 let topic = Topic(day: (number - 1) / 2, slot: number.isMultiple(of: 2) ? .evening : .morning)
                 let url = try XCTUnwrap(topic.imageURL, topic.id)
+                XCTAssertEqual(url.pathExtension, "webp")
                 let data = try Data(contentsOf: url, options: .mappedIfSafe)
                 XCTAssertTrue(photos.insert(data).inserted, url.lastPathComponent)
                 let image = try XCTUnwrap(UIImage(data: data), url.lastPathComponent)
@@ -168,6 +169,10 @@ final class TopicTests: XCTestCase {
             let content = try Reminders.content(for: topic, photo: photo, temporaryFile: url)
             XCTAssertEqual(content.body, L(topic.picture.description))
             XCTAssertEqual(content.attachments.isEmpty, !photo)
+            if photo {
+                XCTAssertTrue(try Data(contentsOf: url).starts(with: [0xff, 0xd8, 0xff]))
+                XCTAssertNotNil(UIImage(contentsOfFile: url.path()))
+            }
             XCTAssertEqual(Reminders.isCurrent(content, for: topic), photo)
         }
     }

@@ -79,7 +79,7 @@ struct Topic: Hashable, Codable, Identifiable, Sendable {
 
     var picture: Picture { Picture.forNumber(number) }
     var imageURL: URL? {
-        Bundle.main.url(forResource: picture.file, withExtension: "jpg", subdirectory: "Topics")
+        Bundle.main.url(forResource: picture.file, withExtension: "webp", subdirectory: "Topics")
     }
     func other(_ newSlot: Slot) -> Self { Self(day: day, slot: newSlot) }
 

@@ -144,7 +144,10 @@ final class Reminders: ObservableObject {
         content.sound = .default
         content.userInfo = ["topic": topic.id, "language": Bundle.main.preferredLocalizations.first ?? "en"]
         if photo, let source = topic.imageURL {
-            try FileManager.default.copyItem(at: source, to: temporaryFile)
+            guard let jpeg = UIImage(contentsOfFile: source.path())?.jpegData(compressionQuality: 0.75) else {
+                throw Problem.artwork
+            }
+            try jpeg.write(to: temporaryFile)
             content.attachments = [try UNNotificationAttachment(identifier: "picture", url: temporaryFile)]
         }
         return content
