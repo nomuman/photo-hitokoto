@@ -72,6 +72,9 @@
 "ブロックと非表示" = "Bloqueos y contenido oculto";
 "遊び方と公開範囲" = "Cómo jugar y publicar";
 "プライバシー" = "Privacidad";
+"保存したお題写真を削除" = "Eliminar fotos descargadas";
+"お題写真を削除しました。" = "Fotos descargadas eliminadas.";
+"記録と下書きは残ります。写真は次に必要なときに再取得します。" = "Se conservarán tus textos y borradores. Las fotos volverán a descargarse cuando las necesites.";
 "データの削除" = "Eliminar datos";
 "アプリを削除すると端末の記録は消えます。公開した投稿は先にここで削除してください。" = "Si eliminas la app, tus publicaciones seguirán en línea. Para retirarlas, elimínalas aquí antes. Los textos y borradores de este iPhone se borrarán con la app.";
 "写真でひとこと" = "Foto Hitokoto";

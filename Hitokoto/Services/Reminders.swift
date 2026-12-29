@@ -96,15 +96,37 @@ final class Reminders: ObservableObject {
         }
         if !slots.isEmpty, allowed == .denied { return .denied }
         if !slots.isEmpty, allowed == .notDetermined { return .unavailable }
+        var missing = [Topic]()
         for topic in desired {
             if requested != nil { break }
             if let content = old[topic.id], Self.isCurrent(content, for: topic) { continue }
+            let photo = await TopicPhotos.shared.cached(topic)
+            if photo == nil { missing.append(topic) }
+            if photo == nil, old[topic.id]?.attachments.isEmpty == false, topic.photoYear == 1 { continue }
             do {
-                try await register(topic, photo: true)
+                try await register(topic, photo: photo)
             } catch {
                 if old[topic.id]?.attachments.isEmpty ?? true {
-                    try? await register(topic, photo: false)
+                    try? await register(topic, photo: nil)
                 }
+            }
+        }
+        for start in stride(from: 0, to: missing.count, by: 4) {
+            guard requested == nil, !Task.isCancelled else { break }
+            let batch = missing[start..<min(start + 4, missing.count)]
+            let downloaded = await withTaskGroup(of: (Topic, TopicPhoto?).self) { group in
+                for topic in batch {
+                    group.addTask { (topic, try? await TopicPhotos.shared.photo(for: topic)) }
+                }
+                var ready = [(Topic, TopicPhoto)]()
+                for await (topic, photo) in group {
+                    if let photo { ready.append((topic, photo)) }
+                }
+                return ready
+            }
+            guard !downloaded.isEmpty else { break }
+            for (topic, photo) in downloaded where requested == nil {
+                try? await register(topic, photo: photo)
             }
         }
         var result = await pending()
@@ -119,7 +141,8 @@ final class Reminders: ObservableObject {
         !content.attachments.isEmpty &&
         content.userInfo["language"] as? String == (Bundle.main.preferredLocalizations.first ?? "en") &&
         content.title == L("お題が届きました") &&
-        content.body == L(topic.picture.description)
+        content.userInfo["photoVersion"] as? Int == 1 &&
+        (topic.photoYear != 1 || content.body == topic.photoDescription)
     }
 
     private func pending() async -> [String: UNNotificationContent] {
@@ -137,14 +160,14 @@ final class Reminders: ObservableObject {
         return items
     }
 
-    static func content(for topic: Topic, photo: Bool, temporaryFile: URL) throws -> UNMutableNotificationContent {
+    static func content(for topic: Topic, photo: TopicPhoto?, temporaryFile: URL) throws -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = L("お題が届きました")
-        content.body = L(topic.picture.description)
+        content.body = photo?.description(for: topic) ?? topic.photoDescription
         content.sound = .default
-        content.userInfo = ["topic": topic.id, "language": Bundle.main.preferredLocalizations.first ?? "en"]
-        if photo, let source = topic.imageURL {
-            guard let jpeg = UIImage(contentsOfFile: source.path())?.jpegData(compressionQuality: 0.75) else {
+        content.userInfo = ["topic": topic.id, "photoVersion": 1, "language": Bundle.main.preferredLocalizations.first ?? "en"]
+        if let photo {
+            guard photo.picture.id == topic.id, let jpeg = photo.image.jpegData(compressionQuality: 0.75) else {
                 throw Problem.artwork
             }
             try jpeg.write(to: temporaryFile)
@@ -153,7 +176,7 @@ final class Reminders: ObservableObject {
         return content
     }
 
-    private func register(_ topic: Topic, photo: Bool) async throws {
+    private func register(_ topic: Topic, photo: TopicPhoto?) async throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
         defer { try? FileManager.default.removeItem(at: temp) }
         let content = try Self.content(for: topic, photo: photo, temporaryFile: temp)

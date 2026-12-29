@@ -72,6 +72,9 @@
 "ブロックと非表示" = "Blocked and hidden";
 "遊び方と公開範囲" = "How to play and share";
 "プライバシー" = "Privacy";
+"保存したお題写真を削除" = "Remove downloaded photos";
+"お題写真を削除しました。" = "Downloaded photos removed.";
+"記録と下書きは残ります。写真は次に必要なときに再取得します。" = "Your captions and drafts will stay on this iPhone. Photos will download again when needed.";
 "データの削除" = "Delete data";
 "アプリを削除すると端末の記録は消えます。公開した投稿は先にここで削除してください。" = "Deleting the app leaves your posts online. To remove them, delete them here first. Removing the app also deletes saved captions and drafts on this iPhone.";
 "写真でひとこと" = "Caption This!";

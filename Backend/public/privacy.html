@@ -18,9 +18,11 @@ nav{display:flex;justify-content:space-between;align-items:baseline}
 <article id="ja">
 <h1>記録の保存とプライバシー</h1>
 <h2>自分だけで遊ぶ</h2>
-<p>写真はアプリに入っています。ひとことや下書き、写真を開いた時刻、保存までの時間はこのiPhoneに記録します。通知の予約、ブロックと非表示の設定もこのiPhoneに保存します。「自分だけ」で保存したひとことや下書きは、運営のサーバーに送りません。</p>
+<p>お題の写真と一覧はCloudflareから取得します。表示や共有、写真付き通知の準備で必要なファイルだけを取得し、保存した写真はこのiPhoneで再利用します。取得先にはファイル名やIPアドレスなどの接続情報が伝わります。写真の取得に、投稿用の認証情報やひとこと、下書きは付けません。写真と一覧は公開ファイルで、アプリでのお題の開始前にも取得できます。</p>
+<p>写真の保存先はバックアップから除外します。「設定」→「データの削除」→「保存したお題写真を削除」で、記録と下書きを残したまま写真を消せます。予約済みの通知の添付写真は別に管理されます。削除した写真は次に必要なときに再取得します。</p>
+<p>ひとことや下書き、写真を開いた時刻、保存までの時間はこのiPhoneに記録します。通知の予約、ブロックと非表示の設定もこのiPhoneに保存します。「自分だけ」で保存したひとことや下書きは、運営のサーバーに送りません。</p>
 <h2>「みんなの投稿」を読む</h2>
-<p>自分のひとことを公開している間だけ、同じお題の投稿が読めます。「自分だけに保存」や下書きでは読めません。同じお題に何度でも投稿できます。取り消しや公開停止などで、その回の自分の公開中の投稿がなくなると、ほかの投稿は再び隠れます。サーバーはお題の日付と時間帯ごとに公開状態を確認します。朝と夕方は別のお題です。</p>
+<p>自分のひとことを公開している間だけ、同じお題の投稿が読めます。「自分だけに保存」や下書きでは読めません。取り消しや公開停止などで、その回の自分の公開中の投稿がなくなると、ほかの投稿は再び隠れます。サーバーはお題の日付と時間帯ごとに公開状態を確認します。朝と夕方は別のお題です。</p>
 <h2>ひとことを公開する</h2>
 <p>書いたばかりのひとことも、保存済みのひとことも、「公開する」を押すと、送信前にiPhoneでひとことを確認します。端末内のAIが使えるときは、個人情報や中傷、差別、脅し、露骨な性的表現、宣伝などがないかを調べます。判定のために文章を外部に送ったり、判定結果を保存したりしません。入力中や「自分だけ」に保存するときはAIに渡しません。</p>
 <p>端末で公開を止めた文章は送信しません。対応機種でAIが判定できないときも、通常のチェックを通れば投稿できます。公開するときは、ひとことの原文とお題の日付・時間帯、取り消し用の識別子をサーバーに送ります。</p>
@@ -30,7 +32,7 @@ nav{display:flex;justify-content:space-between;align-items:baseline}
 <h2>もらった反応・代表作・週末の投票</h2>
 <p>「笑った」を押した人は、自分と相手の投稿がともに公開中の間、相手の投稿を「笑った作品」から読み返せます。作者は「もらった反応」から、反応の数と初めて反応があった投稿を確認できます。反応した人の名前は表示しません。作例への反応と既読の印は端末にだけ保存します。</p>
 <p>「お題一覧」の「代表作を選ぶ」で、公開中の投稿を3件までまとめられます。読む人が同じお題にひとことを公開している場合に限り、その回の代表作を読めます。公開名は選んだ投稿にだけ付きます。名前を付けないときは欄を空けてください。代表作の選択と公開名はサーバーに保存します。「選択をすべて解除」を押してから「代表作と公開名を外す」を押すと、投稿を公開したまま代表作と公開名を外せます。ブロックに使う投稿者IDは、どの投稿にも共通です。</p>
-<p>週末の候補写真は投票画面でだけ先に確認できます。回答・リンクの共有は写真の公開時刻からです。「週末のお題と投票」で投票すると、お題の番号と週、投票者IDをサーバーで記録し、合計票を表示します。投票者IDは公開しません。個別の投票は次の週以降に投票したときに上書きします。設定で「自分の投稿・反応・投票を削除」を選ぶと、代表作、公開名、投票も消えます。</p>
+<p>アプリでは週末の候補写真を投票画面で先に確認できます。回答・リンクの共有は写真の公開時刻からです。「週末のお題と投票」で投票すると、お題の番号と週、投票者IDをサーバーで記録し、合計票を表示します。投票者IDは公開しません。個別の投票は次の週以降に投票したときに上書きします。設定で「自分の投稿・反応・投票を削除」を選ぶと、代表作、公開名、投票も消えます。</p>
 <h2>翻訳と画像の共有</h2>
 <p>言語の判定と翻訳は、読む人のiPhoneで行います。翻訳のために投稿を外部に送ることはありません。「翻訳」を押すと、必要な言語データをAppleからダウンロードできます。翻訳しても投稿の原文は変わりません。</p>
 <p>「ひとこと付きで共有」を押すと、iPhoneで写真とひとことを1枚の画像にします。共有画面には画像とタグ付きのひとこと、お題に戻るリンクを渡します。「作例付きで共有」では作例と分かる印を画像と本文に付けます。「お題だけを共有」では写真とリンクだけを渡します。どの方法でも、アプリ内の公開範囲は変わりません。リンクには投稿や投稿者を含めません。共有先ではそのサービスの規約が適用されます。このアプリでひとことを削除しても、ほかのアプリに送った画像や文章は消えません。</p>
@@ -50,9 +52,11 @@ nav{display:flex;justify-content:space-between;align-items:baseline}
 <a href="#ja" lang="ja">日本語</a>
 <h1>Caption This! privacy</h1>
 <h2>Playing privately</h2>
-<p>The app includes the photos and schedules reminders on your iPhone. Your private captions, drafts, when you open each photo, the time until you save, notification settings, and lists of hidden posts and blocked writers stay on the device. We do not send your private captions or drafts to our servers.</p>
+<p>Photos and catalogs are public files served by Cloudflare and may be available before the prompt opens in the app. The app downloads the files needed for viewing, sharing and preparing reminders. Cloudflare receives the requested filename and connection information such as your IP address. Photo requests do not include posting credentials, captions or drafts.</p>
+<p>The app keeps photos on this iPhone for reuse and excludes them from backups. Use Settings → Delete data → Remove downloaded photos to clear them without removing captions or drafts. Attachments in scheduled reminders are managed separately. Photos download again when needed.</p>
+<p>The app schedules reminders on your iPhone. Your private captions, drafts, when you open each photo, the time until you save, notification settings, and lists of hidden posts and blocked writers stay on the device. We do not send your private captions or drafts to our servers.</p>
 <h2>Reading other captions</h2>
-<p>You can read other answers to a prompt only while your own caption is published for that prompt. Drafts and private saves do not count. You can post multiple captions for the same prompt. Other answers are hidden again when none of your captions for that prompt are public. The server checks the date and time slot of each prompt. Morning and evening prompts are separate.</p>
+<p>You can read other answers to a prompt only while your own caption is published for that prompt. Drafts and private saves do not count. Other answers are hidden again when none of your captions for that prompt are public. The server checks the date and time slot of each prompt. Morning and evening prompts are separate.</p>
 <h2>Public posts</h2>
 <p>When you tap <strong>Publish</strong>, your iPhone checks the caption before sending it. When available, on-device AI checks for personal information, harassment, discrimination, threats, explicit sexual content and spam. The app never sends text off your device for this check or stores its result. It does not run the AI check while you type or when you save privately.</p>
 <p>Captions blocked on your iPhone are not sent. If AI cannot make a decision on a supported iPhone, you can still post after the usual checks. When posting, the app sends the original caption, photo date, time slot and withdrawal identifier to the server.</p>

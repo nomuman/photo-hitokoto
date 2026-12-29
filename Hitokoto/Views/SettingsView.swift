@@ -11,6 +11,8 @@ struct SettingsView: View {
     @State private var oldIdentity = false
     @State private var publicIdentity = false
     @State private var showDeletion = false
+    @State private var confirmPhotos = false
+    @State private var clearedPhotos = false
 
     private var hasLegacy: Bool { model.journal.hasLegacy || oldIdentity }
     private var selections: Set<Slot> { model.journal.notifications }
@@ -55,7 +57,7 @@ struct SettingsView: View {
                         NavigationLink(L("ブロックと非表示")) { BlockedList() }
                     }
                     NavigationLink(L("遊び方と公開範囲")) { AboutView(version: version) }
-                    Link(L("プライバシー"), destination: WorldAPI.origin.appending(path: "privacy"))
+                    Link(L("プライバシー"), destination: PhotoClient.origin.appending(path: "privacy.html"))
                 }
                 Section {
                     DisclosureGroup(L("データの削除"), isExpanded: $showDeletion) {
@@ -63,6 +65,13 @@ struct SettingsView: View {
                             eraseButton(.world)
                         }
                         if hasLegacy { eraseButton(.legacy) }
+                        Button(L("保存したお題写真を削除"), role: .destructive) { confirmPhotos = true }
+                            .disabled(reminders.busy || model.working || clearedPhotos)
+                            .accessibilityIdentifier("clear-photos")
+                        if clearedPhotos {
+                            Text(L("お題写真を削除しました。")).font(.seedFootnote)
+                                .accessibilityIdentifier("photos-cleared")
+                        }
                         eraseButton(.all)
                     }
                     if let errorText { ErrorNote(text: errorText) }
@@ -83,6 +92,20 @@ struct SettingsView: View {
             .task {
                 publicIdentity = await model.api.hasIdentity()
                 oldIdentity = await model.api.hasIdentity(legacy: true)
+            }
+            .alert(L("保存したお題写真を削除"), isPresented: $confirmPhotos) {
+                Button(L("削除する"), role: .destructive) {
+                    Task {
+                        do {
+                            try await TopicPhotos.shared.clear()
+                            clearedPhotos = true
+                            errorText = nil
+                        } catch { errorText = error.localizedDescription }
+                    }
+                }.accessibilityIdentifier("confirm-clear-photos")
+                Button(L("キャンセル"), role: .cancel) {}
+            } message: {
+                Text(L("記録と下書きは残ります。写真は次に必要なときに再取得します。"))
             }
             .alert(erasure?.title ?? "", isPresented: Binding(
                 get: { erasure != nil }, set: { if !$0 { erasure = nil } }
@@ -122,6 +145,7 @@ struct SettingsView: View {
                 if mode == .all {
                     await reminders.update([])
                     UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+                    try await TopicPhotos.shared.clear()
                 }
                 dismiss()
             } catch { errorText = error.localizedDescription }

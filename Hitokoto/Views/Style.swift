@@ -181,20 +181,58 @@ struct PageTitle: View {
 struct TopicImage: View {
     let topic: Topic
     var radius: CGFloat = LayoutScale.thumbnail
+    @Environment(\.scenePhase) private var phase
+    @State private var photo: TopicPhoto?
+    @State private var failed: String?
+    @State private var attempt = 0
+
     var body: some View {
         Group {
-            if let source = topic.imageURL, let image = UIImage(contentsOfFile: source.path()) {
-                Image(uiImage: image)
+            if let photo, photo.picture.id == topic.id {
+                Image(uiImage: photo.image)
                     .resizable()
                     .scaledToFit()
-                    .accessibilityLabel(L(topic.picture.description))
-                    .accessibilityValue(topic.repeated ? L("再挑戦") : "")
+                    .accessibilityLabel(photo.description(for: topic))
+                    .accessibilityIdentifier("loaded-photo-\(topic.id)")
             } else {
                 Color.surface.aspectRatio(4/3, contentMode: .fit)
-                    .overlay { Text(L("写真を読み込めません")) }
+                    .overlay {
+                        if failed == topic.id {
+                            ViewThatFits {
+                                VStack(spacing: 8) {
+                                    Text(L("写真を読み込めません")).font(.seedSubheadline)
+                                    Label(L("読み直す"), systemImage: "arrow.clockwise").font(.seedSubheadlineBold)
+                                }.fixedSize()
+                                Image(systemName: "arrow.clockwise")
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                            .onTapGesture { attempt += 1 }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(L("写真を読み込めません") + " " + L("読み直す"))
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { attempt += 1 }
+                        } else {
+                            ProgressView()
+                        }
+                    }
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: radius))
+        .task(id: "\(topic.id)-\(attempt)") {
+            failed = nil
+            photo = nil
+            do {
+                let result = try await TopicPhotos.shared.photo(for: topic)
+                guard !Task.isCancelled else { return }
+                photo = result
+            } catch {
+                if !Task.isCancelled { failed = topic.id }
+            }
+        }
+        .onChange(of: phase) { _, state in
+            if state == .active, failed == topic.id { attempt += 1 }
+        }
     }
 }
 

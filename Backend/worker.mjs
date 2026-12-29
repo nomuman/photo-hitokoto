@@ -3,7 +3,7 @@ import { ClubError, initialize, operate } from './club.mjs'
 import { setupWorld, worldAction, reviewWorld } from './world.mjs'
 import { promptPage } from './prompt.mjs'
 import invitation from './invite.html'
-import privacy from './privacy.html'
+import privacy from './public/privacy.html'
 
 const headers = {
   'Cache-Control': 'no-store',

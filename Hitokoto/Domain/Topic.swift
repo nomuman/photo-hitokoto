@@ -60,7 +60,6 @@ struct Topic: Hashable, Codable, Identifiable, Sendable {
     var title: String { stamp + "  " + (DateText.japaneseClock ? slot.title : time) }
     var choice: String { DateText.japaneseClock ? slot.title : time }
     var cardNumber: String { String(format: "%03d", number) }
-    var repeated: Bool { number > Picture.deck.count }
     var link: URL { WorldAPI.origin.appending(path: "photo/" + id) }
 
     init?(link: URL) {
@@ -77,10 +76,6 @@ struct Topic: Hashable, Codable, Identifiable, Sendable {
         self.init(id: id)
     }
 
-    var picture: Picture { Picture.forNumber(number) }
-    var imageURL: URL? {
-        Bundle.main.url(forResource: picture.file, withExtension: "webp", subdirectory: "Topics")
-    }
     func other(_ newSlot: Slot) -> Self { Self(day: day, slot: newSlot) }
 
     static func dayIndex(_ date: Date) -> Int {
@@ -125,25 +120,6 @@ enum CaptionExample: Int, CaseIterable {
         case .meeting: L("「お手元の資料を」のたびに会議が止まる。")
         case .walk: L("先方が「散歩がてら」と言ったあたりから、商談の内容がまったく頭に入ってこない。")
         }
-    }
-}
-
-struct Picture: Sendable {
-    let code: Int
-    let description: String
-
-    var file: String { String(format: "scene-%02d", code) }
-
-    init(_ code: Int, _ description: String) {
-        self.code = code
-        self.description = description
-    }
-
-    static func forNumber(_ number: Int) -> Picture {
-        let cycle = (number - 1) / deck.count
-        let place = (number - 1) % deck.count
-        let shift = cycle * 14
-        return deck[(place + shift) % deck.count]
     }
 }
 

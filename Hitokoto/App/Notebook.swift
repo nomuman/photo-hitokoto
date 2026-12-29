@@ -384,8 +384,26 @@ final class Notebook {
 
     func share(_ record: Record) {
         guard journal.records[record.id]?.topic == record.topic else { return }
-        do { page = .share(try SocialPost(record)) }
-        catch { message = error.localizedDescription }
+        prepareShare {
+            let post = try await SocialPost(record)
+            guard self.journal.records[record.id]?.text == record.text else { throw Problem.changed }
+            return post
+        }
+    }
+
+    func prepareShare(present: ((SocialPost) -> Void)? = nil,
+                      _ prepare: @escaping @MainActor () async throws -> SocialPost) {
+        guard !working else { return }
+        let originalPage = page?.id
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                let post = try await prepare()
+                guard originalPage == page?.id else { return }
+                if let present { present(post) } else { page = .share(post) }
+            } catch { message = error.localizedDescription }
+        }
     }
 
     enum Erasure: String, Identifiable {

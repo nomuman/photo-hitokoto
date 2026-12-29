@@ -58,8 +58,8 @@ final class ParticipationTests: XCTestCase {
             "https://example.org/photo/0.9", base + "/photo/-1.9", base + "/photo/0.9/",
             base + "/photo/0.19", base + "/photo/0.9?name=test", base + "/invite"
         ] { XCTAssertNil(Topic(link: try XCTUnwrap(URL(string: raw))), raw) }
-        XCTAssertFalse(Topic(day: 31, slot: .evening).repeated)
-        XCTAssertFalse(Topic(day: 32, slot: .morning).repeated)
+        XCTAssertNotNil(Topic(day: 31, slot: .evening).firstYearPicture)
+        XCTAssertNotNil(Topic(day: 32, slot: .morning).firstYearPicture)
     }
 
     @MainActor
@@ -83,17 +83,21 @@ final class ParticipationTests: XCTestCase {
     }
 
     @MainActor
-    func testSendingOnlyAPromptExcludesPrivateTextAndRefusesAnEarlyPreview() throws {
+    func testSendingOnlyAPromptExcludesPrivateTextAndRefusesAnEarlyPreview() async throws {
+        let photos = try PhotoFixtures.store(self)
         var journal = Journal()
         journal.nickname = "公開しない名前"
         let record = try journal.save("秘密の答え", for: second, at: second.release)
-        let prompt = try SocialPost(prompt: second, now: second.release)
+        let prompt = try await SocialPost(prompt: second, now: second.release, photos: photos)
         XCTAssertEqual(prompt.body, second.link.absoluteString)
         XCTAssertFalse(prompt.body.contains(record.text))
         XCTAssertFalse(prompt.body.contains(journal.nickname))
         XCTAssertFalse(prompt.body.contains(record.id))
         XCTAssertEqual(prompt.image.size, CGSize(width: 1200, height: 1014))
-        XCTAssertThrowsError(try SocialPost(prompt: second, now: first.release))
+        do {
+            _ = try await SocialPost(prompt: second, now: first.release, photos: photos)
+            XCTFail("Early prompt")
+        } catch Problem.future {}
         let attachment = XCTAttachment(image: prompt.image)
         attachment.name = "30-Prompt"
         attachment.lifetime = .keepAlways
@@ -101,11 +105,15 @@ final class ParticipationTests: XCTestCase {
     }
 
     @MainActor
-    func testSharingAnExampleCreditsItAndContainsOnlyTheChosenLine() throws {
+    func testSharingAnExampleCreditsItAndContainsOnlyTheChosenLine() async throws {
+        let photos = try PhotoFixtures.store(self)
         let topic = CaptionExample.topic
         for sample in CaptionExample.allCases {
-            XCTAssertThrowsError(try SocialPost(example: sample, now: topic.release.addingTimeInterval(-1)))
-            let post = try SocialPost(example: sample, now: topic.release)
+            do {
+                _ = try await SocialPost(example: sample, now: topic.release.addingTimeInterval(-1), photos: photos)
+                XCTFail("Early example")
+            } catch Problem.future {}
+            let post = try await SocialPost(example: sample, now: topic.release, photos: photos)
             XCTAssertEqual(post.body, L("作例") + "\n" + sample.text + "\n\n" + SocialPost.hashtags + "\n" + topic.link.absoluteString)
             XCTAssertFalse(post.body.contains(sample.key))
             XCTAssertEqual(post.image.size, CGSize(width: 1200, height: 1200))
@@ -117,10 +125,11 @@ final class ParticipationTests: XCTestCase {
     }
 
     @MainActor
-    func testBothSharedImagesKeepTheFooterBelowThePhotoAndCaption() throws {
+    func testBothSharedImagesKeepTheFooterBelowThePhotoAndCaption() async throws {
+        let photos = try PhotoFixtures.store(self)
         var book = Journal()
         let record = try book.save(String(repeating: "笑", count: 60), for: second, at: second.release)
-        for post in [try SocialPost(prompt: second, now: second.release), try SocialPost(record)] {
+        for post in [try await SocialPost(prompt: second, now: second.release, photos: photos), try await SocialPost(record, photos: photos)] {
             let image = try XCTUnwrap(post.image.cgImage)
             let footer = CGRect(x: 40, y: image.height - 84, width: 358, height: 74)
             XCTAssertGreaterThan(footer.minY, post.image.size.height == 1200 ? 1106 : 880)

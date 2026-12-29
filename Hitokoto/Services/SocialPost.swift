@@ -12,32 +12,33 @@ struct SocialPost: Identifiable {
     }
 
     @MainActor
-    init(_ record: Record) throws {
-        try self.init(topic: record.topic, caption: record.text, id: record.id, body: Self.body(for: record))
+    init(_ record: Record, photos: TopicPhotos = .shared) async throws {
+        try await self.init(photos: photos, topic: record.topic, caption: record.text, id: record.id, body: Self.body(for: record))
     }
 
     @MainActor
-    init(prompt topic: Topic, now: Date = Date()) throws {
+    init(prompt topic: Topic, now: Date = Date(), photos: TopicPhotos = .shared) async throws {
         guard topic.release <= now else { throw Problem.future }
-        try self.init(topic: topic, caption: nil, id: "prompt-" + topic.id, body: topic.link.absoluteString)
+        try await self.init(photos: photos, topic: topic, caption: nil, id: "prompt-" + topic.id, body: topic.link.absoluteString)
     }
 
     @MainActor
-    init(example: CaptionExample, now: Date = Date()) throws {
+    init(example: CaptionExample, now: Date = Date(), photos: TopicPhotos = .shared) async throws {
         let topic = CaptionExample.topic
         guard topic.release <= now else { throw Problem.future }
         let label = L("作例")
         let body = label + "\n" + example.text + "\n\n" + Self.hashtags + "\n" + topic.link.absoluteString
-        try self.init(topic: topic, caption: example.text, id: example.key, body: body, exampleLabel: label)
+        try await self.init(photos: photos, topic: topic, caption: example.text, id: example.key, body: body, exampleLabel: label)
     }
 
     @MainActor
-    private init(topic: Topic, caption line: String?, id: String, body: String, exampleLabel: String? = nil) throws {
+    private init(photos: TopicPhotos, topic: Topic, caption line: String?, id: String, body: String, exampleLabel: String? = nil) async throws {
         self.id = id
         self.body = body
-        guard let path = topic.imageURL?.path(), let photo = UIImage(contentsOfFile: path) else {
-            throw Problem.artwork
-        }
+        let photo: UIImage
+        do { photo = try await photos.photo(for: topic).image }
+        catch { throw Problem.connection }
+        try Task.checkCancellation()
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true

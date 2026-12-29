@@ -457,8 +457,7 @@ struct CaptionExamples: View {
             HStack {
                 Menu {
                     Button(L("作例を送る")) {
-                        do { model.page = .share(try SocialPost(example: example)) }
-                        catch { model.message = error.localizedDescription }
+                        model.prepareShare { try await SocialPost(example: example) }
                     }
                     SharePrompt(topic: topic)
                 } label: {

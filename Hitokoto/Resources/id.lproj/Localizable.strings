@@ -72,6 +72,9 @@
 "ブロックと非表示" = "Blokir dan sembunyikan";
 "遊び方と公開範囲" = "Cara bermain dan berbagi";
 "プライバシー" = "Privasi";
+"保存したお題写真を削除" = "Hapus foto yang diunduh";
+"お題写真を削除しました。" = "Foto yang diunduh telah dihapus.";
+"記録と下書きは残ります。写真は次に必要なときに再取得します。" = "Teks dan draf kamu tetap tersimpan. Foto akan diunduh lagi saat diperlukan.";
 "データの削除" = "Hapus data";
 "アプリを削除すると端末の記録は消えます。公開した投稿は先にここで削除してください。" = "Unggahanmu akan tetap ada jika kamu menghapus aplikasi. Hapus unggahan di sini terlebih dahulu jika perlu. Tulisan dan draf di iPhone ini akan terhapus bersama aplikasi.";
 "写真でひとこと" = "Foto Hitokoto";

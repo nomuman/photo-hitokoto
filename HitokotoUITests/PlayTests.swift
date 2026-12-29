@@ -267,6 +267,25 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(app.buttons["see-world"].exists)
     }
 
+    func testClearingPhotosPreservesPrivateCaptionAndDownloadsAgain() {
+        open()
+        let caption = "写真だけを消します。"
+        enterCaption(caption)
+        button("send")
+        verifyVisibility("自分だけ")
+        openErasure("clear-photos")
+        let dialog = app.alerts.firstMatch
+        XCTAssertTrue(dialog.waitForExistence(timeout: waitTime))
+        tap(dialog.buttons["削除する"])
+        XCTAssertTrue(app.staticTexts["photos-cleared"].waitForExistence(timeout: waitTime))
+        app.terminate()
+        open()
+        verifyVisibility("自分だけ")
+        XCTAssertEqual(app.staticTexts["answer"].label, caption)
+        button("share-record")
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: waitTime))
+    }
+
     func testFullDeletionExplainsWhatWillBeLostAndCanBeCanceled() {
         open()
         openErasure("erase-all")

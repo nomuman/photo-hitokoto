@@ -7,10 +7,7 @@ struct SharePrompt: View {
 
     var body: some View {
         Button {
-            do {
-                let prompt = try SocialPost(prompt: topic)
-                if let present { present(prompt) } else { model.page = .share(prompt) }
-            } catch { model.message = error.localizedDescription }
+            model.prepareShare(present: present) { try await SocialPost(prompt: topic) }
         } label: {
             Label(L("お題だけを送る"), systemImage: "square.and.arrow.up")
                 .font(.seedSubheadline)

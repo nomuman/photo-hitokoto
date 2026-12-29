@@ -112,8 +112,7 @@ final class WorldTests: XCTestCase {
                       message: "Hello", laughs: 2, reacted: false, best: true)
         }
         let morning = photo.other(.morning)
-        let laterEvenings = (1...Picture.deck.count).lazy.map { Topic(day: $0, slot: .evening) }
-        let repeatedPhoto = try XCTUnwrap(laterEvenings.first { $0.picture.code == self.photo.picture.code })
+        let nextYear = Topic(day: 365, slot: .evening)
         var book = Journal()
         book.drafts[photo.id] = "Draft"
         XCTAssertFalse(post(photo).visible(in: book))
@@ -132,7 +131,7 @@ final class WorldTests: XCTestCase {
         XCTAssertTrue(post(photo).visible(in: book))
         XCTAssertFalse(post(morning).visible(in: book))
         XCTAssertFalse(post(Topic(day: 1, slot: .evening)).visible(in: book))
-        XCTAssertFalse(post(repeatedPhoto).visible(in: book))
+        XCTAssertFalse(post(nextYear).visible(in: book))
         try book.setPublication(nil, for: record)
         XCTAssertFalse(post(photo).visible(in: book))
         try book.delete(record)
@@ -167,14 +166,15 @@ final class WorldTests: XCTestCase {
     }
 
     @MainActor
-    func testArtworkContainsCaptionAndHashtagsAndNoPrivateMetadata() throws {
+    func testArtworkContainsCaptionAndHashtagsAndNoPrivateMetadata() async throws {
+        let photos = try PhotoFixtures.store(self)
         for (index, text) in ["散歩の件、持ち帰ります。","This meeting could have been a walk.",
                               String(repeating: "語", count: 60), String(repeating: "👨‍👩‍👧‍👦", count: 60),
                               String(repeating: "W", count: 60), "لا يمكنني حضور الاجتماع، حان وقت المشي."].enumerated() {
             var book = Journal()
             book.nickname = "Secret"
             let record = try book.save(text, for: photo, at: photo.release)
-            let post = try SocialPost(record)
+            let post = try await SocialPost(record, photos: photos)
             XCTAssertEqual(post.image.size, CGSize(width: 1200, height: 1200))
             XCTAssertEqual(post.image.scale, 1)
             XCTAssertEqual(post.body, text + "\n\n#写真でひとこと #CaptionThis\n" + photo.link.absoluteString)
