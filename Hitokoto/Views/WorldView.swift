@@ -344,11 +344,14 @@ struct WorldView: View {
                     Image(decorative: image, scale: 3).resizable().scaledToFit().frame(width: 108)
                 }
             }
-            Text(emptyMessage).font(.seedHeadline).accessibilityIdentifier("empty-world")
+            Text(emptyMessage)
+                .font(timeline.filter == nil ? .seedHeadline : .seedSubheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("empty-world")
         }
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)
-        .padding(.top, timeline.filter == nil ? 42 : 24)
+        .padding(.top, timeline.filter == nil ? 42 : 14)
     }
 
     private var emptyMessage: String {
@@ -556,6 +559,30 @@ private struct ReactionStyle: ButtonStyle {
     }
 }
 
+private struct FlagButton: View {
+    let flag: PostFlag
+    @Environment(\.locale) private var locale
+    @State private var showingDetails = false
+
+    var body: some View {
+        let label = L("投稿時の接続元（推定）　%@", flag.name(in: locale))
+        Button { showingDetails = true } label: {
+            Text(verbatim: flag.emoji)
+                .font(.title3)
+                .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("post-flag")
+        .alert(label, isPresented: $showingDetails) {
+            Button(L("閉じる"), role: .cancel) {}
+        } message: {
+            Text(L("国旗は投稿者の国籍を示すものではありません。VPNなどで実際の場所と異なることがあります。"))
+        }
+    }
+}
+
 private struct WorldRow: View {
     @Environment(Notebook.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -592,18 +619,16 @@ private struct WorldRow: View {
                 .accessibilityIdentifier("artist-" + post.id)
             }
             if let errorText { ErrorNote(text: errorText).padding(.top, 8) }
-            HStack(spacing: 12) {
-                if post.mine {
-                    Text(L("自分の投稿")).font(.seedFootnote).foregroundStyle(Color.softInk)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    postDetails.fixedSize()
+                    Spacer(minLength: 0)
+                    postActions.fixedSize()
                 }
-                if post.best || post.slotBest == true {
-                    Label(post.best ? L("今日のベスト") : L("この写真のベスト"), systemImage: "rosette")
-                        .font(.seedFootnoteBold).foregroundStyle(Color.tertiaryInk)
+                VStack(alignment: .leading, spacing: 2) {
+                    postDetails
+                    postActions.frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                Spacer(minLength: 0)
-                if pending { ProgressView() }
-                laugh
-                options
             }
             .frame(minHeight: 46)
             .padding(.bottom, 6)
@@ -631,13 +656,35 @@ private struct WorldRow: View {
         }
     }
 
+    private var postDetails: some View {
+        HStack(spacing: 8) {
+            if let flag = post.flag { FlagButton(flag: flag) }
+            if post.mine {
+                Text(L("自分の投稿")).font(.seedFootnote).foregroundStyle(Color.softInk)
+            }
+            if post.best || post.slotBest == true {
+                Label(post.best ? L("今日のベスト") : L("この写真のベスト"), systemImage: "rosette")
+                    .font(.seedFootnoteBold).foregroundStyle(Color.tertiaryInk)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var postActions: some View {
+        HStack(spacing: 12) {
+            if pending { ProgressView() }
+            laugh
+            options
+        }
+    }
+
     private var laugh: some View {
         Button { perform { try await model.laugh(post) } } label: {
             HStack(spacing: 6) {
                 LaughFace(active: post.reacted || (post.mine && post.laughs > 0))
                     .animation(reduce ? nil : .spring(duration: 0.28, bounce: 0.4), value: post.reacted)
                 if post.reacted || post.mine {
-                    if post.laughs > 0 { Text(verbatim: String(post.laughs)).monospacedDigit() }
+                    if post.laughs > 0 { Text(verbatim: post.laughs.formatted()).monospacedDigit() }
                 }
             }
             .font(.seedSubheadline)
@@ -647,7 +694,8 @@ private struct WorldRow: View {
         }
         .buttonStyle(ReactionStyle())
         .disabled(post.mine || model.working || post.reacted)
-        .accessibilityLabel(post.reacted || post.mine ? L("笑った") + " " + String(post.laughs) : L("笑った"))
+        .accessibilityLabel(L("笑った"))
+        .accessibilityValue(post.reacted || post.mine ? post.laughs.formatted() : "")
         .accessibilityAddTraits(post.reacted ? .isSelected : [])
         .accessibilityIdentifier("laugh-\(post.id)")
     }
@@ -655,6 +703,10 @@ private struct WorldRow: View {
     private var options: some View {
         Menu {
             if post.mine {
+                if post.flag != nil {
+                    Button(L("国旗を外す")) { perform { try await model.removeFlag(post) } }
+                        .accessibilityIdentifier("remove-flag")
+                }
                 Button(L("公開を取り消す"), role: .destructive) { removing = true }
                     .accessibilityIdentifier("unpublish-world")
             } else {

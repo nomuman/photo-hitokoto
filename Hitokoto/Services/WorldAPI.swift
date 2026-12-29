@@ -14,7 +14,9 @@ struct WorldPost: Identifiable, Decodable, Equatable, Sendable {
     var slotBest: Bool?
     var featured: Bool?
     var pen: String?
+    var country: String?
 
+    var flag: PostFlag? { country.flatMap(PostFlag.init) }
     var mine: Bool { ticket != nil }
     var topic: Topic? { Topic(dayKey: day, slot: slot) }
 
@@ -104,7 +106,7 @@ enum Report: String, CaseIterable, Identifiable, Encodable {
 
 struct Command: Encodable {
     enum Action: String, Encodable {
-        case feed, publish, withdraw, status, laugh, report, erase, forget, week, choose, showcase
+        case feed, publish, removeFlag, withdraw, status, laugh, report, erase, forget, week, choose, showcase
     }
     let action: Action
     var day: String?
@@ -119,10 +121,11 @@ struct Command: Encodable {
     var author: String?
     var pen: String?
     var works: [String]?
+    var showFlag: Bool?
 
-    static func publish(_ record: Record, ticket: String) -> Self {
+    static func publish(_ record: Record, ticket: String, showFlag: Bool = false) -> Self {
         Self(action: .publish, day: record.topic.dayKey, slot: record.topic.slot,
-             ticket: ticket, message: record.text)
+             ticket: ticket, message: record.text, showFlag: showFlag ? true : nil)
     }
 
     static func page(for topic: Topic?, before: Int64?, shelf: Shelf = .latest, author: String? = nil) -> Self {

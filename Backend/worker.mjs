@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers'
 import { ClubError, initialize, operate } from './club.mjs'
 import { setupWorld, worldAction, reviewWorld } from './world.mjs'
-import { promptPage } from './prompt.mjs'
+import { language, promptPage } from './prompt.mjs'
+import { invitationPage, privacyPage } from './pages.mjs'
 import invitation from './invite.html'
 import privacy from './public/privacy.html'
 
@@ -13,8 +14,9 @@ const headers = {
 }
 const json = (value, status = 200) => Response.json(value, { headers, status })
 const invitationScript = "'sha256-vJ7FgZpHAWgMTqCyyIHNQZW9IXg6t+ZU4KBCDhI52yw='"
-const html = (body, scripts = "'none'") => new Response(body, { headers: {
+const html = (body, lang, scripts = "'none'") => new Response(body, { headers: {
   ...headers, 'Content-Type': 'text/html; charset=utf-8',
+  'Content-Language': lang, Vary: 'Accept-Language',
   'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src ${scripts}; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`
 } })
 const hex = data => Array.from(data, n => n.toString(16).padStart(2, '0')).join('')
@@ -77,8 +79,8 @@ export class HitokotoWorld extends LimitedObject {
     ctx.storage.transactionSync(() => setupWorld(ctx.storage.sql))
   }
 
-  run(credential, network, input, version) {
-    return this.execute(credential, network, input, (sql, now) => worldAction(sql, credential, input, now, version))
+  run(credential, network, input, version, country) {
+    return this.execute(credential, network, input, (sql, now) => worldAction(sql, credential, input, now, version, country))
   }
 
   moderate(decision) {
@@ -90,15 +92,15 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url)
     if (request.method === 'GET') {
-      const page = promptPage(pathname, request.headers.get('Accept-Language'), Date.now())
-      if (page) {
-        const response = html(page.body)
-        response.headers.set('Content-Language', page.lang)
-        response.headers.set('Vary', 'Accept-Language')
-        return response
+      const preferences = request.headers.get('Accept-Language')
+      const page = promptPage(pathname, preferences, Date.now())
+      if (page) return html(page.body, page.lang)
+      if (pathname === '/invite' || pathname === '/' || pathname === '/privacy') {
+        const lang = language(preferences)
+        return pathname === '/invite'
+          ? html(invitationPage(invitation, lang), lang, invitationScript)
+          : html(privacyPage(privacy, lang), lang)
       }
-      if (pathname === '/invite') return html(invitation, invitationScript)
-      if (pathname === '/' || pathname === '/privacy') return html(privacy)
       if (pathname === '/.well-known/apple-app-site-association') {
         return json({ applinks: { details: [{ appIDs: ['W7WQFW7K74.jp.nomuman.photo-hitokoto'], components: [{ '/': '/invite' }] }] } })
       }
@@ -127,8 +129,10 @@ export default {
       return response
     }
     try {
+      const country = pathname === '/v3' && input.action === 'publish' && input.showFlag === true
+        ? request.cf?.country : null
       const { status, body } = world
-        ? await env.WORLD.getByName('captions-v2').run(credential, network, input, pathname === '/v3' ? 3 : 2)
+        ? await env.WORLD.getByName('captions-v2').run(credential, network, input, pathname === '/v3' ? 3 : 2, country)
         : await env.CLUB.getByName('testflight-v1').run(credential, network, input, inviteHash)
       if (status === 200 && input.action === 'invite') body.invite = invite
       return json(body, status)

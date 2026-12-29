@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 struct SocialPost: Identifiable {
-    static let hashtags = "#写真でひとこと #CaptionThis"
+    static var hashtags: String { L("#写真でひとこと #CaptionThis") }
     let id: String
     let image: UIImage
     let body: String
@@ -65,14 +65,16 @@ struct SocialPost: Identifiable {
                 let height = width * logo.size.height / logo.size.width
                 logo.draw(in: CGRect(x: 40, y: ruleY + (94 - height) / 2, width: width, height: height))
             } else {
-                (Self.hashtags as NSString).draw(at: CGPoint(x: 40, y: ruleY + 28),
-                    withAttributes: [.font: LineSeed.bold.uiFont(size: 30), .foregroundColor: ink])
+                let name = L("写真でひとこと") as NSString
+                let style: [NSAttributedString.Key: Any] = [.font: LineSeed.bold.uiFont(size: 48), .foregroundColor: ink]
+                let height = name.size(withAttributes: style).height
+                name.draw(at: CGPoint(x: 40, y: ruleY + (94 - height) / 2), withAttributes: style)
             }
             let mark = (exampleLabel.map { $0 + "   /   " } ?? "") + "No. " + topic.cardNumber
             let style: [NSAttributedString.Key: Any] = [.font: LineSeed.regular.uiFont(size: 27),
                                                         .foregroundColor: UIColor(white: 0.34, alpha: 1)]
             let size = (mark as NSString).size(withAttributes: style)
-            (mark as NSString).draw(at: CGPoint(x: 1160 - size.width, y: ruleY + 30), withAttributes: style)
+            (mark as NSString).draw(at: CGPoint(x: 1160 - size.width, y: ruleY + (94 - size.height) / 2), withAttributes: style)
         }
     }
 

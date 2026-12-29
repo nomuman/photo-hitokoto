@@ -64,6 +64,27 @@ test('private endpoints, iPhone invitation link and privacy page', async () => {
   assert.equal(file.applinks.details[0].components[0]['/'], '/invite')
 })
 
+test('links respect language preferences without using the visitor’s country or forwarding invitations', async () => {
+  for (const [header, lang] of [['ar-EG', 'ar'], ['en;q=0.4,vi-VN', 'vi'], ['zh-Hant-TW', 'zh-Hant'], ['th-TH', 'th']]) {
+    const headers = { 'Accept-Language': header, 'CF-IPCountry': 'JP' }
+    for (const path of ['/photo/0.9', '/invite']) {
+      const res = await fetch(root + path, { headers })
+      assert.equal(res.headers.get('Content-Language'), lang)
+      assert.equal(res.headers.get('Vary'), 'Accept-Language')
+      const page = await res.text()
+      assert(page.includes('<html lang="' + lang + '" dir="' + (lang === 'ar' ? 'rtl' : 'ltr') + '">'))
+      if (path === '/invite') assert(page.includes('href="/privacy#' + lang + '"'))
+    }
+    const response = await fetch(root + '/privacy', { headers })
+    assert.equal(response.headers.get('Vary'), 'Accept-Language')
+    assert.equal(response.headers.get('Content-Language'), lang)
+    const policy = await response.text()
+    assert(policy.includes('<html lang="' + lang + '">'))
+    assert(policy.includes('<article data-preferred id="' + lang + '"'))
+    assert.equal(policy.match(/<article data-preferred/g).length, 1)
+  }
+})
+
 test('one-time invites, membership isolation, idempotent writes and deletion', async t => {
   const host = client(), friend = client(), other = client()
   t.after(async () => {

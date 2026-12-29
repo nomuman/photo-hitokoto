@@ -5,6 +5,26 @@ func L(_ key: String, _ values: CVarArg...) -> String {
     return values.isEmpty ? format : String(format: format, locale: Locale.current, arguments: values)
 }
 
+struct PostFlag: Equatable, Sendable {
+    private static let regions = Set(Locale.Region.isoRegions.map(\.identifier))
+        .subtracting(["AC", "CP", "CQ", "DG", "EA", "EU", "EZ", "IC", "QO", "TA", "UN", "XK"])
+    let code: String
+
+    init?(_ code: String) {
+        guard code.utf8.count == 2, code.utf8.allSatisfy({ (65...90).contains($0) }),
+              Self.regions.contains(code) else { return nil }
+        self.code = code
+    }
+
+    var emoji: String {
+        String(String.UnicodeScalarView(code.unicodeScalars.compactMap { UnicodeScalar(0x1F1E6 + $0.value - 65) }))
+    }
+
+    func name(in locale: Locale) -> String {
+        locale.localizedString(forRegionCode: code) ?? code
+    }
+}
+
 enum DateText {
     static var japaneseClock: Bool {
         Bundle.main.preferredLocalizations.first == "ja" && TimeZone.current.identifier == "Asia/Tokyo"

@@ -41,7 +41,7 @@
 "現在、公開を停止しています。" = "Per ora non puoi pubblicare, reagire o inviare segnalazioni.";
 "この操作は取り消されました。" = "Operazione annullata.";
 "ひとこと" = "Didascalia";
-"%ld文字、上限60文字" = "%ld caratteri su 60";
+"%ld文字、上限60文字" = "Caratteri inseriti: %ld su 60";
 "下書きを保存できません。閉じる前に文章をコピーしてください。" = "Impossibile salvare la bozza. Copia il testo prima di chiudere.";
 "公開する" = "Pubblica";
 "保存" = "Salva";
@@ -200,7 +200,6 @@
 "新着" = "Novità";
 "別の答え" = "Leggi altri post";
 "この写真で書く" = "Scrivi anche tu";
-"再挑戦" = "Riprova";
 "作例" = "Esempio";
 "作例を送る" = "Condividi con esempio";
 "社長、しっぽは賛成してます。" = "Capo, la sua coda ha votato sì.";
@@ -210,6 +209,7 @@
 "柴犬のお題で練習" = "Prova con lo shiba inu";
 "自分の答えを見る" = "La mia risposta";
 "お題だけを送る" = "Condividi solo la foto";
+"#写真でひとこと #CaptionThis" = "#FotoHitokoto #CaptionThis";
 "共有文をコピー" = "Copia testo da condividere";
 "共有文をコピーしました" = "Testo copiato";
 "起動時におすすめを開く" = "Apri su In evidenza";
@@ -239,7 +239,7 @@
 "答えが届きました" = "Ci sono altri post";
 "ほかの答えはまだありません" = "Nessun’altra risposta per ora";
 "戻る" = "Indietro";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Solo chi ha una didascalia pubblicata per questa foto può leggere la tua. All’inizio è anonima.";
+"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Solo chi ha una didascalia pubblicata per questa foto può leggere la tua. All’inizio il tuo nome non è visibile.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Puoi leggere le altre didascalie di una foto solo finché la tua è pubblicata.";
 "公開範囲を確認" = "Controlla la visibilità";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Per pubblicare serve un iPhone compatibile con Apple Intelligence.";
@@ -937,3 +937,9 @@
 "記者会見でマイクに囲まれる白髪の女性" = "Donna dai capelli grigi tra i microfoni della stampa";
 "額に入った目玉焼きの絵を見るタキシードの男性" = "Uomo in smoking davanti al dipinto di un uovo fritto";
 "赤いビロードの玉座に座るペンギン" = "Pinguino su un trono di velluto rosso";
+"この投稿に国旗を付ける" = "Aggiungi una bandiera al post";
+"接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際の場所と異なることがあります。" = "Stimiamo il Paese o la regione dalla tua connessione. Salviamo il dato con il post e lo mostriamo a chi lo legge. Una VPN può alterare la stima.";
+"投稿時の接続元（推定）　%@" = "Connessione al momento della pubblicazione (stima) · %@";
+"国旗は投稿者の国籍を示すものではありません。VPNなどで実際の場所と異なることがあります。" = "La bandiera non indica la nazionalità di chi scrive. Una VPN può far apparire una posizione diversa da quella reale.";
+"国旗を外す" = "Rimuovi la bandiera";
+"国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。" = "Puoi scegliere se mostrare la bandiera per ogni post. Indica il Paese o la zona stimati in base alla connessione quando pubblichi. Tocca «…» sul tuo post per rimuovere solo la bandiera.";

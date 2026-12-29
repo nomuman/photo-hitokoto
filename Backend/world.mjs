@@ -2,7 +2,7 @@ import { ClubError, schedule, validated, counter } from './club.mjs'
 
 const schema = [
   'CREATE TABLE IF NOT EXISTS writers (id TEXT PRIMARY KEY, credential TEXT NOT NULL UNIQUE, suspended INTEGER NOT NULL DEFAULT 0)',
-  'CREATE TABLE IF NOT EXISTS captions (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE, ticket TEXT NOT NULL, day TEXT NOT NULL, slot INTEGER NOT NULL, message TEXT NOT NULL, sent INTEGER NOT NULL, held INTEGER NOT NULL DEFAULT 0, laughs INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, UNIQUE(writer, ticket))',
+  'CREATE TABLE IF NOT EXISTS captions (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE, ticket TEXT NOT NULL, day TEXT NOT NULL, slot INTEGER NOT NULL, message TEXT NOT NULL, sent INTEGER NOT NULL, held INTEGER NOT NULL DEFAULT 0, laughs INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, country TEXT, UNIQUE(writer, ticket))',
   'CREATE INDEX IF NOT EXISTS byWriterPhoto ON captions(writer,day,slot,held)',
   'CREATE INDEX IF NOT EXISTS timeline ON captions(held, seq DESC)',
   'CREATE INDEX IF NOT EXISTS byPhoto ON captions(day, slot, held, seq DESC)',
@@ -33,6 +33,7 @@ function createTables(sql) {
 export function setupWorld(sql) {
   createTables(sql)
   const [existing] = sql.exec("SELECT sql FROM sqlite_master WHERE type='table' AND name='captions'").toArray()
+  if (!/\bcountry\b/i.test(existing.sql)) sql.exec('ALTER TABLE captions ADD COLUMN country TEXT')
   const migrate = /UNIQUE\(writer,day,slot\)/i.test(existing?.sql.replace(/\s/g, '') ?? '')
   if (migrate) {
     const tables = ['captions', 'reactions', 'reports', 'pendingReviews', 'extended', 'showcase', 'notices']
@@ -217,7 +218,7 @@ function readPage(all, reader, input, now, modern) {
     }
     limit = 3
   }
-  const extra = shelf === 'portfolio' ? ', p.pen,1 AS featured' : modern ? ', s.pen,s.post IS NOT NULL AS featured' : ''
+  const extra = shelf === 'portfolio' ? ', c.country,p.pen,1 AS featured' : modern ? ', c.country,s.pen,s.post IS NOT NULL AS featured' : ''
   const join = modern && shelf !== 'portfolio' ? ' LEFT JOIN showcase s ON s.post=c.id' : ''
   const order = ranked ? 'c.day DESC,c.slot DESC,c.seq DESC' : cursor + ' DESC'
   const rows = all(
@@ -244,6 +245,7 @@ function readPage(all, reader, input, now, modern) {
       if (!access.get(key)) continue
     }
     delete item.seq
+    if (!item.country) delete item.country
     item.reacted = Boolean(item.reacted)
     const { close } = schedule(item.day, now)
     const slotKey = item.day + '.' + item.slot
@@ -268,7 +270,17 @@ function readPage(all, reader, input, now, modern) {
   return shelf === 'picks' ? { items, next, locked, weekly: winningPrompts(all, now) } : { items, next, locked }
 }
 
-export function worldAction(sql, credential, input, now, version = 2) {
+const countries = new Set((
+  'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ ' +
+  'CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR ' +
+  'GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP ' +
+  'KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ ' +
+  'NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW ' +
+  'SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ ' +
+  'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'
+).split(' '))
+
+export function worldAction(sql, credential, input, now, version = 2, networkCountry = null) {
   const modern = version === 3
   const exec = (query, ...params) => sql.exec(query, ...params)
   const all = (query, ...params) => exec(query, ...params).toArray()
@@ -290,6 +302,10 @@ export function worldAction(sql, credential, input, now, version = 2) {
     const ticket = uuid(input.ticket)
     retire(ticket)
     exec('DELETE FROM captions WHERE writer=? AND ticket=?', reader, ticket)
+    return { ok: true }
+  }
+  if (modern && action === 'removeFlag') {
+    check(one('UPDATE captions SET country=NULL WHERE writer=? AND ticket=? RETURNING id', reader, uuid(input.ticket)), 'gone', 404)
     return { ok: true }
   }
   if (action === 'erase') {
@@ -322,8 +338,9 @@ export function worldAction(sql, credential, input, now, version = 2) {
       return { state: previous.held ? 'held' : 'public', post: previous.id }
     }
     const post = crypto.randomUUID()
-    exec('INSERT INTO captions(id,writer,ticket,day,slot,message,sent) VALUES(?,?,?,?,?,?,?)',
-      post, author, ticket, input.day, input.slot, message, now)
+    const country = modern && input.showFlag === true && countries.has(networkCountry) ? networkCountry : null
+    exec('INSERT INTO captions(id,writer,ticket,day,slot,message,sent,country) VALUES(?,?,?,?,?,?,?,?)',
+      post, author, ticket, input.day, input.slot, message, now, country)
     if (modern && [...counter.segment(message)].length > 40) exec('INSERT INTO extended VALUES(?)', post)
     return { state: 'public', post }
   }

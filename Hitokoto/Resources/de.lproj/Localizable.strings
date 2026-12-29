@@ -200,7 +200,6 @@
 "新着" = "Neu";
 "別の答え" = "Andere Beiträge lesen";
 "この写真で書く" = "Selbst schreiben";
-"再挑戦" = "Neue Runde";
 "作例" = "Beispiel";
 "作例を送る" = "Mit Beispiel teilen";
 "社長、しっぽは賛成してます。" = "Chef, Ihr Schwanz hat schon zugestimmt.";
@@ -210,6 +209,7 @@
 "柴犬のお題で練習" = "Mit dem Shiba Inu üben";
 "自分の答えを見る" = "Meine Antwort";
 "お題だけを送る" = "Nur Foto teilen";
+"#写真でひとこと #CaptionThis" = "#FotoHitokoto #CaptionThis";
 "共有文をコピー" = "Text zum Teilen kopieren";
 "共有文をコピーしました" = "Text kopiert";
 "起動時におすすめを開く" = "Mit Tipps starten";
@@ -239,7 +239,7 @@
 "答えが届きました" = "Andere haben schon gepostet";
 "ほかの答えはまだありません" = "Noch keine weiteren Antworten";
 "戻る" = "Zurück";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Nur wer selbst einen Beitrag zu diesem Foto online hat, kann deinen lesen. Dein Beitrag ist zunächst anonym.";
+"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Nur wer selbst einen Beitrag zu diesem Foto online hat, kann deinen lesen. Dein Name bleibt zunächst verborgen.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Du kannst die anderen Beiträge zu einem Foto nur lesen, solange dein eigener Beitrag dazu veröffentlicht ist.";
 "公開範囲を確認" = "Sichtbarkeit prüfen";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Zum Veröffentlichen brauchst du ein iPhone mit Unterstützung für Apple Intelligence.";
@@ -937,3 +937,9 @@
 "記者会見でマイクに囲まれる白髪の女性" = "Grauhaarige Frau vor vielen Pressemikrofonen";
 "額に入った目玉焼きの絵を見るタキシードの男性" = "Mann im Smoking vor einem gerahmten Spiegelei-Gemälde";
 "赤いビロードの玉座に座るペンギン" = "Pinguin auf einem roten Samtthron";
+"この投稿に国旗を付ける" = "Flagge für diesen Beitrag anzeigen";
+"接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際の場所と異なることがあります。" = "Wir schätzen anhand deiner Verbindung, in welchem Land oder welcher Region du bist. Diese Angabe wird mit dem Beitrag gespeichert und ist für Leser sichtbar. Ein VPN kann die Schätzung verfälschen.";
+"投稿時の接続元（推定）　%@" = "Verbindungsort beim Posten (geschätzt) · %@";
+"国旗は投稿者の国籍を示すものではありません。VPNなどで実際の場所と異なることがあります。" = "Die Flagge sagt nichts über die Staatsangehörigkeit aus. Bei einem VPN kann der tatsächliche Standort abweichen.";
+"国旗を外す" = "Flagge entfernen";
+"国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。" = "Du entscheidest für jeden Beitrag, ob eine Flagge angezeigt wird. Sie steht für das Land oder die Region, die wir beim Posten anhand deiner Verbindung schätzen. Über „…“ an deinem Beitrag kannst du nur die Flagge entfernen.";

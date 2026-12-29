@@ -200,7 +200,6 @@
 "新着" = "Recientes";
 "別の答え" = "Leer otras respuestas";
 "この写真で書く" = "Escribir la mía";
-"再挑戦" = "Otra ronda";
 "作例" = "Ejemplo";
 "作例を送る" = "Compartir con el ejemplo";
 "社長、しっぽは賛成してます。" = "Jefe, su cola acaba de votar a favor.";
@@ -210,6 +209,7 @@
 "柴犬のお題で練習" = "Practica con el shiba inu";
 "自分の答えを見る" = "Ver mi respuesta";
 "お題だけを送る" = "Compartir solo la foto";
+"#写真でひとこと #CaptionThis" = "#FotoHitokoto #CaptionThis";
 "共有文をコピー" = "Copiar texto para compartir";
 "共有文をコピーしました" = "Texto copiado";
 "起動時におすすめを開く" = "Abrir en Destacados";
@@ -937,3 +937,9 @@
 "記者会見でマイクに囲まれる白髪の女性" = "Mujer canosa entre micrófonos de prensa";
 "額に入った目玉焼きの絵を見るタキシードの男性" = "Hombre de esmoquin ante un cuadro de un huevo frito";
 "赤いビロードの玉座に座るペンギン" = "Pingüino en un trono de terciopelo rojo";
+"この投稿に国旗を付ける" = "Añadir una bandera a esta publicación";
+"接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際の場所と異なることがあります。" = "Guardaremos con la publicación el país o la región que estimemos a partir de tu conexión. Quienes la lean verán la bandera. Una VPN puede alterar el resultado.";
+"投稿時の接続元（推定）　%@" = "Ubicación aproximada al publicar · %@";
+"国旗は投稿者の国籍を示すものではありません。VPNなどで実際の場所と異なることがあります。" = "La bandera no indica la nacionalidad de quien publica. Si utiliza una VPN, por ejemplo, la ubicación real puede ser distinta.";
+"国旗を外す" = "Quitar bandera";
+"国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。" = "Puedes elegir si añades una bandera a cada publicación. Indica el país o la región que se estima a partir de tu conexión al publicar. Toca «…» en tu publicación para quitar solo la bandera.";

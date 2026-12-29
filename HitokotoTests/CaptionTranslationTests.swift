@@ -70,6 +70,11 @@ final class CaptionTranslationTests: XCTestCase {
         XCTAssertNil(CaptionLanguages("あれ", sourceLanguage: "ja", targetLanguage: "ja-JP"))
         XCTAssertNil(CaptionLanguages("🎉 123!", sourceLanguage: "en", targetLanguage: "ja"))
         XCTAssertNil(CaptionLanguages("Text", sourceLanguage: "und", targetLanguage: "ja"))
+        XCTAssertNil(CaptionLanguages("สวัสดี", sourceLanguage: "th", targetLanguage: "th-TH"))
+        XCTAssertNil(CaptionLanguages("Xin chào", sourceLanguage: "vi", targetLanguage: "vi-VN"))
+        XCTAssertNil(CaptionLanguages("再来一次", sourceLanguage: "zh-Hans", targetLanguage: "zh-CN"))
+        XCTAssertNotNil(CaptionLanguages("再来一次", sourceLanguage: "zh-Hans", targetLanguage: "zh-TW"))
+        XCTAssertNotNil(CaptionLanguages("Xin chào", sourceLanguage: "vi", targetLanguage: "th-TH"))
     }
 
     func testLanguageDetectionAndOverride() {

@@ -102,8 +102,35 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(Set(object.keys), Set(["action", "ticket", "day", "slot", "message"]))
         XCTAssertEqual(object["message"] as? String, record.text)
         XCTAssertNotEqual(object["ticket"] as? String, record.id)
+        let optedIn = try JSONEncoder().encode(Command.publish(record, ticket: ticket, showFlag: true))
+        let flagged = try XCTUnwrap(JSONSerialization.jsonObject(with: optedIn) as? [String: Any])
+        XCTAssertEqual(Set(flagged.keys), Set(object.keys).union(["showFlag"]))
+        XCTAssertEqual(flagged["showFlag"] as? Bool, true)
+        let remove = Command(action: .removeFlag, ticket: ticket)
+        XCTAssertFalse(remove.compatibleWithV2)
+        let removal = try JSONEncoder().encode(remove)
+        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: removal), ["action":"removeFlag", "ticket":ticket])
         let read = try JSONEncoder().encode(Command.page(for: nil, before: nil))
         XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: read), ["action":"feed"])
+    }
+
+    func testPostFlagsUseNetworkCodesAndReadersLanguage() throws {
+        let japan = try XCTUnwrap(PostFlag("JP"))
+        XCTAssertEqual(japan.emoji, "🇯🇵")
+        XCTAssertEqual(japan.name(in: .init(identifier: "ja")), "日本")
+        XCTAssertEqual(japan.name(in: .init(identifier: "en")), "Japan")
+        XCTAssertEqual(japan.name(in: .init(identifier: "vi")), "Nhật Bản")
+        XCTAssertEqual(PostFlag("TH")?.emoji, "🇹🇭")
+        XCTAssertEqual(PostFlag("VN")?.emoji, "🇻🇳")
+        for code in ["", "ZZ", "XX", "T1", "EU", "UN", "UK", "AA", "jp", "JP ", "JP\n", "🇯🇵", "日本", "JPN"] {
+            XCTAssertNil(PostFlag(code), code)
+        }
+        let json = #"{"id":"a","author":"b","day":"2026-12-27","slot":9,"message":"こんにちは","laughs":0,"reacted":false,"best":false}"#
+        for suffix in ["", #","country":null"#, #","country":"XX""#, #","country":"JP""#] {
+            let post = try JSONDecoder().decode(WorldPost.self, from: Data((json.dropLast() + suffix + "}").utf8))
+            XCTAssertEqual(post.flag, suffix.contains("JP") ? japan : nil)
+            XCTAssertEqual(post.message, "こんにちは")
+        }
     }
 
     func testOnlyConfirmedPublicationUnlocksTheExactDayAndSlot() throws {
@@ -170,14 +197,15 @@ final class WorldTests: XCTestCase {
         let photos = try PhotoFixtures.store(self)
         for (index, text) in ["散歩の件、持ち帰ります。","This meeting could have been a walk.",
                               String(repeating: "語", count: 60), String(repeating: "👨‍👩‍👧‍👦", count: 60),
-                              String(repeating: "W", count: 60), "لا يمكنني حضور الاجتماع، حان وقت المشي."].enumerated() {
+                              String(repeating: "W", count: 60), "لا يمكنني حضور الاجتماع، حان وقت المشي.",
+                              "การประชุมนี้น่าจะพาไปเดินเล่นมากกว่า", "Tôi chỉ nhận lương bằng bánh quy."].enumerated() {
             var book = Journal()
             book.nickname = "Secret"
             let record = try book.save(text, for: photo, at: photo.release)
             let post = try await SocialPost(record, photos: photos)
             XCTAssertEqual(post.image.size, CGSize(width: 1200, height: 1200))
             XCTAssertEqual(post.image.scale, 1)
-            XCTAssertEqual(post.body, text + "\n\n#写真でひとこと #CaptionThis\n" + photo.link.absoluteString)
+            XCTAssertEqual(post.body, text + "\n\n" + SocialPost.hashtags + "\n" + photo.link.absoluteString)
             XCTAssertFalse(post.body.contains(record.id))
             XCTAssertFalse(post.body.contains(book.nickname))
             XCTAssertNil(book.answers(for: photo).first?.publication)
@@ -288,6 +316,44 @@ final class WorldTests: XCTestCase {
             }
         }
         return Notebook(file: JournalFile(directory: dir), api: api, moderator: moderator)
+    }
+
+    @MainActor
+    func testOnlyTheChosenPostHasAFlagAndRemovingItKeepsTheReaction() async throws {
+        let author = try localNotebook()
+        let reader = try localNotebook()
+        try await author.save("With a flag", for: photo, publish: true, showFlag: true)
+        try await author.save("Second answer", for: photo, publish: true)
+        try await reader.save("My answer", for: photo, publish: true)
+        let records = try author.file.load().answers(for: photo)
+        let flaggedID = try XCTUnwrap(records.first { $0.text == "With a flag" }?.publication?.post)
+        let plainID = try XCTUnwrap(records.first { $0.text == "Second answer" }?.publication?.post)
+        reader.showWorld(photo)
+        await reader.loadWorld()
+        let post = try XCTUnwrap(reader.timeline.posts.first { $0.id == flaggedID })
+        let plain = try XCTUnwrap(reader.timeline.posts.first { $0.id == plainID })
+        XCTAssertNil(plain.flag)
+        XCTAssertNotNil(post.flag)
+        XCTAssertNil(post.ticket)
+        try await reader.laugh(post)
+        author.showWorld(photo)
+        await author.loadWorld()
+        await author.feedback.load(author.api)
+        let own = try XCTUnwrap(author.timeline.posts.first { $0.id == flaggedID })
+        XCTAssertEqual(own.flag, post.flag)
+        XCTAssertEqual(author.feedback.posts.first?.flag, post.flag)
+        try await author.removeFlag(own)
+        for list in [author.timeline, author.feedback] {
+            let updated = try XCTUnwrap(list.posts.first { $0.id == flaggedID })
+            XCTAssertNil(updated.country)
+            XCTAssertEqual(updated.laughs, 1)
+        }
+        await reader.loadWorld(force: true)
+        let updated = try XCTUnwrap(reader.timeline.posts.first { $0.id == flaggedID })
+        XCTAssertNil(updated.country)
+        XCTAssertEqual(updated.message, post.message)
+        XCTAssertTrue(updated.reacted)
+        XCTAssertEqual(try author.file.load().answers(for: photo), records)
     }
 
     @MainActor

@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="ja">
+<html lang="{{lang}}" dir="{{dir}}">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>写真でひとこと ｜ 輪への招待</title>
-<style>body{font:17px/1.65 system-ui,sans-serif;background:#fff9ed;color:#202a31;max-width:27em;margin:auto;padding:10vh 7vw}h1{font-size:1.8em;letter-spacing:.02em;line-height:1.4}#open{display:block;background:#193c5a;color:white;padding:1em;border-radius:99px;text-decoration:none;text-align:center;font-weight:bold}small{color:#5a636a}#open[hidden],p[hidden]{display:none}a{color:#006384}</style>
+<title>{{name}} · {{title}}</title>
+<style>body{font:17px/1.65 system-ui,sans-serif;background:#fff9ed;color:#202a31;max-width:27em;overflow-wrap:anywhere;margin:auto;padding:10vh 7vw}h1{font-size:1.8em;letter-spacing:.02em;line-height:1.4}#open{display:block;background:#193c5a;color:white;padding:1em;border-radius:99px;text-decoration:none;text-align:center;font-weight:bold}small{color:#5a636a}#open[hidden],p[hidden]{display:none}a{color:#006384}</style>
 <main>
-<small>写真でひとこと</small>
-<h1>「輪」への招待</h1>
-<p id="info">この招待を使えるのは「輪」タブがある旧版だけです。今のアプリからは参加できません。</p>
-<p id="invalid" hidden>招待リンクが正しくありません。招待した人にリンクを送り直してもらってください。</p>
-<a id="open" hidden>アプリで招待を見る</a>
-<p id="help" hidden>輪の名前を確認してから参加できます。<br>開かないときは、届いたリンクをコピーし、「輪」の「招待リンクで参加」に貼り付けてください。このリンクはTestFlightへの招待とは別です。</p>
-<small><span id="notice" hidden>1人用の招待です。リンクは転送しないでください。<br></span><a href="/privacy">プライバシーについて</a></small>
+<small>{{name}}</small>
+<h1>{{title}}</h1>
+<p id="info">{{info}}</p>
+<p id="invalid" hidden>{{invalid}}</p>
+<a id="open" hidden>{{open}}</a>
+<p id="help" hidden>{{help}}</p>
+<small><span id="notice" hidden>{{notice}}<br></span><a href="/privacy#{{lang}}">{{privacy}}</a></small>
 </main>
 <script>
 function showInvitation() {

@@ -24,13 +24,14 @@ function world(t, legacy = false) {
   setup()
   if (legacy) {
     db.exec('DROP TABLE captions')
-    db.exec('CREATE TABLE captions (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE, ticket TEXT NOT NULL, day TEXT NOT NULL, slot INTEGER NOT NULL, message TEXT NOT NULL, sent INTEGER NOT NULL, held INTEGER NOT NULL DEFAULT 0, laughs INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, UNIQUE(writer, ticket), UNIQUE(writer, day, slot))')
+    db.exec('CREATE TABLE captions (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE, ticket TEXT NOT NULL, day TEXT NOT NULL, slot INTEGER NOT NULL, message TEXT NOT NULL, sent INTEGER NOT NULL, held INTEGER NOT NULL DEFAULT 0, laughs INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, country TEXT, UNIQUE(writer, ticket), UNIQUE(writer, day, slot))')
   }
   send.setup = setup
-  function send(user, input, now = time(19), version = 2) {
+  send.dropCountry = () => db.exec('ALTER TABLE captions DROP COLUMN country')
+  function send(user, input, now = time(19), version = 2, country) {
     db.exec('BEGIN')
     try {
-      const value = user === 'review' ? reviewWorld(sql, input, now) : worldAction(sql, user, input, now, version)
+      const value = user === 'review' ? reviewWorld(sql, input, now) : worldAction(sql, user, input, now, version, country)
       db.exec('COMMIT')
       return value
     } catch (err) {
@@ -38,7 +39,7 @@ function world(t, legacy = false) {
       throw err
     }
   }
-  send.v3 = (user,input,now) => send(user,input,now,3)
+  send.v3 = (user,input,now,country) => send(user,input,now,3,country)
   send.plan = (user, shelf) => {
     const steps = []
     worldAction({ exec(query, ...values) {
@@ -69,6 +70,7 @@ test('migration keeps existing captions, related rows and individual publication
   ]
   const before = snapshot()
   assert.throws(() => v3('author', caption('Another')), /UNIQUE/)
+  send.dropCountry()
   send.setup()
   send.setup()
   assert.deepEqual(snapshot(), before)
@@ -645,6 +647,36 @@ test('v3 HTTP and v2 use the same identity without disclosing long answers or pr
   for (const path of ['00.18','0.19','299999.18','0.18%2Fextra']) assert.equal((await fetch(base+'/photo/'+path)).status,404)
 })
 
+test('the HTTP endpoint uses Worker metadata for an optional flag and ignores client country fields', async t => {
+  const base = process.env.HITOKOTO_BASE ?? 'http://127.0.0.1:8797'
+  if (!/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(base)) return t.skip('Local only')
+  const token = 'Bearer ' + randomBytes(32).toString('hex')
+  const call = async input => {
+    const response = await fetch(base + '/v3', {
+      method: 'POST',
+      headers: { authorization: token, 'content-type': 'application/json', 'CF-IPCountry': 'ZZ' },
+      body: JSON.stringify(input)
+    })
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  t.after(() => call({ action: 'erase' }))
+  const feed = () => call({ action: 'feed', day, slot: 9 })
+  const hidden = caption('No flag', { country: 'DE' })
+  const visible = caption('My flag', { showFlag: true, country: 'FR', networkCountry: 'VN' })
+  await call(hidden)
+  await call(visible)
+  const { items } = await feed()
+  assert.equal(items.find(item => item.ticket === hidden.ticket).country, undefined)
+  const item = items.find(item => item.ticket === visible.ticket)
+  const expected = process.env.HITOKOTO_TEST_COUNTRY
+  if (expected) assert.equal(item.country, expected === 'none' ? undefined : expected)
+  assert.notEqual(item.country, 'ZZ')
+  assert(!('networkCountry' in item))
+  await call({ action: 'removeFlag', ticket: visible.ticket })
+  assert.equal((await feed()).items.find(post => post.ticket === visible.ticket).country, undefined)
+})
+
 test('a prompt link opens only when released, matching the number on the offline card', () => {
   assert.equal(promptPage('/photo/0.9', 'ja', time('09')-1), null)
   assert.equal(promptPage('/photo/0.18', 'ja', time('18')-1), null)
@@ -664,7 +696,7 @@ test('shared prompts use supported localized instructions with no tracking or re
   const languages = {
     'ja-JP':'ja', 'en-GB':'en', 'ko-KR':'ko', 'zh-CN':'zh-Hans', 'zh-Hant':'zh-Hant',
     'zh-TW':'zh-Hant', 'zh-HK':'zh-Hant', 'zh-Hans-HK':'zh-Hans', 'es-419':'es', 'pt-BR':'pt',
-    'id-ID':'id', 'ar-EG':'ar', 'fr-CA':'fr', 'de-DE':'de', 'it-IT':'it',
+    'id-ID':'id', 'ar-EG':'ar', 'fr-CA':'fr', 'de-DE':'de', 'it-IT':'it', 'th-TH':'th', 'vi-VN':'vi',
     'ja;q=0.2,en;q=0.8':'en', 'it;q=0,ko;q=0.1':'ko', 'nl,en;q=0.4':'en', '*':'ja'
   }
   for (const [header,lang] of Object.entries(languages)) {
@@ -699,4 +731,71 @@ test('personal collections use their owner index before looking up a caption', t
     assert.ok(steps[0].includes(index), JSON.stringify(steps))
     assert.ok(!steps.some(step => step.includes('SCAN c')), JSON.stringify(steps))
   }
+})
+
+test('existing multi-answer posts survive the country column upgrade without getting flags', t => {
+  const send = world(t)
+  send.v3('author', caption('one'))
+  send.v3('author', caption('two'))
+  const feed = () => send.v3('author', { action: 'feed' }).items
+  const before = feed()
+  send.dropCountry()
+  send.setup()
+  send.setup()
+  assert.deepEqual(feed(), before)
+  assert.ok(feed().every(item => !('country' in item)))
+})
+
+test('only an opted-in v3 publication can expose its original network country', t => {
+  const send = world(t)
+  const { v3 } = send
+  const feed = { action: 'feed', day, slot: 9 }
+  const opted = caption('One', { showFlag: true, country: 'FR', networkCountry: 'DE' })
+  const { post } = v3('author', opted, time(10), 'JP')
+  assert.deepEqual(v3('author', opted, time(11), 'US'), { state: 'public', post })
+  assert.deepEqual(v3('other', feed).items, [])
+  v3('reader', caption('Reader', { country: 'JP' }), time(12), 'JP')
+  v3('author', caption('No flag', { showFlag: false }), time(12), 'JP')
+  const old = send('author', caption('Legacy', { showFlag: true }), time(12), 2, 'US')
+  assert.ok(send('reader', feed).items.every(item => !('country' in item)))
+  const items = v3('reader', feed).items
+  assert.equal(items.find(item => item.id === post).country, 'JP')
+  assert.ok(items.filter(item => item.id !== post).every(item => !('country' in item)))
+  assert.ok(items.some(item => item.id === old.post))
+  for (const [permission, network] of [[1, 'JP'], ['true', 'US'], [true, 'T1'], [true, 'XX'], [true, 'ZZ'],
+    [true, 'EU'], [true, 'jp'], [true, 'US '], [true, 'JPN'], [true, undefined], [true, null], [true, ['JP']]]) {
+    v3('author', caption('No flag', { showFlag: permission, country: 'JP' }), time(12), network)
+    assert.ok(!('country' in v3('reader', feed).items[0]))
+  }
+})
+
+test('the author can remove one flag without losing reactions or restoring it on retry', t => {
+  const { v3 } = world(t)
+  const publish = caption('A', { showFlag: true })
+  const { post } = v3('author', publish, time(10), 'FR')
+  const next = v3('author', caption('B', { showFlag: true }), time(11), 'VN')
+  v3('reader', caption('Reader'))
+  v3('reader', { action: 'laugh', post })
+  v3('author', { action: 'showcase', works: [post], pen: 'Pen' })
+  const item = (user, shelf) => v3(user, { action: 'feed', shelf }).items.find(i => i.id === post)
+  const author = item('reader', 'liked').author
+  const portfolio = () => v3('reader', { action: 'feed', shelf: 'portfolio', author }).items
+  const remove = { action: 'removeFlag', ticket: publish.ticket }
+  assert.equal(portfolio()[0].country, 'FR')
+  assert.equal(item('author', 'responses').country, 'FR')
+  assert.throws(() => v3('reader', remove), /gone/)
+  assert.equal(item('reader', 'liked').country, 'FR')
+  assert.deepEqual(v3('author', remove), { ok: true })
+  assert.deepEqual(v3('author', remove), { ok: true })
+  v3('author', publish, time(20), 'CA')
+  assert.equal(item('reader', 'liked').country, undefined)
+  assert.equal(item('author', 'responses').laughs, 1)
+  assert.equal(portfolio()[0].country, undefined)
+  assert.equal(portfolio()[0].pen, 'Pen')
+  assert.equal(v3('author', { action: 'feed' }).items.find(item => item.id === next.post).country, 'VN')
+  v3('reader', { action: 'report', post: next.post, reason: 'other' })
+  assert.ok(!JSON.stringify(v3('reader', { action: 'feed' })).includes('VN'))
+  v3('author', { action: 'withdraw', ticket: publish.ticket })
+  assert.throws(() => v3('author', remove), /gone/)
+  assert.equal(portfolio().length, 0)
 })

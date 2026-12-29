@@ -200,7 +200,6 @@
 "新着" = "Latest";
 "別の答え" = "Read other posts";
 "この写真で書く" = "Write yours";
-"再挑戦" = "Encore";
 "作例" = "Example";
 "作例を送る" = "Share with example";
 "社長、しっぽは賛成してます。" = "Boss, your tail just voted yes.";
@@ -210,6 +209,7 @@
 "柴犬のお題で練習" = "Practice with the Shiba Inu";
 "自分の答えを見る" = "See my caption";
 "お題だけを送る" = "Share photo without caption";
+"#写真でひとこと #CaptionThis" = "#CaptionThis";
 "共有文をコピー" = "Copy sharing text";
 "共有文をコピーしました" = "Sharing text copied";
 "起動時におすすめを開く" = "Start with Picks";
@@ -239,7 +239,7 @@
 "答えが届きました" = "Someone else has posted";
 "ほかの答えはまだありません" = "No other answers yet";
 "戻る" = "Back";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Only people with a published caption for this prompt can read yours. Your caption starts out anonymous.";
+"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Only people with a published caption for this prompt can read yours. Your name is hidden at first.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "You can read other captions for a prompt only while yours is published there.";
 "公開範囲を確認" = "Review audience";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Posting requires an iPhone that supports Apple Intelligence.";
@@ -937,3 +937,9 @@
 "記者会見でマイクに囲まれる白髪の女性" = "Gray-haired woman surrounded by press microphones";
 "額に入った目玉焼きの絵を見るタキシードの男性" = "Man in a tuxedo viewing a framed painting of a fried egg";
 "赤いビロードの玉座に座るペンギン" = "Penguin on a red velvet throne";
+"この投稿に国旗を付ける" = "Add a flag to this post";
+"接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際の場所と異なることがあります。" = "We’ll estimate your country or region from your connection, save it with this post and show it to readers. A VPN can affect the estimate.";
+"投稿時の接続元（推定）　%@" = "Posted from %@ (estimated)";
+"国旗は投稿者の国籍を示すものではありません。VPNなどで実際の場所と異なることがあります。" = "The flag is based on the connection used to post. It doesn’t indicate nationality. A VPN can affect the estimate.";
+"国旗を外す" = "Remove flag";
+"国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。" = "You can add a flag to each post. It shows the country or region estimated from your connection when you post. To remove just the flag, tap “…” on your post.";

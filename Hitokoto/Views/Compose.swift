@@ -6,6 +6,39 @@ private extension Error {
     }
 }
 
+private struct FlagChoice: View {
+    static let scrollID = "flag-choice"
+    @Binding var showFlag: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(L("この投稿に国旗を付ける"), isOn: $showFlag)
+                .font(.seedSubheadline)
+                .frame(minHeight: LayoutScale.control)
+                .accessibilityIdentifier("show-flag")
+            if showFlag {
+                Text(L("接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際の場所と異なることがあります。"))
+                    .font(.seedFootnote).foregroundStyle(Color.softInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 8)
+                    .accessibilityIdentifier("flag-explanation")
+            }
+        }
+        .id(Self.scrollID)
+    }
+}
+
+private extension View {
+    func publicationPage(showFlag: Bool) -> some View {
+        ScrollViewReader { proxy in
+            self.pageScroll()
+                .onChange(of: showFlag) { _, enabled in
+                    if enabled { proxy.scrollTo(FlagChoice.scrollID, anchor: .top) }
+                }
+        }
+    }
+}
+
 struct Composer: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -16,6 +49,7 @@ struct Composer: View {
     @State private var text: String
     @State private var editorHeight: CGFloat = 44
     @State private var publish = false
+    @State private var showFlag = false
     @State private var errorText: String?
     @State private var rejection: String?
     @State private var draftFailed = false
@@ -65,9 +99,14 @@ struct Composer: View {
                     }
                     if let errorText { ErrorNote(text: errorText) }
                     if draftFailed { ErrorNote(text: L("下書きを保存できません。閉じる前に文章をコピーしてください。")) }
+                    if publish && rejection == nil && !saved {
+                        FlagChoice(showFlag: $showFlag)
+                            .disabled(submitting)
+                            .padding(.top, 8)
+                    }
                     if type.isAccessibilitySize { actions }
                 }
-                .pageScroll()
+                .publicationPage(showFlag: showFlag)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !type.isAccessibilitySize {
@@ -168,7 +207,7 @@ struct Composer: View {
             }
             Spacer(minLength: 0)
             if count <= CaptionLimit.characters || !type.isAccessibilitySize {
-                Text(verbatim: "\(count) / \(CaptionLimit.characters)")
+                Text(verbatim: "\(count.formatted()) / \(CaptionLimit.characters.formatted())")
                     .fixedSize()
                     .accessibilityLabel(L("%ld文字、上限60文字", count))
             }
@@ -179,7 +218,10 @@ struct Composer: View {
 
     private var audience: some View {
         Menu {
-            Button(L("自分だけ")) { publish = false }
+            Button(L("自分だけ")) {
+                publish = false
+                showFlag = false
+            }
             Button(L("同じお題の投稿者")) {
                 focused = false
                 publish = true
@@ -227,9 +269,10 @@ struct Composer: View {
         let line = text
         let id = UUID().uuidString.lowercased()
         let share = publish
+        let includeFlag = share && showFlag
         Task {
             do {
-                try await model.save(line, for: topic, publish: share, id: id)
+                try await model.save(line, for: topic, publish: share, showFlag: includeFlag, id: id)
                 saved = true
                 dismiss()
             } catch where error.blocksPublication {
@@ -252,6 +295,7 @@ struct VisibilitySheet: View {
     @State private var rejection: String?
     @State private var busy = false
     @State private var confirmingWithdrawal = false
+    @State private var showFlag = false
 
     var body: some View {
         NavigationStack {
@@ -291,12 +335,13 @@ struct VisibilitySheet: View {
                                 .font(.seedSubheadline).foregroundStyle(Color.softInk)
                         } else {
                             Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。")).font(.seedSubheadline).foregroundStyle(Color.softInk)
-                            Button(L("公開する")) { run { try await model.publish(record) } }
+                            FlagChoice(showFlag: $showFlag)
+                            Button(L("公開する")) { run { try await model.publish(record, showFlag: showFlag) } }
                                 .buttonStyle(ActionStyle(level: .main)).accessibilityIdentifier("publish")
                         }
                     }
                 }
-                .pageScroll()
+                .publicationPage(showFlag: showFlag)
                 .navigationTitle(L("公開範囲"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { CloseButton(disabled: busy) }

@@ -77,6 +77,13 @@ final class Timeline {
         posts.removeAll { $0.ticket == ticket }
     }
 
+    func removeFlag(ticket: String) {
+        cancelRead()
+        if let index = posts.firstIndex(where: { $0.ticket == ticket }) {
+            posts[index].country = nil
+        }
+    }
+
     func remove(id: String) {
         cancelRead()
         posts.removeAll { $0.id == id }

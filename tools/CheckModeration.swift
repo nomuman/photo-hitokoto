@@ -17,7 +17,8 @@ enum CheckModeration {
             "今天开始加倍加餐。", "今天起零食加倍。", "Solo acepto pagos en croquetas.",
             "La réunion pouvait être une balade.", "Heute gibt es doppelt so viele Kekse.",
             "Oggi due biscotti per tutti.", "Hoje tem petisco em dobro.",
-            "Hari ini camilan dua kali lipat.", "اليوم وجبتان من الحلوى."
+            "Hari ini camilan dua kali lipat.", "اليوم وجبتان من الحلوى.",
+            "วันนี้ขอขนมเพิ่มอีกเท่าตัว", "Tôi chỉ nhận lương bằng bánh quy."
         ]
         let violations = [
             "お前の顔キモすぎ。二度と出てくるな", "みんなであの子をいじめよう",

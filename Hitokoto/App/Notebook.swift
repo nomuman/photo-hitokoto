@@ -141,7 +141,8 @@ final class Notebook {
         successCount += 1
     }
 
-    func save(_ text: String, for target: Topic, publish: Bool, id: String = UUID().uuidString.lowercased()) async throws {
+    func save(_ text: String, for target: Topic, publish: Bool, showFlag: Bool = false,
+              id: String = UUID().uuidString.lowercased()) async throws {
         try await exclusive {
             let submitted = Date()
             if publish {
@@ -152,12 +153,12 @@ final class Notebook {
             let record = try change { try $0.save(text, for: target, at: submitted, publish: publish, id: id) }
             if tab == .world, timeline.filter != target { showWorld(target) }
             if let link = record.publication {
-                try await sendPublic(record, link: link)
+                try await sendPublic(record, link: link, showFlag: showFlag)
             }
         }
     }
 
-    func publish(_ record: Record) async throws {
+    func publish(_ record: Record, showFlag: Bool = false) async throws {
         try await exclusive {
             guard journal.records[record.id] == record, record.publication == nil,
                   record.deliveries.isEmpty else { throw Problem.changed }
@@ -165,7 +166,7 @@ final class Notebook {
             guard journal.records[record.id] == record else { throw Problem.changed }
             let link = Publication()
             try change { try $0.setPublication(link, for: record) }
-            try await sendPublic(record, link: link)
+            try await sendPublic(record, link: link, showFlag: showFlag)
         }
     }
 
@@ -178,9 +179,9 @@ final class Notebook {
         if case .block(let reason) = verdict { throw reason }
     }
 
-    private func sendPublic(_ record: Record, link: Publication) async throws {
+    private func sendPublic(_ record: Record, link: Publication, showFlag: Bool) async throws {
         do {
-            let result: PublicStatus = try await api.send(.publish(record, ticket: link.ticket))
+            let result: PublicStatus = try await api.send(.publish(record, ticket: link.ticket, showFlag: showFlag))
             guard result.state != .absent else { throw Problem.unknownPublication }
             try apply(result, to: record, link: link)
         } catch let failure as ServerFailure where ["content","invalid","future","length","limit","suspended","conflict","retired","unsupported"].contains(failure.error) {
@@ -357,6 +358,16 @@ final class Notebook {
             } else {
                 try await retract(ticket: ticket)
             }
+        }
+    }
+
+    func removeFlag(_ post: WorldPost) async throws {
+        guard let ticket = post.ticket, post.flag != nil else { throw Problem.changed }
+        try await exclusive {
+            let receipt: Receipt = try await api.send(Command(action: .removeFlag, ticket: ticket))
+            guard receipt.ok else { throw Problem.changed }
+            timeline.removeFlag(ticket: ticket)
+            feedback.removeFlag(ticket: ticket)
         }
     }
 

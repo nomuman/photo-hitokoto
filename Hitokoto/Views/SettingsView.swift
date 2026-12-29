@@ -57,7 +57,7 @@ struct SettingsView: View {
                         NavigationLink(L("ブロックと非表示")) { BlockedList() }
                     }
                     NavigationLink(L("遊び方と公開範囲")) { AboutView(version: version) }
-                    Link(L("プライバシー"), destination: PhotoClient.origin.appending(path: "privacy.html"))
+                    Link(L("プライバシー"), destination: PhotoClient.privacyURL)
                 }
                 Section {
                     DisclosureGroup(L("データの削除"), isExpanded: $showDeletion) {
@@ -223,6 +223,7 @@ private struct AboutView: View {
             Text(L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"))
             Text(L("朝と夕方は別のお題です。下書きや「自分だけ」では、ほかの人の投稿は読めません。"))
             Text(L("自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。"))
+            Text(L("国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。"))
             Text(L("「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
             Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
             Text(L("問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。"))

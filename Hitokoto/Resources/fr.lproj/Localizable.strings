@@ -41,7 +41,7 @@
 "現在、公開を停止しています。" = "Vous ne pouvez pas publier, réagir ou envoyer de signalement pour le moment.";
 "この操作は取り消されました。" = "Action annulée.";
 "ひとこと" = "Légende";
-"%ld文字、上限60文字" = "%ld caractères sur 60";
+"%ld文字、上限60文字" = "Caractères saisis : %ld sur 60";
 "下書きを保存できません。閉じる前に文章をコピーしてください。" = "Brouillon non enregistré. Copiez le texte avant de fermer.";
 "公開する" = "Publier";
 "保存" = "Enregistrer";
@@ -200,7 +200,6 @@
 "新着" = "Nouveautés";
 "別の答え" = "Lire d’autres légendes";
 "この写真で書く" = "À moi d’écrire";
-"再挑戦" = "Nouvel essai";
 "作例" = "Exemple";
 "作例を送る" = "Partager avec l’exemple";
 "社長、しっぽは賛成してます。" = "Patron, votre queue vient de voter pour.";
@@ -210,6 +209,7 @@
 "柴犬のお題で練習" = "Essayer avec le shiba";
 "自分の答えを見る" = "Ma réponse";
 "お題だけを送る" = "Partager la photo seule";
+"#写真でひとこと #CaptionThis" = "#PhotoHitokoto #CaptionThis";
 "共有文をコピー" = "Copier le texte à partager";
 "共有文をコピーしました" = "Texte copié";
 "起動時におすすめを開く" = "Ouvrir sur la sélection";
@@ -239,7 +239,7 @@
 "答えが届きました" = "D’autres personnes ont publié";
 "ほかの答えはまだありません" = "Pas encore d’autres réponses";
 "戻る" = "Retour";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Seules les personnes ayant une légende publiée pour cette photo peuvent lire la vôtre. Elle est anonyme au départ.";
+"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Seules les personnes ayant une légende publiée pour cette photo peuvent lire la vôtre. Votre nom est masqué au départ.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Vous pouvez lire les autres légendes d’une photo tant que la vôtre y est publiée.";
 "公開範囲を確認" = "Vérifier la visibilité";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Pour publier, il faut un iPhone compatible avec Apple Intelligence.";
@@ -937,3 +937,9 @@
 "記者会見でマイクに囲まれる白髪の女性" = "Femme aux cheveux gris au milieu de micros de presse";
 "額に入った目玉焼きの絵を見るタキシードの男性" = "Homme en smoking devant un tableau d’œuf au plat";
 "赤いビロードの玉座に座るペンギン" = "Manchot sur un trône de velours rouge";
+"この投稿に国旗を付ける" = "Ajouter un drapeau à cette publication";
+"接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際の場所と異なることがあります。" = "Nous estimons votre pays ou votre région à partir de votre connexion. Cette information est enregistrée avec la publication et visible par ses lecteurs. Un VPN peut fausser l’estimation.";
+"投稿時の接続元（推定）　%@" = "Connexion lors de la publication (estimation) · %@";
+"国旗は投稿者の国籍を示すものではありません。VPNなどで実際の場所と異なることがあります。" = "Le drapeau ne renseigne pas sur la nationalité de l’auteur. Un VPN peut notamment fausser l’estimation du lieu de connexion.";
+"国旗を外す" = "Retirer le drapeau";
+"国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。" = "Vous pouvez ajouter un drapeau à chaque publication. Il indique le pays ou la région estimés à partir de votre connexion au moment de publier. Touchez « … » sur votre publication pour retirer uniquement le drapeau.";

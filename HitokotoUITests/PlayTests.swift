@@ -46,6 +46,18 @@ final class PlayTests: XCTestCase {
         button(label)
     }
 
+    private func enableFlag() -> XCUIElement {
+        let choice = app.switches["show-flag"].firstMatch
+        show(choice)
+        XCTAssertEqual(choice.value as? String, "0")
+        tap(choice.switches.firstMatch)
+        let explanation = field("flag-explanation")
+        XCTAssertTrue(explanation.waitForExistence(timeout: waitTime))
+        XCTAssertEqual(choice.value as? String, "1")
+        XCTAssertTrue(explanation.isHittable)
+        return explanation
+    }
+
     private func verifyVisibility(_ text: String) {
         let control = app.buttons["visibility"]
         let ready = XCTNSPredicateExpectation(
@@ -383,7 +395,7 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(input.isHittable)
         XCTAssertEqual(input.value as? String, "Tomorrow")
         XCTAssertTrue(app.buttons["send"].isHittable)
-        XCTAssertTrue(app.staticTexts["このお題にひとことを公開している人だけが読めます。最初は匿名です。"].isHittable)
+        XCTAssertTrue(app.staticTexts["このお題でひとことを公開している人だけが読めます。はじめは名前を表示しません。"].isHittable)
         picture("Copy-LargePublish")
         button("閉じる")
         XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: waitTime))
@@ -429,6 +441,8 @@ final class PlayTests: XCTestCase {
             ("pt", "pt_BR", "Foto Hitokoto", "Escrever legenda", "Foto gerada por IA", "Publicações", "Todas as fotos"),
             ("it", "it_IT", "Foto Hitokoto", "Scrivi una didascalia", "Foto IA", "Post", "Tutte le foto"),
             ("id", "id_ID", "Foto Hitokoto", "Tulis satu kalimat", "Foto buatan AI", "Unggahan", "Semua foto"),
+            ("th", "th_TH", "รูปนี้ว่าไง", "เขียนคำบรรยาย", "รูปที่สร้างด้วย AI", "โพสต์", "รูปทั้งหมด"),
+            ("vi", "vi_VN", "Ảnh nói gì?", "Viết chú thích", "Ảnh do AI tạo", "Bài viết", "Tất cả ảnh"),
             ("ar", "ar_EG", "صورة وكلمة", "اكتب تعليقًا", "صورة مولّدة بالذكاء الاصطناعي", "المنشورات", "كل الصور")
         ] {
             open(language, locale: locale)
@@ -443,6 +457,40 @@ final class PlayTests: XCTestCase {
             XCTAssertFalse(photo.label.isEmpty, language)
             XCTAssertFalse(photo.label.hasPrefix(disclosure), language)
             picture("13-" + language)
+            app.terminate()
+        }
+    }
+
+    func testLocalizedFlagChoiceAndAudience() {
+        for (language, locale, audience, flag, publish) in [
+            ("ja", "ja_JP", "同じお題の投稿者", "この投稿に国旗を付ける", "公開する"),
+            ("en", "en_US", "Others who post", "Add a flag to this post", "Publish"),
+            ("ko", "ko_KR", "같은 주제의 작성자", "이 글에 국기 표시", "공개하기"),
+            ("zh-Hans", "zh_CN", "同题作答者", "在这条帖子上显示旗帜", "公开发布"),
+            ("zh-Hant", "zh_TW", "同題作答者", "在這則貼文顯示旗幟", "公開發布"),
+            ("es", "es_ES", "Participantes", "Añadir una bandera a esta publicación", "Publicar"),
+            ("fr", "fr_FR", "Les participants", "Ajouter un drapeau à cette publication", "Publier"),
+            ("it", "it_IT", "Chi partecipa", "Aggiungi una bandiera al post", "Pubblica"),
+            ("pt", "pt_BR", "Participantes", "Mostrar bandeira nesta publicação", "Publicar"),
+            ("id", "id_ID", "Peserta lain", "Tampilkan bendera di unggahan ini", "Publikasikan"),
+            ("th", "th_TH", "คนที่โพสต์ในโจทย์เดียวกัน", "แสดงธงในโพสต์นี้", "เผยแพร่"),
+            ("vi", "vi_VN", "Người cùng đăng cho ảnh này", "Hiện cờ trên bài viết này", "Đăng"),
+            ("ar", "ar_EG", "المشاركون", "إظهار علم مع هذا المنشور", "نشر"),
+            ("de", "de_DE", "Wer mitmacht", "Flagge für diesen Beitrag anzeigen", "Veröffentlichen")
+        ] {
+            open(language, locale: locale, large: language == "de")
+            button("write")
+            selectAudience(audience)
+            let explanation = enableFlag()
+            XCTAssertEqual(app.switches["show-flag"].firstMatch.label, flag, language)
+            XCTAssertTrue(explanation.label.contains("VPN"), language)
+            let action = app.buttons["send"]
+            let footer = min(action.frame.minY, app.buttons["audience"].frame.minY)
+            XCTAssertGreaterThanOrEqual(explanation.frame.minY, app.navigationBars.firstMatch.frame.maxY, language)
+            XCTAssertLessThanOrEqual(explanation.frame.maxY, min(footer, app.frame.maxY), language)
+            picture("Flag-" + language)
+            show(action)
+            XCTAssertEqual(action.label, publish, language)
             app.terminate()
         }
     }
@@ -772,8 +820,9 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["自分の投稿"].exists)
         button("laugh-" + first)
         let reaction = app.buttons["laugh-" + first]
-        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS '1'"), object: reaction)
+        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: reaction)
         await fulfillment(of: [updated], timeout: waitTime)
+        XCTAssertEqual(reaction.label, "笑った")
         picture("19-International")
         button("shelf-liked")
         XCTAssertTrue(app.staticTexts[japanese].waitForExistence(timeout: waitTime))
@@ -1097,6 +1146,47 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.alerts.buttons["キャンセル"].exists)
     }
 
+    func testFlagChoiceBelongsToOnePostAndCanBeRemoved() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
+        open()
+        enterCaption("On my way")
+        let choice = app.switches["show-flag"].firstMatch
+        XCTAssertFalse(choice.exists)
+        selectAudience("同じお題の投稿者")
+        _ = enableFlag()
+        picture("Flag-Compose")
+        selectAudience("自分だけ")
+        XCTAssertFalse(choice.exists)
+        button("send")
+        verifyVisibility("自分だけ")
+        button("visibility")
+        _ = enableFlag()
+        picture("Flag-Saved")
+        button("publish")
+        verifyVisibility("公開中")
+        button("see-world")
+        XCTAssertTrue(app.staticTexts["On my way"].waitForExistence(timeout: waitTime))
+        let flag = app.buttons["post-flag"].firstMatch
+        show(flag)
+        XCTAssertTrue(flag.label.contains("接続元"))
+        picture("Flag-Post")
+        tap(flag)
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: waitTime))
+        picture("Flag-Details")
+        tap(app.alerts.buttons["閉じる"])
+        let options = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'options-'")).firstMatch
+        tap(options)
+        button("国旗を外す")
+        XCTAssertTrue(flag.waitForNonExistence(timeout: waitTime))
+        XCTAssertTrue(app.staticTexts["On my way"].exists)
+        picture("Flag-Removed")
+        tap(options)
+        button("公開を取り消す")
+        verifyWithdrawal()
+        tap(app.alerts.buttons["公開を取り消す"])
+        XCTAssertTrue(field("world-locked").waitForExistence(timeout: waitTime))
+    }
+
     func testPublicFromPrivateAndBack() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         open()
@@ -1208,7 +1298,7 @@ final class PlayTests: XCTestCase {
         enterCaption("This is the last one.")
         selectAudience("同じお題の投稿者")
         XCTAssertEqual(app.buttons["send"].label, "公開する")
-        XCTAssertTrue(app.staticTexts["このお題にひとことを公開している人だけが読めます。最初は匿名です。"].exists)
+        XCTAssertTrue(app.staticTexts["このお題でひとことを公開している人だけが読めます。はじめは名前を表示しません。"].exists)
         picture("17-Publish")
         button("send")
         XCTAssertTrue(app.buttons["send"].waitForNonExistence(timeout: 40))

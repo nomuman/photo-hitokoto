@@ -55,7 +55,7 @@ struct ShowcaseView: View {
                                     .frame(minHeight: 44)
                                     .accessibilityIdentifier("pen")
                                 if (12...16).contains(pen.clean.count) {
-                                    Text(verbatim: "\(pen.clean.count) / 16")
+                                    Text(verbatim: "\(pen.clean.count.formatted()) / \(16.formatted())")
                                         .monospacedDigit().font(.seedCaption)
                                         .foregroundStyle(Color.softInk)
                                 }

@@ -62,6 +62,14 @@ final class TopicTests: XCTestCase {
         XCTAssertEqual(DateText.localDay(newYear, timeZone: pacific).year, 2026)
     }
 
+    func testPrivacyLinkUsesTheAppLanguageWithoutSendingItToThePhotoServer() {
+        let url = PhotoClient.privacyURL
+        XCTAssertEqual(url.host, PhotoClient.origin.host)
+        XCTAssertEqual(url.path, "/privacy.html")
+        XCTAssertEqual(url.fragment, Bundle.main.preferredLocalizations.first)
+        XCTAssertNil(url.query)
+    }
+
     func testLocalizedCopyCoversEveryKeyAndPhoto() throws {
         let root = try XCTUnwrap(Bundle.main.resourceURL)
         func strings(_ language: String, _ table: String) throws -> [String: String] {
@@ -73,7 +81,9 @@ final class TopicTests: XCTestCase {
         }
 
         let keys = Set(try strings("ja", "Localizable").keys)
-        for language in Bundle.main.localizations where language != "Base" {
+        let languages = Set(Bundle.main.localizations).subtracting(["Base"])
+        XCTAssertEqual(languages, ["ar", "de", "en", "es", "fr", "id", "it", "ja", "ko", "pt", "th", "vi", "zh-Hans", "zh-Hant"])
+        for language in languages {
             let labels = try strings(language, "Localizable")
             let info = try strings(language, "InfoPlist")
             XCTAssertEqual(Set(labels.keys), keys, language)
@@ -84,6 +94,7 @@ final class TopicTests: XCTestCase {
                 ["笑った", "笑った作品", "届いた笑い"],
                 ["おすすめ", "新着", "笑った作品", "代表作"],
                 ["みんなの投稿", "同じお題の投稿者", "自分だけ"],
+                ["この投稿に国旗を付ける", "国旗を外す", "公開を取り消す"],
                 ["匿名で代表作にする", "選んだ作品と公開名を表示", "代表作と公開名を外す", "すべて外す"],
                 ["公開を取り消す", "ひとことを削除", "公開した投稿と反応を削除", "すべての記録を削除"]
             ] {
@@ -108,6 +119,10 @@ final class TopicTests: XCTestCase {
             }
             let descriptions = Picture.deck.compactMap { labels[$0.alt] }
             XCTAssertEqual(Set(descriptions).count, Picture.deck.count, language)
+            let locale = Locale(identifier: language)
+            let region = try XCTUnwrap(PostFlag("JP")).name(in: locale)
+            let template = try XCTUnwrap(labels["投稿時の接続元（推定）　%@"])
+            XCTAssertTrue(String(format: template, locale: locale, region).contains(region), language)
             for (key, value) in labels {
                 XCTAssertFalse(value.clean.isEmpty, "\(language) \(key)")
                 XCTAssertEqual(formats(key), formats(value), "\(language) \(key)")

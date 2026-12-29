@@ -36,7 +36,7 @@
 work="$(rtk proxy mktemp -d)"
 rtk proxy xcrun swiftc -target arm64-apple-macosx26.0 -module-name Hitokoto -parse-as-library \
   Hitokoto/Domain/{Deck,Journal,Localization,Topic}.swift \
-  Hitokoto/Services/CaptionModerator.swift tools/CheckModeration.swift -o "$work/CheckModeration"
+  Hitokoto/Services/{WorldAPI,CaptionModerator}.swift tools/CheckModeration.swift -o "$work/CheckModeration"
 rtk proxy "$work/CheckModeration"
 ```
 
@@ -46,6 +46,10 @@ rtk proxy "$work/CheckModeration"
 - macOS 27.3 の端末内モデルと固定ルールに、12言語のボケ22件と違反例15件を通しました。初回はボケ1件が判定不能で、残り36件は期待どおりでした。再実行では22件すべてを許可し、違反例のうち11件を端末内モデル、4件を固定ルールで止めました。特定の例文と環境での結果で、実際の投稿での精度を示すものではありません。
 - ローカルWorkerを使ったバックエンドのテストは15件通過しました。プライバシー説明の更新内容もローカルで確認しました。テスト用の文章は本番に送信していません。
 - iPhone向けの署名なしReleaseビルドで最低OSが26.0、必須性能が `iphone-performance-gaming-tier`、ゲームモードがオフであることを確認しました。実行ファイルにFoundation Modelsが含まれ、テスト用の判定切り替えとローカル接続先は含まれていません。iPhone実機での判定、TestFlight配信、App Storeでの対象機種と審査結果は未確認です。
+
+## 2026年12月29日の14言語の確認
+
+タイ語とベトナム語の作例を1件ずつ追加し、Macの端末内モデルと固定ルールを使い、作例24件、違反例15件を確認しました。初回は最初の日本語の作例1件が判定不能で、残り38件は期待どおりでした。再実行では39件すべて期待どおりでした。追加した2件はどちらの実行でも許可されました。実機iPhoneでの結果や、全言語に対する精度を示すものではありません。
 
 ## 実機で確認すること
 

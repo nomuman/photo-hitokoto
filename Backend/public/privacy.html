@@ -6,29 +6,49 @@
 <style>
 :root{color-scheme:light dark;--bg:#fffdf9;--ink:#1a1918;--sub:#595654;--accent:#ae391f}
 @media(prefers-color-scheme:dark){:root{--bg:#191817;--ink:#fcfaf4;--sub:#c4c1b8;--accent:#ff9b80}}
-body{font:17px/1.8 system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:38em;margin:auto;padding:5vh 7vw 10vh}
+body{font:17px/1.8 system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:38em;margin:auto;overflow-wrap:anywhere;padding:5vh 7vw 10vh}
 h1{font-size:1.65em;line-height:1.35}h2{font-size:1.14em;margin:1.7em 0 .4em}p{margin:.4em 0 1em}small{color:var(--sub)}
 a{color:var(--accent);text-underline-offset:.2em}article{padding:1em 0 3em}article+article{border-top:1px solid var(--sub)}
-nav{display:flex;justify-content:space-between;align-items:baseline}
+nav{display:flex;flex-wrap:wrap;align-items:baseline;gap:.35em 1em;font-size:.95em}
+nav a{display:inline-block;padding-block:.45em}
+main:not(:has([data-preferred],article:target)) article:not(#ja),main:has(article:target) article:not(:target),main:has([data-preferred]):not(:has(article:target)) article:not([data-preferred]){display:none}
 </style>
 </head>
 <body>
-<nav><small>写真でひとこと　/　TestFlight</small><a href="#en" lang="en">English</a></nav>
+<nav>
+<a href="#ja" lang="ja">日本語</a>
+<a href="#en" lang="en">English</a>
+<a href="#ko" lang="ko">한국어</a>
+<a href="#zh-Hans" lang="zh-Hans">简体中文</a>
+<a href="#zh-Hant" lang="zh-Hant">繁體中文</a>
+<a href="#es" lang="es">Español</a>
+<a href="#fr" lang="fr">Français</a>
+<a href="#de" lang="de">Deutsch</a>
+<a href="#it" lang="it">Italiano</a>
+<a href="#pt" lang="pt">Português</a>
+<a href="#id" lang="id">Bahasa Indonesia</a>
+<a href="#ar" lang="ar" dir="rtl">العربية</a>
+<a href="#th" lang="th">ไทย</a>
+<a href="#vi" lang="vi">Tiếng Việt</a>
+</nav>
 <main>
-<article id="ja">
+<article id="ja" lang="ja">
 <h1>記録の保存とプライバシー</h1>
 <h2>自分だけで遊ぶ</h2>
 <p>お題の写真と一覧はCloudflareから取得します。表示や共有、写真付き通知の準備で必要なファイルだけを取得し、保存した写真はこのiPhoneで再利用します。取得先にはファイル名やIPアドレスなどの接続情報が伝わります。写真の取得に、投稿用の認証情報やひとこと、下書きは付けません。写真と一覧は公開ファイルで、アプリでのお題の開始前にも取得できます。</p>
 <p>写真の保存先はバックアップから除外します。「設定」→「データの削除」→「保存したお題写真を削除」で、記録と下書きを残したまま写真を消せます。予約済みの通知の添付写真は別に管理されます。削除した写真は次に必要なときに再取得します。</p>
 <p>ひとことや下書き、写真を開いた時刻、保存までの時間はこのiPhoneに記録します。通知の予約、ブロックと非表示の設定もこのiPhoneに保存します。「自分だけ」で保存したひとことや下書きは、運営のサーバーに送りません。</p>
 <h2>「みんなの投稿」を読む</h2>
-<p>自分のひとことを公開している間だけ、同じお題の投稿が読めます。「自分だけに保存」や下書きでは読めません。取り消しや公開停止などで、その回の自分の公開中の投稿がなくなると、ほかの投稿は再び隠れます。サーバーはお題の日付と時間帯ごとに公開状態を確認します。朝と夕方は別のお題です。</p>
+<p>自分のひとことを公開している間だけ、同じお題の投稿が読めます。「自分だけに保存」や下書きでは読めません。同じお題に何度でも投稿できます。取り消しや公開停止などで、その回の自分の公開中の投稿がなくなると、ほかの投稿は再び隠れます。サーバーはお題の日付と時間帯ごとに公開状態を確認します。朝と夕方は別のお題です。</p>
 <h2>ひとことを公開する</h2>
 <p>書いたばかりのひとことも、保存済みのひとことも、「公開する」を押すと、送信前にiPhoneでひとことを確認します。端末内のAIが使えるときは、個人情報や中傷、差別、脅し、露骨な性的表現、宣伝などがないかを調べます。判定のために文章を外部に送ったり、判定結果を保存したりしません。入力中や「自分だけ」に保存するときはAIに渡しません。</p>
 <p>端末で公開を止めた文章は送信しません。対応機種でAIが判定できないときも、通常のチェックを通れば投稿できます。公開するときは、ひとことの原文とお題の日付・時間帯、取り消し用の識別子をサーバーに送ります。</p>
-<p>同じお題に自分のひとことを公開している人が読めます。読む人を個別には選べません。投稿時は匿名で、保存までの時間は表示しません。投稿者ごとにブロックできるように、投稿にはランダムな投稿者IDが付きます。自分やほかの人の個人情報は書かないでください。</p>
+<p>同じお題に自分のひとことを公開している人が読めます。読む人を個別には選べません。投稿時は名前を表示せず、保存までの時間も表示しません。投稿者ごとにブロックできるように、投稿にはランダムな投稿者IDが付きます。自分やほかの人の個人情報は書かないでください。</p>
 <p>初めて投稿または投票するとき、ランダムな認証情報をiPhoneに保存します。それまでは週の候補の確認に一時的な認証情報を使います。投稿の閲覧、反応、通報には公開したときと同じ認証情報を使います。</p>
 <p>投稿とお題の情報、投稿時刻、「笑った」、通報理由、識別子、認証情報のハッシュはCloudflareで処理・保存します。通信時に受け取るIPアドレスなどの接続情報は、不正な連続操作を制限するためにも使います。これらの情報を広告、行動追跡、AIの学習には使いません。</p>
+<h2>投稿に国旗を付けるとき</h2>
+<p>「この投稿に国旗を付ける」は毎回オフです。オンにして公開すると、Cloudflareが投稿時のIPアドレスから推定した国・地域の2文字のコードを投稿と一緒に保存します。その投稿を読める人には国旗と国・地域名が分かります。国籍を示すものではなく、VPNなどで実際の場所と異なる場合があります。推定できないときは国旗なしで公開します。</p>
+<p>この機能でGPSは使いません。投稿にIPアドレスや市区町村を保存せず、国旗を翻訳の言語判定に使いません。オフの投稿や過去の投稿には後から付けません。自分の投稿の「…」で「国旗を外す」を選ぶと、投稿と反応を残したまま国・地域コードを削除できます。公開を取り消すか投稿を削除したときも消えます。</p>
 <h2>もらった反応・代表作・週末の投票</h2>
 <p>「笑った」を押した人は、自分と相手の投稿がともに公開中の間、相手の投稿を「笑った作品」から読み返せます。作者は「もらった反応」から、反応の数と初めて反応があった投稿を確認できます。反応した人の名前は表示しません。作例への反応と既読の印は端末にだけ保存します。</p>
 <p>「お題一覧」の「代表作を選ぶ」で、公開中の投稿を3件までまとめられます。読む人が同じお題にひとことを公開している場合に限り、その回の代表作を読めます。公開名は選んだ投稿にだけ付きます。名前を付けないときは欄を空けてください。代表作の選択と公開名はサーバーに保存します。「選択をすべて解除」を押してから「代表作と公開名を外す」を押すと、投稿を公開したまま代表作と公開名を外せます。ブロックに使う投稿者IDは、どの投稿にも共通です。</p>
@@ -49,19 +69,21 @@ nav{display:flex;justify-content:space-between;align-items:baseline}
 <p>TestFlightで「写真でひとこと」を開き、「ベータフィードバックを送信」を選んでください。認証情報や招待リンクは添付しないでください。</p>
 </article>
 <article id="en" lang="en">
-<a href="#ja" lang="ja">日本語</a>
 <h1>Caption This! privacy</h1>
 <h2>Playing privately</h2>
 <p>Photos and catalogs are public files served by Cloudflare and may be available before the prompt opens in the app. The app downloads the files needed for viewing, sharing and preparing reminders. Cloudflare receives the requested filename and connection information such as your IP address. Photo requests do not include posting credentials, captions or drafts.</p>
 <p>The app keeps photos on this iPhone for reuse and excludes them from backups. Use Settings → Delete data → Remove downloaded photos to clear them without removing captions or drafts. Attachments in scheduled reminders are managed separately. Photos download again when needed.</p>
 <p>The app schedules reminders on your iPhone. Your private captions, drafts, when you open each photo, the time until you save, notification settings, and lists of hidden posts and blocked writers stay on the device. We do not send your private captions or drafts to our servers.</p>
 <h2>Reading other captions</h2>
-<p>You can read other answers to a prompt only while your own caption is published for that prompt. Drafts and private saves do not count. Other answers are hidden again when none of your captions for that prompt are public. The server checks the date and time slot of each prompt. Morning and evening prompts are separate.</p>
+<p>You can read other answers to a prompt only while your own caption is published for that prompt. Drafts and private saves do not count. You can post multiple captions for the same prompt. Other answers are hidden again when none of your captions for that prompt are public. The server checks the date and time slot of each prompt. Morning and evening prompts are separate.</p>
 <h2>Public posts</h2>
 <p>When you tap <strong>Publish</strong>, your iPhone checks the caption before sending it. When available, on-device AI checks for personal information, harassment, discrimination, threats, explicit sexual content and spam. The app never sends text off your device for this check or stores its result. It does not run the AI check while you type or when you save privately.</p>
 <p>Captions blocked on your iPhone are not sent. If AI cannot make a decision on a supported iPhone, you can still post after the usual checks. When posting, the app sends the original caption, photo date, time slot and withdrawal identifier to the server.</p>
-<p>People with a published caption for that prompt can read yours. You cannot choose individual readers. Posts start anonymous. The time you took to save stays private. A random author ID lets others block your posts. Please leave out any personal information.</p>
+<p>People with a published caption for that prompt can read yours. You cannot choose individual readers. Your name is hidden at first. The time you took to save stays private. A random author ID lets others block your posts. Please leave out any personal information.</p>
 <p>The app saves a random credential on this iPhone when you first publish or vote. Before then, it uses temporary credentials to fetch the weekly choices. It uses the credential you published with to read posts, react or report. Cloudflare processes and stores original posts, prompt dates and slots, posting times, reactions, report reasons, identifiers and credential hashes. Network requests include connection details such as your IP address, also used to limit abuse. We do not use this data for ads, tracking or AI training.</p>
+<h2>Adding a flag to a post</h2>
+<p>“Add a flag to this post” starts off for every post. If you turn it on and publish, we store a two-letter code with the post for the country or region Cloudflare estimates from your IP address at that time. Readers of that post can see the flag and the country or region name. The flag does not indicate nationality. A VPN can affect the estimate. If we cannot identify a country or region, the post appears without a flag.</p>
+<p>We do not use GPS, save your IP address or city with the post, or use the flag to choose a translation language. We never add flags to earlier posts or to posts with the option off. Choose “Remove flag” under “…” on your post to delete the code and keep the post and reactions. Taking down or deleting the post also deletes the code.</p>
 <h2>Reactions, your showcase and the weekend vote</h2>
 <p>Open <strong>My reactions</strong> to find captions that made you laugh. You can read them while both you and the author have a published caption for the same prompt. <strong>Reactions to my posts</strong> shows which of your posts received a first reaction and how many reactions each one has. You won’t see who reacted. Reactions to examples and read markers stay on this device.</p>
 <p>In <strong>All photos</strong>, choose <strong>Edit showcase</strong> and select up to three of your published captions. Only people with published captions for the same prompts see your optional name on those works. You may leave the name blank. We store your selection and optional name on the server. To remove the selection and public name, choose <strong>Deselect all</strong> and then <strong>Remove showcase and name</strong>. This leaves the posts themselves public. Posts still carry a common author ID for blocking.</p>
@@ -78,5 +100,293 @@ nav{display:flex;justify-content:space-between;align-items:baseline}
 <p>Deleting the app leaves your online data intact. Use Settings to remove any data you no longer want before you delete the app or give away this iPhone. To remove both your online data and the captions and drafts on this iPhone, choose <strong>Delete all data</strong>. This also stops reminders.</p>
 <h2>Contact</h2>
 <p>Open Caption This! in TestFlight and choose Send Beta Feedback. Please omit credentials and invitation links.</p>
+</article>
+<article id="ko" lang="ko">
+<h1>사진에 한마디 개인정보 안내</h1>
+<h2>내 iPhone에만 남는 정보</h2>
+<p>사진과 목록은 공개 파일로, 주제가 시작되기 전에도 받을 수 있어요. 사진을 보거나 공유하거나 사진이 있는 알림을 준비할 때 필요한 파일만 Cloudflare에서 받아요. 이때 파일 이름과 IP 주소 등 접속 정보가 전달되지만 게시용 인증 정보, 한마디, 초안은 보내지 않아요. 사진은 백업에서 제외하고 이 기기에서 다시 사용해요. 설정에서 ‘다운로드한 주제 사진 삭제’를 선택하면 기록과 초안은 그대로 두고 사진만 지워요. 예약된 알림의 첨부 사진은 별도로 관리하며, 지운 사진은 필요할 때 다시 받아요.</p>
+<p>나만 보는 한마디와 초안, 사진을 연 시각과 저장까지 걸린 시간, 알림 예약, 숨긴 글과 차단 목록은 이 iPhone에 보관해요. 초안과 나만 보는 한마디는 서버로 보내지 않아요.</p>
+<h2>글을 공개하고 읽을 때</h2>
+<p>같은 날짜와 시간대의 주제에 내 글이 하나 이상 공개된 동안에만 다른 글을 읽을 수 있어요. 아침과 저녁은 별개예요. 한 주제에 여러 번 쓸 수 있어요. 마지막 공개 글을 내리거나 공개가 중지되면 서버가 다른 글도 다시 숨겨요. 초안, 개인 저장, 투표로는 볼 수 없어요.</p>
+<p>새 글이나 저장해 둔 글을 공개할 때만 전송 전에 iPhone이 확인해요. 기기에서 AI를 쓸 수 있으면 개인정보, 모욕, 차별, 협박, 노골적인 성적 표현, 광고 등을 살펴봐요. 확인을 위해 글을 외부로 보내거나 결과를 저장하지 않아요. 차단된 글은 전송하지 않아요. 지원 기기에서 AI가 판단하지 못해도 기본 검사를 통과하면 공개할 수 있어요.</p>
+<p>공개하면 원문, 주제의 날짜와 시간대, 공개 취소용 식별자를 보내요. 독자를 개별적으로 고를 수 없어요. 처음엔 이름이 표시되지 않고, 저장까지 걸린 시간도 공개되지 않아요. 개인정보는 쓰지 마세요. 글마다 차단에 쓰이는 공통의 무작위 작성자 ID가 붙어요.</p>
+<p>처음 글을 공개하거나 투표할 때 무작위 인증 정보를 iPhone에 저장해요. 그전에는 임시 정보로 후보를 불러와요. 읽기, 반응, 신고에도 같은 인증 정보를 써요. Cloudflare에서 글과 주제, 게시 시각, 반응, 신고 사유, 식별자와 인증 정보의 해시를 처리하고 저장해요. IP 주소 등은 과도한 요청을 제한하는 데에도 사용해요. 광고, 이용자 추적, AI 학습에는 쓰지 않아요.</p>
+<h2>국기 표시</h2>
+<p>글마다 처음에는 꺼져 있어요. 켜고 공개하면 Cloudflare가 게시 당시 IP 주소로 추정한 국가 또는 지역의 두 글자 코드를 글과 함께 저장해요. 그 글의 독자만 국기와 국가 또는 지역 이름을 볼 수 있어요. 국적을 뜻하지 않으며 VPN 등으로 실제 위치와 다를 수 있어요. 알 수 없으면 국기 없이 공개해요. GPS를 쓰거나 IP 주소와 도시를 글에 저장하지 않아요. 번역 언어와도 무관해요.</p>
+<p>기존 글이나 꺼 둔 글에 나중에 붙이지 않아요. 내 글의 ‘…’에서 ‘국기 삭제’를 선택하면 글과 반응은 남고 코드만 삭제돼요. 글을 내리거나 삭제해도 코드가 사라져요.</p>
+<h2>반응, 대표작과 투표</h2>
+<p>반응한 글은 두 작성자의 글이 같은 주제에 공개된 동안 다시 읽을 수 있어요. 작성자에게는 첫 반응과 수만 보여요. 예시의 반응과 읽은 표시는 기기에 남아요. 직접 고른 공개 글을 최대 3개까지 대표작으로 묶고 이름을 붙일 수 있어요. 선택과 이름은 서버에 저장되며 해당 글의 독자에게만 보여요. 모두 선택 해제하고 이름과 대표작을 지워도 글은 공개 상태로 남아요.</p>
+<p>주말 후보는 투표 화면에서 미리 볼 수 있어요. 답변과 공유는 공개 후에 가능해요. 주차, 선택한 사진과 투표자 ID를 저장하고 총 득표수만 표시해요. 다음 주 이후에 다시 투표하면 이전 선택을 덮어써요.</p>
+<h2>번역과 공유</h2>
+<p>언어 감지와 번역은 독자의 iPhone에서 처리해요. 번역을 위해 글을 외부에 보내거나 원문을 바꾸지 않아요. 번역을 누르면 Apple에서 언어 데이터를 받을 수 있어요. 공유 이미지도 기기에서 만들어요. 사진과 링크만 보내거나 한마디와 해시태그를 더할 수 있고, 예시는 따로 표시해요. 링크에는 글과 작성자 정보가 없고 앱 안의 공개 범위는 그대로예요. 다른 앱에는 해당 서비스 약관이 적용되며 공유한 사본은 남을 수 있어요.</p>
+<h2>신고와 삭제</h2>
+<p>‘…’에서 숨기기, 차단, 신고를 할 수 있어요. 신고 전 원문도 확인해 주세요. 신고된 글은 공개를 멈추고 공개 이름과 함께 검토해요. 복구해도 이름과 대표작은 복원하지 않아요. 이용을 제한할 수 있어요. 신고자가 데이터를 삭제하면 신고 내용도 사라지고 검토가 끝나거나 글이 내려갈 때까지 글 ID만 남아요.</p>
+<p>공개 글은 내리거나 삭제할 때까지 보관해요. 공개를 취소하면 서버의 글과 반응, 신고가 삭제되고 기기에는 한마디가 남아요. 설정에서 글, 반응과 투표를 함께 지우면 대표작, 이름, 신고, 차단과 숨김 목록도 지워져요. 지연된 요청으로 다시 게시되는 일을 막기 위해 취소 식별자를 24시간 사용하고 만료 후 다음 취소나 삭제 때 지워요. 복구 자료나 다른 사람의 화면에는 잠시 남을 수 있어요.</p>
+<p>이전 버전의 그룹과 별명, 글, 반응은 별도예요. 기존 멤버에게 보일 수 있지만 자동으로 공개되지 않아요. 이전 그룹 데이터를 지우면 모든 그룹에서 탈퇴하고 내 글과 반응이 삭제돼요. 내가 만든 그룹은 닫히고 모든 멤버의 글이 삭제돼요.</p>
+<p>앱을 삭제해도 서버 자료는 남아요. iPhone을 넘기거나 앱을 지우기 전에 설정에서 삭제하세요. 전체 삭제는 기기의 기록과 초안, 서버 자료를 지우고 알림을 중지해요. 문의는 TestFlight에서 사진에 한마디의 베타 피드백을 이용하세요. 인증 정보와 초대 링크는 첨부하지 마세요.</p>
+</article>
+<article id="zh-Hans" lang="zh-Hans">
+<h1>看图说一句的隐私说明</h1>
+<h2>仅保存在这部 iPhone 上的内容</h2>
+<p>题图和列表是公开文件，题目开始前也能下载。查看、分享或准备带图通知时，应用只从 Cloudflare 获取所需的文件。对方会收到文件名、IP 地址等连接信息，获取题图的请求不含发布凭据、回答或草稿。照片保存在本机以便重复使用，不纳入备份。在设置中选择“删除已下载的题图”可以保留记录和草稿，单独清除照片。已安排的通知附件单独管理。下次需要时会重新下载照片。</p>
+<p>仅自己可见的回答、草稿、打开照片的时间、从打开到保存的时长、通知安排、已屏蔽的人和已隐藏的帖子都保存在这部 iPhone 上。我们不会将私密回答和草稿发送到服务器。</p>
+<h2>发布和阅读</h2>
+<p>只有当你在同一期题目下至少有一条公开回答时，才能阅读该期其他人的帖子。服务器按日期和时段核对，早晚分开。每期可以多次作答。最后一条公开回答被撤回或暂停展示后，其他帖子会再次隐藏。草稿、私密保存和投票不会解锁帖子。</p>
+<p>只有当你选择发布新回答或已保存的回答时，iPhone 才会在发送前检查内容。设备上的 AI 可用时，会检查个人信息、侮辱、歧视、威胁、露骨的性内容和广告等。检查不会把文字发到外部，也不会保存判断结果。被拦截的回答不会发送。在支持的设备上，如果 AI 无法判断，通过常规检查后仍可发布。</p>
+<p>发布时会发送原文、题目日期和时段、用于撤回的标识符。你无法逐一指定读者。起初不显示姓名，保存用时始终不公开。请勿填写个人信息。每位作者的帖子都有一个共同的随机作者 ID，供他人屏蔽。</p>
+<p>首次发布或投票时，iPhone 会保存随机生成的凭据。此前仅用临时凭据获取候选照片。阅读、回应和举报都使用同一套凭据。Cloudflare 处理并保存帖子、题目信息、发帖时间、回应、举报原因、标识符及凭据的哈希值。IP 地址等连接信息也用于限制滥用。我们不将这些信息用于广告、行为追踪或 AI 训练。</p>
+<h2>显示旗帜</h2>
+<p>每条帖子默认关闭此选项。开启后发布，Cloudflare 会根据发帖时的 IP 地址推测国家或地区。我们随帖子保存两位字母代码，只有该帖的读者能看到旗帜和名称。这不代表国籍，使用 VPN 时可能与实际地点不同。无法判断时仍会发布，不显示旗帜。不使用 GPS，不在帖子中保存 IP 地址和城市，也不用它选择翻译语言。</p>
+<p>不会给旧帖或未开启此选项的帖子补加旗帜。点按自己帖子旁的“…”并选择“移除旗帜”，即可删除代码并保留帖子和回应。撤回或删除帖子也会删除代码。</p>
+<h2>回应、代表作和投票</h2>
+<p>只要双方都在同一期题目下保留公开回答，你就可以重读自己点过笑脸的帖子。作者能看到首次回应和总数，看不到回应者的身份。示例的回应和已读标记仅保存在设备上。你可以选最多三条公开回答作为代表作，并可选填公开名称。选择和名称保存在服务器上，仅向有权阅读相应帖子的读者显示。清空选择并移除代表作和名称后，帖子仍然公开。</p>
+<p>可以在投票页预览周末候选照片，开放后才能回答或分享。服务器保存周次、照片编号和投票人 ID，仅显示总票数。之后在新的一周投票会覆盖上次选择。</p>
+<h2>翻译和分享</h2>
+<p>语言识别和翻译均在读者的 iPhone 上进行。翻译不会将帖子发到外部，也不会改写原文。点按翻译可从 Apple 下载语言数据。分享图片也在设备上合成。你可以只发送照片和链接，也可以附上文字和话题标签。示例会标明身份。链接不含帖子和作者信息。分享不会改变应用中的可见范围。其他服务适用各自的条款，已发送的副本可能继续保留。</p>
+<h2>举报和删除</h2>
+<p>通过“…”可以隐藏、屏蔽或举报。举报前请核对原文。被举报的帖子会暂停展示，由我们连同公开名称一起审核。恢复帖子时不会自动恢复名称和代表作。我们可能限制相关用户的使用。举报人删除数据后，举报内容也会删除。审核完成或帖子撤回前仅保留待审帖子的 ID。</p>
+<p>公开帖子保留至撤回或删除。撤回会从服务器删除该帖、回应和相关举报，手机上的回答仍保留。在设置中一并删除自己的帖子、回应和投票，也会清除代表作、名称、举报、屏蔽和隐藏列表。为防止延迟请求重新发布内容，撤回标识符有效期为 24 小时，过期后在下次撤回或删除时清除。恢复数据和其他人的屏幕上可能暂时仍有副本。</p>
+<p>旧版群组、昵称、帖子和回应单独管理，群组成员可能仍能看到，不会自动公开。删除旧版群组数据会退出所有群组并删除你的帖子和回应。你创建的群组会关闭，所有成员在其中的帖子会被删除。</p>
+<p>卸载应用不会清除服务器上的数据。转让手机或卸载前请先在设置中删除。删除所有数据也会清除本机记录、草稿及服务器数据，并停止通知。请通过 TestFlight 中“看图说一句”的测试反馈联系我们。请勿附上凭据或邀请链接。</p>
+</article>
+<article id="zh-Hant" lang="zh-Hant">
+<h1>看圖說一句的隱私權說明</h1>
+<h2>只留在這支 iPhone 的資料</h2>
+<p>題圖與清單是公開檔案，題目開始前也能下載。檢視、分享或準備附圖通知時，App 只會從 Cloudflare 取得需要的檔案。對方會收到檔名、IP 位址等連線資訊，取得題圖的要求不含發文憑證、回答或草稿。照片儲存在這部裝置上供重複使用，不納入備份。在設定中選擇「刪除已下載的題圖」可以保留紀錄和草稿，單獨清除照片。已排定的通知附件另行管理。下次需要時會重新下載照片。</p>
+<p>私人回答、草稿、開啟照片的時間、從開啟到儲存所花的時間、通知排程、封鎖名單及隱藏的貼文都存在這支 iPhone 上。私人回答和草稿不會傳送到伺服器。</p>
+<h2>發佈與閱讀</h2>
+<p>同一期題目只要還有你公開的回答，就能閱讀其他人的貼文。伺服器依日期與時段確認，早晚分開。每期能回答多次。最後一則公開回答撤下或暫停顯示後，其他貼文會再度隱藏。草稿、私人儲存或投票都無法解鎖貼文。</p>
+<p>只有選擇發佈新寫的回答或已儲存的回答時，iPhone 才會在傳送前檢查內容。裝置上的 AI 可用時，會檢查個資、辱罵、歧視、威脅、露骨的性內容及廣告等。檢查不會將文字傳到裝置外，也不儲存判斷結果。攔下的文字不會送出。在支援的裝置上，若 AI 無法判斷，通過一般檢查後仍能發佈。</p>
+<p>發佈時會傳送原文、題目日期與時段，以及撤下貼文用的識別碼。你無法逐一挑選讀者。起初不會顯示姓名，也不會公開儲存所花的時間。請勿填入個資。同一位作者的貼文會附上相同的隨機作者 ID，方便其他人封鎖。</p>
+<p>首次發文或投票時，iPhone 會儲存隨機產生的驗證資料。此前只用暫時的驗證資料取得候選照片。閱讀、回應與檢舉會沿用同一組驗證資料。Cloudflare 會處理並儲存貼文、題目、發文時間、回應、檢舉理由、識別碼與驗證資料的雜湊值。IP 位址等連線資訊也用於限制濫用。我們不會將這些資料用於廣告、行為追蹤或 AI 訓練。</p>
+<h2>顯示旗幟</h2>
+<p>每則貼文預設都關閉此選項。開啟並發佈後，Cloudflare 會根據發文時的 IP 位址推測國家或地區。我們會隨貼文儲存兩個字母的代碼，只有該貼文的讀者會看到旗幟和名稱。這不代表國籍，使用 VPN 等服務時可能與實際地點不同。無法判斷時仍會發佈，不顯示旗幟。這項功能不使用 GPS，不將 IP 位址或城市存入貼文，也不用來選擇翻譯語言。</p>
+<p>不會事後替舊貼文或沒開啟此選項的貼文加上旗幟。點一下自己貼文旁的「…」再選「移除旗幟」，就能刪除代碼並保留貼文與回應。撤下或刪除貼文也會刪除代碼。</p>
+<h2>回應、代表作與投票</h2>
+<p>只要雙方在同一期都還有公開回答，就可重讀自己按過笑臉的貼文。作者看得到第一次回應和總數，看不到回應者的身分。範例的回應與已讀標記只留在裝置上。你可以挑選最多三則公開貼文作為代表作，也可以填寫公開名稱。選擇和名稱會存到伺服器，只有能閱讀該則貼文的人看得到。取消所有選取並移除代表作與名稱後，貼文仍然公開。</p>
+<p>週末候選照片可在投票頁預覽，開放後才能回答或分享。伺服器會儲存週次、照片編號與投票者 ID，只顯示總票數。之後在新的一週投票時會覆蓋上一次的選擇。</p>
+<h2>翻譯與分享</h2>
+<p>語言辨識和翻譯都在讀者的 iPhone 上進行。翻譯不會把貼文傳到裝置外，也不改寫原文。點一下翻譯可從 Apple 下載語言資料。分享圖片也在裝置上合成。你可以只傳照片和連結，或加上文字和主題標籤。範例會特別註明。連結不含貼文或作者資訊。分享不會改變 App 內的公開範圍。其他服務適用各自的條款，傳出的副本可能仍會保留。</p>
+<h2>檢舉與刪除</h2>
+<p>透過「…」可以隱藏、封鎖或檢舉。檢舉前請先確認原文。被檢舉的貼文會暫停顯示，我們會連同公開名稱一起審查。恢復貼文時不會自動恢復名稱及代表作。我們可能限制相關使用者的使用。檢舉者刪除資料後，檢舉內容也會刪除。在審查結束或貼文撤下前，只保留待審貼文 ID。</p>
+<p>公開貼文會保留至撤下或刪除。撤下會從伺服器刪除貼文、回應與相關檢舉，手機裡的回答仍會保留。在設定中一次刪除自己的貼文、回應與投票，也會清除代表作、名稱、檢舉、封鎖與隱藏名單。為避免延遲的請求重新發文，撤下用的識別碼在 24 小時內有效，逾期後在下次撤下或刪除時清除。復原資料和其他人的畫面中可能暫時仍有副本。</p>
+<p>舊版群組、暱稱、貼文與回應分開管理，舊成員可能仍看得到，不會自動公開。刪除舊版群組資料會退出所有群組並刪除你的貼文與回應。你建立的群組會關閉，所有成員在其中的貼文都會刪除。</p>
+<p>移除 App 後，伺服器資料仍在。轉交手機或移除 App 前請先在設定中刪除。刪除所有資料會清除本機紀錄、草稿及伺服器資料，並停止通知。請透過 TestFlight 中「看圖說一句」的測試意見回饋聯絡我們。請勿附上驗證資料或邀請連結。</p>
+</article>
+<article id="es" lang="es">
+<h1>Privacidad en Foto Hitokoto</h1>
+<h2>En tu iPhone</h2>
+<p>Las fotos y sus listas son archivos públicos, disponibles incluso antes de cada reto. Para verlas, compartirlas o preparar avisos con fotos, la app descarga de Cloudflare solo lo necesario. Se transmiten el nombre del archivo y datos de conexión como la IP, sin credenciales de publicación, frases ni borradores. Las fotos se reutilizan en el dispositivo y se excluyen de las copias de seguridad. En ajustes, «Eliminar fotos descargadas» conserva tus frases y borradores. Los adjuntos de avisos programados se gestionan aparte. Las fotos vuelven a descargarse cuando se necesitan.</p>
+<p>Tus frases privadas, borradores, el momento en que abres cada foto, tiempo hasta guardar, avisos programados y listas de bloqueos y publicaciones ocultas se guardan en este iPhone. Las frases privadas y los borradores no se envían al servidor.</p>
+<h2>Publicar y leer</h2>
+<p>Puedes escribir varias veces. El servidor te permite leer las respuestas de cada reto mientras tengas al menos una publicación visible en él. Comprueba la fecha y el turno por separado. Al retirar u ocultarse tu última publicación de ese turno, pierdes el acceso. Guardar, dejar un borrador o votar no da acceso.</p>
+<p>Solo al publicar una frase nueva o guardada, el iPhone la comprueba antes de enviarla. Si está disponible, la IA del dispositivo busca datos personales, insultos, discriminación, amenazas, contenido sexual explícito y publicidad. Para este control no se envía el texto ni se guarda el resultado. Las frases bloqueadas no se envían. En un iPhone compatible, si la IA no puede decidir, bastan las verificaciones habituales.</p>
+<p>Se envían el texto original, la fecha, el turno y un identificador para retirar la publicación. No puedes elegir lectores individuales. Al principio no se muestra tu nombre. El tiempo hasta guardar es privado. Evita datos personales. Tus publicaciones comparten un ID de autor aleatorio para permitir bloqueos.</p>
+<p>Al publicar o votar por primera vez se guarda una credencial aleatoria en tu iPhone. Antes, las candidatas se consultan con credenciales temporales. Para leer, reaccionar y denunciar se usa la misma credencial de publicación. Cloudflare procesa y almacena publicaciones, retos, horas de publicación, reacciones, motivos de denuncia, identificadores y resúmenes criptográficos de credenciales. Los datos de conexión, como la IP, también sirven para limitar abusos. No usamos estos datos para anuncios, seguimiento ni entrenamiento de IA.</p>
+<h2>La bandera</h2>
+<p>Está desactivada en cada nueva publicación. Si la activas y publicas, guardamos con la publicación un código de dos letras del país o región que Cloudflare estima a partir de tu IP en ese momento. Solo quienes puedan leerla verán la bandera y el nombre del lugar. No indica nacionalidad. Una VPN puede alterar la estimación. Si se desconoce la ubicación, se publica sin bandera. No usamos GPS ni guardamos la dirección IP o la ciudad en la publicación. La bandera tampoco determina el idioma de traducción.</p>
+<p>No se añade a publicaciones anteriores ni a las que dejes sin bandera. En «…», elige «Quitar bandera» para borrar solo el código, sin perder el texto ni las reacciones. También se borra al retirar o eliminar la publicación.</p>
+<h2>Reacciones, selección y votos</h2>
+<p>Puedes releer las publicaciones que te hicieron reír mientras ambos sigáis participando en ese reto. El autor ve la primera reacción y el total, sin nombres. Las reacciones a ejemplos y las marcas de lectura quedan en el dispositivo. Puedes destacar hasta tres publicaciones y ponerles un nombre público opcional. Guardamos la selección y el nombre en el servidor. Solo los ven los lectores de cada publicación. Desmarca todo y retira la selección y el nombre para mantener las publicaciones sin destacarlas.</p>
+<p>Las fotos del fin de semana se previsualizan al votar. Puedes responder y compartir cuando se publiquen. Guardamos semana, foto e ID del votante. Solo se muestran totales. Un voto de otra semana sustituye al anterior.</p>
+<h2>Traducción y envío</h2>
+<p>El iPhone del lector detecta el idioma y traduce sin enviar el texto a ningún servicio ni cambiar el original. Al tocar el botón de traducción, puedes descargar idiomas de Apple. El iPhone prepara la imagen. Puedes compartir foto y enlace, añadir tu frase y etiquetas o enviar un ejemplo identificado como tal. El enlace no contiene textos ni autores. La visibilidad en la app no cambia. Otras apps aplican sus condiciones y pueden conservar copias.</p>
+<h2>Denuncias y eliminación</h2>
+<p>Usa «…» para ocultar, bloquear o denunciar. Comprueba el original antes de denunciar. Ocultamos la publicación para revisarla con el nombre público. Si vuelve a mostrarse, no recupera automáticamente el nombre ni su lugar en la selección. Podemos limitar el uso. Si el denunciante elimina sus datos, borramos la denuncia y solo conservamos el ID de la publicación pendiente hasta terminar la revisión o retirarse el texto.</p>
+<p>Conservamos las publicaciones hasta que las retires o elimines. Al retirarlas, borramos también sus reacciones y denuncias del servidor. La frase guardada sigue en tu iPhone. Al eliminar tus publicaciones, reacciones y votos en ajustes se borran también la selección, el nombre, tus denuncias y las listas de bloqueos y contenido oculto. Para evitar que una solicitud atrasada vuelva a publicar el texto, los identificadores de cancelación tienen una vigencia de 24 horas y se borran en la siguiente retirada o eliminación tras caducar. Pueden quedar copias temporales en datos de recuperación o en otras pantallas.</p>
+<p>Los grupos antiguos, apodos, textos y reacciones siguen separados. Sus miembros pueden verlos, sin que se publiquen automáticamente. Al borrar los datos de los grupos, sales de todos y pierdes tus textos y reacciones. Los grupos que creaste se cierran y se borran las publicaciones de todos sus miembros.</p>
+<p>Desinstalar la app deja los datos en línea. Bórralos en ajustes antes de desinstalarla o entregar el iPhone. Borrar todos los datos elimina además los textos y borradores locales y detiene los avisos. Para contactar, envía comentarios sobre Foto Hitokoto en TestFlight sin credenciales ni enlaces de invitación.</p>
+</article>
+<article id="fr" lang="fr">
+<h1>Confidentialité dans Photo Hitokoto</h1>
+<h2>Sur votre iPhone</h2>
+<p>Les photos et leurs listes sont des fichiers publics accessibles avant même le début du défi. Pour les afficher, les partager ou préparer les notifications illustrées, l’app ne télécharge que les fichiers nécessaires auprès de Cloudflare. Le nom du fichier et des données de connexion comme l’adresse IP sont transmis, sans identifiants de publication, légendes ni brouillons. Les photos sont réutilisées sur l’appareil et exclues des sauvegardes. Dans les réglages, « Supprimer les photos téléchargées » conserve vos légendes et brouillons. Les pièces jointes des notifications programmées sont gérées séparément. Les photos sont téléchargées à nouveau au besoin.</p>
+<p>Vos légendes privées, brouillons, heures auxquelles vous ouvrez les photos, temps avant enregistrement, notifications programmées, blocages et publications masquées restent sur cet iPhone. Les légendes privées et les brouillons ne sont pas transmis au serveur.</p>
+<h2>Publier et lire</h2>
+<p>Vous pouvez proposer plusieurs légendes. Le serveur vérifie la date et le créneau de chaque défi. Vous pouvez lire les autres réponses tant qu’au moins une des vôtres reste publiée pour ce défi. Si la dernière est retirée ou suspendue, vous perdez cet accès. Un brouillon, un enregistrement privé ou un vote ne suffit pas.</p>
+<p>L’iPhone vérifie toute légende, nouvelle ou enregistrée, uniquement au moment de la publier. Quand elle est disponible, l’IA de l’appareil recherche les données personnelles, insultes, discriminations, menaces, contenus sexuels explicites et publicités. Ce contrôle ne transmet pas le texte et ne conserve pas le résultat. Une légende bloquée n’est pas envoyée. Sur les modèles compatibles, les contrôles habituels suffisent si l’IA ne peut pas se prononcer.</p>
+<p>Nous recevons l’original, la date, le créneau et un identifiant de retrait. Vous ne pouvez pas choisir les lecteurs individuellement. Votre nom est absent au départ. Le temps de rédaction reste privé. Évitez toute donnée personnelle. Un même identifiant d’auteur aléatoire accompagne vos publications pour permettre le blocage.</p>
+<p>À votre première publication ou à votre premier vote, l’iPhone enregistre un moyen d’authentification aléatoire. Avant cela, les photos candidates sont demandées avec des identifiants temporaires. La lecture, les réactions et les signalements utilisent ensuite la même authentification que la publication. Cloudflare traite et conserve les textes publiés, les défis, les heures de publication, les réactions, les motifs de signalement, les identifiants et les empreintes des données d’authentification. Les informations de connexion, dont l’IP, servent aussi à limiter les abus. Aucun usage publicitaire, suivi comportemental ou entraînement d’IA.</p>
+<h2>Le drapeau</h2>
+<p>L’option est désactivée pour chaque nouvelle publication. Si vous l’activez, Cloudflare estime le pays ou la région à partir de l’adresse IP au moment de publier. Nous enregistrons le code à deux lettres avec la publication. Seuls ses lecteurs voient le drapeau et le nom du lieu. Le drapeau n’indique pas la nationalité. Un VPN peut fausser l’estimation. En cas d’incertitude, le texte paraît sans drapeau. Nous n’utilisons pas le GPS et ne conservons ni la ville ni l’IP dans la publication. Le drapeau ne détermine pas la langue de traduction.</p>
+<p>Nous n’ajoutons pas de drapeau après coup. Dans « … », choisissez « Retirer le drapeau » pour effacer le code tout en gardant le texte et les réactions. Le retrait ou la suppression de la publication efface aussi le code.</p>
+<h2>Réactions, sélection et votes</h2>
+<p>Vous pouvez relire les publications qui vous ont fait rire tant que vous et leur auteur avez chacun une légende publiée pour ce défi. L’auteur voit la première réaction et le total, sans nom. Les réactions aux exemples et les repères de lecture restent sur l’iPhone. Vous pouvez sélectionner jusqu’à trois publications et y associer un nom public facultatif. Le serveur conserve votre sélection et votre nom. Seuls les lecteurs de chaque publication y ont accès. Tout désélectionner puis retirer la sélection et le nom laisse les textes en ligne.</p>
+<p>Les photos du week-end sont visibles à l’avance dans le vote. Vous pouvez répondre et partager dès leur parution. Le serveur enregistre la semaine, la photo et l’identifiant du votant. Seuls les totaux sont affichés. Un vote lors d’une semaine ultérieure remplace le précédent.</p>
+<h2>Traduction et partage</h2>
+<p>L’iPhone du lecteur détecte la langue et traduit sans transmettre le texte pour traduction ni modifier l’original. Touchez le bouton de traduction pour télécharger les langues auprès d’Apple. L’image à partager est créée sur l’iPhone. Envoyez la photo et son lien, ajoutez votre légende et les mots-dièse ou partagez un exemple signalé comme tel. Le lien ne contient ni publication ni auteur. Le partage ne change pas la visibilité dans l’app. Les autres services appliquent leurs conditions et peuvent conserver des copies.</p>
+<h2>Signalement et suppression</h2>
+<p>Dans « … », vous pouvez masquer, bloquer ou signaler. Vérifiez d’abord l’original. Nous suspendons la publication signalée pour examiner son contenu et le nom public. En cas de rétablissement, le nom et la sélection ne sont pas rétablis automatiquement. L’accès peut être limité. Si la personne à l’origine du signalement supprime ses données, nous effaçons le signalement et gardons seulement l’identifiant de la publication jusqu’à la fin de l’examen ou son retrait.</p>
+<p>Les publications sont conservées jusqu’à leur retrait ou suppression. Le retrait efface du serveur le texte, les réactions reçues et les signalements associés. La légende enregistrée reste sur l’iPhone. Supprimer vos publications, réactions et votes dans les réglages efface aussi votre sélection, votre nom, vos signalements et vos listes de blocage et de masquage. Pour empêcher une requête tardive de republier un texte, les identifiants d’annulation sont valables 24 heures puis effacés au prochain retrait ou à la prochaine suppression. Des copies peuvent subsister temporairement dans les données de récupération ou sur d’autres écrans.</p>
+<p>Les anciens groupes, pseudonymes, légendes et réactions restent séparés. Les membres peuvent encore les voir, sans publication automatique. Supprimer ces données vous fait quitter tous les groupes et efface vos textes et réactions. Vos groupes ferment et tous les textes de leurs membres sont effacés.</p>
+<p>Désinstaller l’app laisse les données en ligne. Supprimez-les dans les réglages avant de céder l’iPhone ou de retirer l’app. La suppression totale efface aussi les légendes et brouillons locaux et arrête les notifications. Contactez-nous via les commentaires bêta de Photo Hitokoto dans TestFlight, sans identifiants ni liens d’invitation.</p>
+</article>
+<article id="de" lang="de">
+<h1>Datenschutz bei Foto Hitokoto</h1>
+<h2>Auf deinem iPhone</h2>
+<p>Die Fotos und Listen sind öffentlich und auch vor Beginn einer Aufgabe abrufbar. Für die Anzeige, das Teilen oder Mitteilungen mit Foto lädt die App nur benötigte Dateien von Cloudflare. Dabei werden Dateiname und Verbindungsdaten wie die IP-Adresse übermittelt, ohne Zugangsdaten für Beiträge, Bildtexte oder Entwürfe. Die Fotos bleiben zur Wiederverwendung auf dem Gerät und sind von Backups ausgenommen. Unter „Geladene Fotos löschen“ in den Einstellungen bleiben Aufzeichnungen und Entwürfe erhalten. Anhänge geplanter Mitteilungen werden separat verwaltet. Bei Bedarf werden die Fotos erneut geladen.</p>
+<p>Private Bildtexte, Entwürfe, Zeitpunkte, zu denen du die Fotos öffnest, Zeit bis zum Speichern, geplante Mitteilungen, blockierte Personen und ausgeblendete Beiträge bleiben auf diesem iPhone. Private Texte und Entwürfe senden wir nicht an den Server.</p>
+<h2>Veröffentlichen und lesen</h2>
+<p>Du darfst mehrere Antworten schreiben. Der Server prüft Datum und Zeitfenster jeder Aufgabe. Solange mindestens eine deiner Antworten für genau diese Aufgabe veröffentlicht ist, kannst du die anderen lesen. Wird deine letzte Antwort zurückgezogen oder gesperrt, endet der Zugriff. Private Texte, Entwürfe oder Stimmen schalten keine Beiträge frei.</p>
+<p>Dein iPhone prüft neue und gespeicherte Texte erst, wenn du sie veröffentlichst. Falls verfügbar, prüft die KI auf dem Gerät den Text auf persönliche Daten, Beleidigungen, Diskriminierung, Drohungen, explizite sexuelle Inhalte und Werbung. Für die Prüfung wird der Text nicht versendet. Das Ergebnis wird nicht gespeichert. Blockierte Texte bleiben auf dem Gerät. Kann die KI auf einem unterstützten iPhone nicht entscheiden, reichen die üblichen Prüfungen aus.</p>
+<p>Beim Veröffentlichen senden wir den Originaltext, Datum und Zeitfenster sowie eine Kennung zum Zurückziehen. Du kannst keine einzelnen Leser auswählen. Dein Name wird zunächst nicht angezeigt. Die Zeit bis zum Speichern bleibt privat. Gib keine persönlichen Daten an. Eine gemeinsame zufällige Autoren-ID an deinen Beiträgen ermöglicht das Blockieren.</p>
+<p>Beim ersten Beitrag oder der ersten Abstimmung speichert dein iPhone zufällig erzeugte Zugangsdaten. Zuvor laden wir die Auswahl mit vorläufigen Daten. Lesen, Reagieren und Melden nutzen dieselben Zugangsdaten wie das Veröffentlichen. Cloudflare verarbeitet und speichert Beiträge, Aufgaben, Veröffentlichungszeiten, Reaktionen, Meldegründe, Kennungen und Hashwerte der Zugangsdaten. Verbindungsdaten wie die IP-Adresse dienen auch der Begrenzung von Missbrauch. Wir nutzen die Daten weder für Werbung noch für Tracking oder KI-Training.</p>
+<h2>Flagge am Beitrag</h2>
+<p>Die Option ist für jeden Beitrag zunächst ausgeschaltet. Schaltest du sie ein, schätzt Cloudflare beim Veröffentlichen anhand der IP-Adresse das Land oder die Region. Wir speichern den Code aus zwei Buchstaben am Beitrag. Nur dessen Leser sehen die Flagge und den Ortsnamen. Sie sagt nichts über die Staatsangehörigkeit aus. Ein VPN kann die Schätzung verfälschen. Fehlt die Angabe, erscheint der Beitrag ohne Flagge. Wir nutzen kein GPS und speichern weder Stadt noch IP-Adresse am Beitrag. Die Flagge beeinflusst die Übersetzung nicht.</p>
+<p>Wir ergänzen keine Flaggen nachträglich. Wähle bei deinem Beitrag unter „…“ die Option „Flagge entfernen“. So wird nur der Code gelöscht. Text und Reaktionen bleiben erhalten. Auch das Zurückziehen oder Löschen des Beitrags löscht den Code.</p>
+<h2>Reaktionen, Auswahl und Abstimmung</h2>
+<p>Texte, die dich zum Lachen gebracht haben, kannst du wieder lesen, solange ihr beide eine Antwort zur selben Aufgabe veröffentlicht habt. Der Autor sieht die erste Reaktion und die Anzahl, ohne Namen. Reaktionen auf Beispiele und Lesemarkierungen bleiben auf dem Gerät. Du kannst bis zu drei Beiträge hervorheben und mit einem freiwilligen öffentlichen Namen versehen. Auswahl und Name werden auf dem Server gespeichert und nur den Lesern des jeweiligen Beitrags gezeigt. Wenn du alles abwählst und die Auswahl samt Namen entfernst, bleiben die Beiträge online.</p>
+<p>Die Wochenendfotos siehst du vorab in der Abstimmung. Antworten und Teilen sind ab Freigabe möglich. Gespeichert werden Woche, Foto und die Kennung der abstimmenden Person. Sichtbar sind nur die Summen. Eine spätere Abstimmungswoche überschreibt deine vorherige Wahl, sobald du erneut abstimmst.</p>
+<h2>Übersetzen und teilen</h2>
+<p>Spracherkennung und Übersetzung laufen auf dem iPhone der lesenden Person. Der Text wird dafür nicht extern versendet oder überschrieben. Sprachdaten kannst du über die Übersetzungstaste von Apple laden. Das iPhone erstellt auch das Bild zum Teilen. Du kannst Foto und Link, zusätzlich Text und Hashtags oder ein gekennzeichnetes Beispiel teilen. Der Link enthält weder Beiträge noch Autoren. Die Sichtbarkeit in der App bleibt gleich. Für andere Dienste gelten deren Bedingungen. Geteilte Kopien können erhalten bleiben.</p>
+<h2>Melden und löschen</h2>
+<p>Über „…“ kannst du ausblenden, blockieren oder melden. Prüfe vor einer Meldung den Originaltext. Wir blenden gemeldete Beiträge aus und prüfen sie zusammen mit dem öffentlichen Namen. Bei einer Freigabe stellen wir Namen und Auswahl nicht automatisch wieder her. Wir können die Nutzung einschränken. Löscht die meldende Person ihre Daten, entfernen wir die Meldung. Bis zur Prüfung oder zum Zurückziehen bleibt nur die Kennung des zu prüfenden Beitrags in der Warteliste.</p>
+<p>Veröffentlichte Beiträge bleiben bis zum Zurückziehen oder Löschen gespeichert. Beim Zurückziehen löschen wir auch die zugehörigen Reaktionen und Meldungen vom Server. Der gespeicherte Text bleibt auf dem iPhone. Löschst du in den Einstellungen deine Beiträge, Reaktionen und Stimmen, verschwinden auch Auswahl, Name, Meldungen, Blockierungen und Ausblendungen. Damit verspätete Anfragen nichts erneut veröffentlichen, gelten Rücknahmekennungen 24 Stunden. Danach werden sie beim nächsten Zurückziehen oder Löschen entfernt. In Wiederherstellungsdaten oder auf anderen Bildschirmen können vorübergehend Kopien bleiben.</p>
+<p>Alte Gruppen, Spitznamen, Texte und Reaktionen bleiben getrennt. Gruppenmitglieder können sie weiterhin sehen. Sie werden nicht automatisch veröffentlicht. Beim Löschen der Gruppendaten verlässt du alle Gruppen und entfernst deine Texte und Reaktionen. Von dir erstellte Gruppen schließen und alle darin enthaltenen Beiträge werden gelöscht.</p>
+<p>Eine Deinstallation löscht keine Serverdaten. Entferne sie in den Einstellungen, bevor du das iPhone weitergibst oder die App löschst. Das Löschen aller Daten entfernt auch lokale Texte und Entwürfe und beendet die Mitteilungen. Sende uns in TestFlight Beta-Feedback zu Foto Hitokoto. Lass Zugangsdaten und Einladungslinks weg.</p>
+</article>
+<article id="it" lang="it">
+<h1>Privacy in Foto Hitokoto</h1>
+<h2>Sul tuo iPhone</h2>
+<p>Le foto e gli elenchi sono file pubblici disponibili anche prima di ogni sfida. Per vedere o condividere foto e preparare notifiche con immagini, l’app scarica da Cloudflare solo il necessario. Vengono trasmessi nome del file e dati di connessione come l’indirizzo IP, senza credenziali di pubblicazione, didascalie o bozze. Le foto restano sul dispositivo per il riutilizzo e sono escluse dai backup. Nelle impostazioni, «Elimina le foto scaricate» conserva i testi e le bozze. Gli allegati delle notifiche programmate sono gestiti a parte. Le foto vengono scaricate di nuovo quando servono.</p>
+<p>Le didascalie private, le bozze, l’ora di apertura delle foto, il tempo prima del salvataggio, gli avvisi programmati e gli elenchi di persone bloccate e post nascosti restano su questo iPhone. Non inviamo bozze o didascalie private al server.</p>
+<h2>Pubblicare e leggere</h2>
+<p>Puoi scrivere più risposte. Il server verifica la data e la fascia oraria di ogni sfida. Puoi leggere le altre risposte finché almeno una delle tue è pubblicata per quella sfida. Se l’ultima viene ritirata o sospesa, perdi l’accesso. Le bozze, il salvataggio privato e il voto non danno accesso.</p>
+<p>Solo quando pubblichi una didascalia nuova o salvata, l’iPhone la verifica prima dell’invio. Se disponibile, l’IA sul dispositivo controlla se contiene dati personali, offese, discriminazioni, minacce, contenuti sessuali espliciti o pubblicità. La verifica non invia il testo all’esterno né salva l’esito. I testi bloccati non vengono inviati. Su un dispositivo compatibile, se l’IA non riesce a decidere, bastano i controlli ordinari.</p>
+<p>Per pubblicare inviamo il testo originale, la data, la fascia oraria e un identificativo per il ritiro. Non puoi scegliere i lettori uno per uno. Inizialmente non compare il nome. Il tempo impiegato resta privato. Evita i dati personali. Un ID autore casuale, comune ai tuoi post, permette agli altri di bloccarti.</p>
+<p>Al primo post o voto l’iPhone salva credenziali casuali. Prima usa credenziali temporanee per le foto candidate. Lettura, reazioni e segnalazioni usano le stesse credenziali della pubblicazione. Cloudflare elabora e conserva post, sfide, orari di pubblicazione, reazioni, motivi delle segnalazioni, identificativi e hash delle credenziali. Usiamo i dati di connessione come l’IP anche per limitare gli abusi. Nessun uso per pubblicità, tracciamento o addestramento di IA.</p>
+<h2>La bandiera</h2>
+<p>L’opzione è disattivata per ogni nuovo post. Se l’attivi e pubblichi, Cloudflare stima il Paese o la zona dall’IP usato in quel momento. Salviamo il codice di due lettere con il post. Solo chi può leggerlo vede la bandiera e il nome del luogo. La bandiera non indica la nazionalità. Una VPN può alterare la stima. Se il luogo è sconosciuto, il post appare senza bandiera. Non usiamo il GPS e non salviamo città o IP con il post. La bandiera non determina la lingua di traduzione.</p>
+<p>Non aggiungiamo bandiere in seguito. Scegli “Rimuovi la bandiera” in “…” sul tuo post per cancellare il codice e conservare il testo e le reazioni. Anche ritirare o eliminare il post cancella il codice.</p>
+<h2>Reazioni, raccolta e voto</h2>
+<p>Puoi rileggere i post che ti hanno fatto ridere finché tu e l’autore avete una risposta pubblicata per la stessa sfida. L’autore vede la prima reazione e il totale, senza nomi. Reazioni agli esempi e segni di lettura restano sul dispositivo. Puoi mettere in evidenza fino a tre post e aggiungere un nome pubblico facoltativo. Il server conserva selezione e nome. Li vedono soltanto i lettori dei singoli post. Deseleziona tutto e rimuovi selezione e nome per lasciare i testi pubblicati.</p>
+<p>Puoi vedere in anteprima le foto del fine settimana nella votazione e rispondere o condividerle dopo l’uscita. Salviamo settimana, foto e ID del votante. Mostriamo solo i totali. Un voto in una settimana successiva sostituisce il precedente.</p>
+<h2>Traduzione e condivisione</h2>
+<p>L’iPhone di chi legge rileva la lingua e traduce senza inviare il testo a servizi di traduzione né modificare l’originale. Toccando il pulsante di traduzione puoi scaricare le lingue da Apple. L’iPhone crea l’immagine da condividere. Puoi inviare la foto e il link, aggiungere testo e hashtag o condividere un esempio contrassegnato come tale. Il link non contiene post o autori. La visibilità nell’app resta invariata. Gli altri servizi applicano le proprie condizioni e possono conservare copie.</p>
+<h2>Segnalazioni ed eliminazione</h2>
+<p>Usa “…” per nascondere, bloccare o segnalare. Verifica prima l’originale. Sospendiamo i post segnalati e li controlliamo con il nome pubblico. Un ripristino non riattiva il nome né la selezione. Possiamo limitare l’uso dell’app. Se chi segnala elimina i propri dati, cancelliamo la segnalazione e teniamo solo l’ID del post in attesa fino al termine della verifica o al ritiro.</p>
+<p>I post restano fino al ritiro o all’eliminazione. Il ritiro cancella dal server anche le reazioni e le segnalazioni associate. La didascalia resta sull’iPhone. Eliminando post, reazioni e voti dalle impostazioni cancelli anche selezione, nome, segnalazioni, blocchi ed elementi nascosti dagli elenchi. Per impedire che richieste in ritardo ripubblichino il testo, gli identificativi di annullamento valgono 24 ore. Li cancelliamo al primo ritiro o eliminazione dopo la scadenza. Copie temporanee possono restare nei dati di ripristino o sugli schermi altrui.</p>
+<p>Gruppi precedenti, soprannomi, post e reazioni rimangono separati. I membri possono ancora vederli. Non diventano pubblici in automatico. Eliminando i dati dei gruppi esci da tutti e cancelli i tuoi post e le tue reazioni. I gruppi che hai creato chiudono e i post di tutti i membri vengono eliminati.</p>
+<p>Disinstallare l’app lascia i dati online. Cancellali nelle impostazioni prima di cedere l’iPhone o rimuovere l’app. L’eliminazione completa cancella anche testi e bozze locali e interrompe gli avvisi. Contattaci tramite il feedback beta di Foto Hitokoto in TestFlight senza includere credenziali o link d’invito.</p>
+</article>
+<article id="pt" lang="pt">
+<h1>Privacidade no Foto Hitokoto</h1>
+<h2>No seu iPhone</h2>
+<p>As fotos e as listas são arquivos públicos disponíveis antes mesmo de cada desafio. Para exibir e compartilhar fotos ou preparar notificações com imagens, o app baixa da Cloudflare apenas os arquivos necessários. São enviados o nome do arquivo e dados de conexão como o endereço IP, sem credenciais de publicação, legendas ou rascunhos. As fotos ficam no iPhone para reutilização e não entram no backup. Nos ajustes, “Apagar fotos baixadas” preserva seus textos e rascunhos. Os anexos de notificações agendadas são gerenciados à parte. As fotos voltam a ser baixadas quando necessário.</p>
+<p>Suas legendas privadas, rascunhos, horários de abertura das fotos, tempo até salvar, avisos agendados e listas de bloqueios e publicações ocultas ficam neste iPhone. Não enviamos as legendas privadas nem os rascunhos ao servidor.</p>
+<h2>Publicar e ler</h2>
+<p>Você pode escrever várias respostas. O servidor verifica a data e o horário de cada desafio. Você pode ler as outras respostas enquanto tiver pelo menos uma legenda publicada no mesmo desafio. Quando a última for retirada ou suspensa, o acesso termina. Um rascunho, uma legenda privada ou um voto não dão acesso.</p>
+<p>O iPhone só verifica legendas novas ou salvas quando você decide publicar. Quando disponível, a IA do aparelho procura dados pessoais, ofensas, discriminação, ameaças, conteúdo sexual explícito e anúncios. Essa verificação não envia o texto para fora do aparelho nem salva o resultado. Textos bloqueados não são enviados. Em aparelhos compatíveis, se a IA não puder decidir, basta passar pelas verificações habituais.</p>
+<p>Ao publicar, enviamos o texto original, a data e o horário do desafio e um identificador para retirar a publicação. Você não pode escolher leitores individualmente. De início, seu nome não aparece. O tempo que levou para salvar fica privado. Evite dados pessoais. Suas publicações compartilham um ID de autor aleatório para permitir bloqueios.</p>
+<p>Na primeira publicação ou votação, seu iPhone salva uma credencial aleatória. Antes disso, usamos credenciais temporárias para consultar as fotos candidatas. Leitura, reações e denúncias usam a mesma credencial da publicação. A Cloudflare processa e armazena as publicações, desafios, horários, reações, motivos de denúncia, identificadores e hashes das credenciais. Dados de conexão como o IP também servem para limitar abusos. Não usamos esses dados para publicidade, rastreamento ou treinamento de IA.</p>
+<h2>Bandeira na publicação</h2>
+<p>A opção começa desativada em cada publicação. Se você ativar e publicar, a Cloudflare estima o país ou a região pelo IP usado naquele momento. Salvamos o código de duas letras com a publicação. Só quem puder ler verá a bandeira e o nome do lugar. A bandeira não indica nacionalidade. Uma VPN pode alterar a estimativa. Se o local for desconhecido, a publicação sai sem bandeira. Não usamos GPS nem guardamos cidade ou IP na publicação. A bandeira não determina o idioma da tradução.</p>
+<p>Não acrescentamos bandeiras depois. Para apagar o código e manter o texto e as reações, toque em “…” na sua publicação e escolha “Remover bandeira”. Retirar ou excluir a publicação também apaga o código.</p>
+<h2>Reações, destaques e votos</h2>
+<p>Você pode reler as publicações que fizeram você rir enquanto você e o autor tiverem respostas publicadas naquele desafio. O autor vê a primeira reação e o total, sem nomes. Reações aos exemplos e marcas de leitura ficam no aparelho. Você pode destacar até três publicações e incluir um nome público opcional. Guardamos a seleção e o nome no servidor. Somente os leitores de cada publicação podem vê-los. Desmarque tudo e remova os destaques e o nome para deixar os textos publicados.</p>
+<p>As fotos do fim de semana aparecem antes na votação. Você pode responder e compartilhar quando forem liberadas. Guardamos semana, foto e ID do votante. Só mostramos o total de votos. Ao votar em outra semana, sua escolha anterior é substituída.</p>
+<h2>Tradução e compartilhamento</h2>
+<p>O iPhone de quem lê detecta o idioma e traduz sem enviar a publicação para tradução nem alterar o original. Ao tocar no botão de tradução, você pode baixar idiomas da Apple. O iPhone também monta a imagem. Compartilhe foto e link, acrescente legenda e hashtags ou envie um exemplo identificado como tal. O link não inclui publicação nem autor. A visibilidade no app não muda. Outros serviços aplicam seus próprios termos e podem manter cópias.</p>
+<h2>Denúncias e exclusão</h2>
+<p>Use “…” para ocultar, bloquear ou denunciar. Confira o original antes de denunciar. Suspendemos a publicação para revisar o texto e o nome público. A restauração não recupera automaticamente o nome nem os destaques. Podemos restringir o uso. Se quem denunciou excluir os próprios dados, apagamos a denúncia e mantemos apenas o ID da publicação pendente até o fim da análise ou a retirada do texto.</p>
+<p>As publicações ficam no servidor até serem retiradas ou excluídas. Ao retirar uma publicação, apagamos também suas reações e denúncias. A legenda salva fica no iPhone. Excluir suas publicações, reações e votos nos ajustes também elimina destaques, nome, denúncias e listas de bloqueios e publicações ocultas. Para evitar que pedidos atrasados publiquem novamente um texto, os identificadores de cancelamento valem por 24 horas e são apagados na próxima retirada ou exclusão após o vencimento. Cópias podem permanecer temporariamente nos dados de recuperação ou em outras telas.</p>
+<p>Grupos anteriores, apelidos, publicações e reações ficam separados. Os membros ainda podem vê-los, sem publicação automática. Excluir os dados de grupos remove você de todos e apaga seus textos e reações. Grupos criados por você são encerrados, e todos os textos dos membros nesses grupos são apagados.</p>
+<p>Desinstalar o app deixa seus dados online. Apague-os nos ajustes antes de passar o iPhone adiante ou remover o app. Excluir tudo também apaga legendas e rascunhos locais e interrompe os avisos. Envie comentários sobre o Foto Hitokoto no TestFlight sem credenciais ou links de convite.</p>
+</article>
+<article id="id" lang="id">
+<h1>Privasi Foto Hitokoto</h1>
+<h2>Di iPhone ini</h2>
+<p>Foto dan daftarnya adalah berkas publik yang bisa diunduh sebelum tantangan dimulai. Saat melihat atau membagikan foto maupun menyiapkan notifikasi bergambar, aplikasi hanya mengunduh berkas yang diperlukan dari Cloudflare. Nama berkas dan informasi koneksi seperti alamat IP dikirim tanpa kredensial unggahan, tulisan, atau draf. Foto disimpan di perangkat untuk digunakan kembali dan tidak disertakan dalam cadangan. Di pengaturan, “Hapus foto yang diunduh” tetap menyimpan tulisan dan drafmu. Lampiran notifikasi terjadwal dikelola terpisah. Foto diunduh lagi saat dibutuhkan.</p>
+<p>Tulisan pribadi, draf, waktu membuka foto, lama waktu hingga menyimpan, jadwal notifikasi, daftar blokir, dan unggahan yang disembunyikan tersimpan di iPhone ini. Tulisan pribadi dan draf tidak dikirim ke server.</p>
+<h2>Mengunggah dan membaca</h2>
+<p>Kamu boleh menulis beberapa kali. Server memeriksa tanggal dan sesi setiap tantangan. Kamu bisa membaca jawaban lain selama setidaknya satu jawabanmu untuk sesi yang sama masih dipublikasikan. Jika yang terakhir ditarik atau ditangguhkan, jawaban lain kembali tersembunyi. Menyimpan secara pribadi, membuat draf, atau memberikan suara tidak membuka akses.</p>
+<p>iPhone memeriksa tulisan baru maupun tersimpan hanya saat kamu memilih untuk memublikasikannya. Jika tersedia, AI di perangkat memeriksa data pribadi, penghinaan, diskriminasi, ancaman, konten seksual eksplisit, dan iklan. Pemeriksaan ini tidak mengirim tulisan keluar perangkat atau menyimpan hasilnya. Tulisan yang ditolak tidak dikirim. Jika AI di iPhone yang didukung tidak bisa menilai, kamu tetap bisa mengunggah setelah lolos pemeriksaan biasa.</p>
+<p>Saat mengunggah, kami mengirim tulisan asli, tanggal dan sesi tantangan, serta pengenal untuk menarik unggahan. Kamu tidak bisa memilih pembaca satu per satu. Awalnya namamu tidak tampil. Waktu hingga menyimpan tetap pribadi. Hindari data pribadi. Semua unggahanmu memakai ID penulis acak yang sama agar orang lain bisa memblokirmu.</p>
+<p>Saat pertama mengunggah atau memilih, iPhone menyimpan kredensial acak. Sebelumnya, kredensial sementara dipakai untuk melihat kandidat. Membaca, bereaksi, dan melapor menggunakan kredensial yang sama dengan saat mengunggah. Cloudflare memproses dan menyimpan unggahan, tantangan, waktu unggah, reaksi, alasan laporan, pengenal, dan hash kredensial. Informasi koneksi seperti alamat IP juga digunakan untuk membatasi penyalahgunaan. Data ini tidak dipakai untuk iklan, pelacakan, atau pelatihan AI.</p>
+<h2>Bendera pada unggahan</h2>
+<p>Opsi ini selalu nonaktif pada awalnya. Jika kamu mengaktifkannya dan mengunggah, Cloudflare memperkirakan negara atau wilayah dari alamat IP saat itu. Kode dua huruf disimpan bersama unggahan. Hanya pembacanya yang bisa melihat bendera dan nama wilayah. Bendera tidak menunjukkan kewarganegaraan. VPN dapat membuat perkiraan keliru. Jika tidak diketahui, unggahan tetap terbit tanpa bendera. Kami tidak memakai GPS atau menyimpan alamat IP dan kota dalam unggahan. Bendera tidak menentukan bahasa terjemahan.</p>
+<p>Kami tidak menambahkan bendera setelah unggahan terbit. Pilih “Hapus bendera” dari “…” di unggahanmu untuk menghapus kode saja. Tulisan dan reaksi tetap ada. Menarik atau menghapus unggahan juga menghapus kode.</p>
+<h2>Reaksi, karya pilihan, dan pemungutan suara</h2>
+<p>Kamu dapat membaca ulang unggahan yang membuatmu tertawa selama kamu dan penulisnya masih memiliki unggahan untuk tantangan itu. Penulis melihat reaksi pertama dan jumlahnya, tanpa nama. Reaksi pada contoh dan penanda sudah dibaca tersimpan di perangkat. Kamu bisa memilih hingga tiga unggahan dan menambahkan nama publik jika mau. Pilihan dan nama disimpan di server. Hanya pembaca unggahan itu yang melihatnya. Batalkan semua pilihan lalu hapus karya pilihan dan nama agar tulisan tetap terbit tanpa ditampilkan sebagai karya pilihan.</p>
+<p>Foto akhir pekan dapat dilihat lebih awal di halaman pemungutan suara. Kamu bisa menjawab dan membagikan setelah foto dibuka. Kami menyimpan minggu, foto, dan ID pemilih serta hanya menampilkan jumlah suara. Memilih lagi pada minggu berikutnya akan mengganti pilihan sebelumnya.</p>
+<h2>Terjemahan dan berbagi</h2>
+<p>iPhone pembaca mendeteksi bahasa dan menerjemahkan tanpa mengirim tulisan ke layanan penerjemahan atau mengubah tulisan asli. Ketuk tombol terjemahan untuk mengunduh bahasa dari Apple. Gambar dibuat di iPhone. Kamu bisa membagikan foto dan tautan saja, menambahkan tulisan dan tagar, atau membagikan contoh yang diberi tanda. Tautan tidak memuat unggahan atau penulis. Berbagi tidak mengubah siapa yang dapat membaca di aplikasi. Layanan lain memiliki ketentuan sendiri dan dapat menyimpan salinan.</p>
+<h2>Laporan dan penghapusan</h2>
+<p>Gunakan “…” untuk menyembunyikan, memblokir, atau melaporkan. Periksa tulisan asli terlebih dahulu. Unggahan yang dilaporkan disembunyikan untuk ditinjau bersama nama publik. Pemulihan tidak mengembalikan nama atau status sebagai karya pilihan secara otomatis. Kami dapat membatasi penggunaan. Jika pelapor menghapus datanya, kami menghapus laporan dan hanya menyimpan ID unggahan yang menunggu pemeriksaan sampai selesai ditinjau atau ditarik.</p>
+<p>Unggahan disimpan sampai ditarik atau dihapus. Menarik unggahan menghapusnya dari server beserta reaksi dan laporan terkait. Tulisan tersimpan tetap di iPhone. Menghapus unggahan, reaksi, dan suara di pengaturan juga menghapus karya pilihan, nama, laporan, serta daftar blokir dan unggahan tersembunyi. Untuk mencegah permintaan yang terlambat menerbitkan ulang tulisan, pengenal pembatalan berlaku 24 jam dan dihapus saat penarikan atau penghapusan berikutnya setelah kedaluwarsa. Salinan mungkin tersisa sementara dalam data pemulihan atau di layar orang lain.</p>
+<p>Grup lama, nama panggilan, unggahan, dan reaksi dikelola terpisah. Anggota lama mungkin masih melihatnya, tetapi tidak ada publikasi otomatis. Menghapus data grup membuatmu keluar dari semua grup dan menghapus tulisan serta reaksimu. Grup yang kamu buat ditutup dan unggahan semua anggotanya dihapus.</p>
+<p>Menghapus aplikasi tidak menghapus data di server. Hapus data dari pengaturan sebelum menyerahkan iPhone atau menghapus aplikasi. Menghapus semua data juga menghapus tulisan dan draf di perangkat serta menghentikan notifikasi. Hubungi kami melalui umpan balik beta Foto Hitokoto di TestFlight tanpa menyertakan kredensial atau tautan undangan.</p>
+</article>
+<article id="ar" lang="ar" dir="rtl">
+<h1>الخصوصية في «صورة وكلمة»</h1>
+<h2>على جهاز iPhone</h2>
+<p>الصور وقوائمها ملفات عامة يمكن تنزيلها قبل بدء التحدّي. ينزّل التطبيق من Cloudflare ما يلزم فقط للعرض والمشاركة والإشعارات المصوّرة. يُرسل اسم الملف ومعلومات الاتصال مثل عنوان IP من دون بيانات اعتماد النشر أو التعليقات أو المسودات. تُحفظ الصور على الجهاز لإعادة استخدامها وتُستثنى من النسخ الاحتياطية. في الإعدادات، اختر «حذف الصور التي تم تنزيلها» لإزالة الصور مع إبقاء التعليقات والمسودات. تُدار مرفقات الإشعارات المجدولة بشكل منفصل وتُنزّل الصور مجددًا عند الحاجة.</p>
+<p>تُحفظ تعليقاتك الخاصة ومسوداتك ووقت فتح الصورة والمدة حتى الحفظ ومواعيد الإشعارات وقوائم الحظر والإخفاء على هذا الجهاز. لا نرسل التعليقات الخاصة أو المسودات إلى الخادم.</p>
+<h2>النشر والقراءة</h2>
+<p>يمكنك كتابة أكثر من تعليق للتحدّي نفسه. لا ترى تعليقات الآخرين إلا ما دام لك تعليق منشور في ذلك التحدّي. يتحقق الخادم من التاريخ والفترة، فالصباح والمساء تحدّيان منفصلان. إذا سحبت آخر تعليق لك أو أُوقف عرضه، تختفي تعليقات الآخرين. الحفظ الخاص وكتابة مسودّة والتصويت لا تتيح قراءتها.</p>
+<p>يفحص جهازك التعليق الجديد أو المحفوظ عند اختيار نشره، قبل إرساله. عند توفر الذكاء الاصطناعي على الجهاز، يبحث عن معلومات شخصية وإهانات وتمييز وتهديدات ومحتوى جنسي صريح وإعلانات. لا نرسل النص إلى جهة خارجية لفحصه ولا نحفظ النتيجة. لا يجري هذا الفحص بالذكاء الاصطناعي أثناء الكتابة أو الحفظ الخاص. لا تُرسل التعليقات المحظورة. إذا تعذّر اتخاذ قرار على جهاز مدعوم، يمكنك النشر بعد اجتياز الفحوص المعتادة.</p>
+<p>نرسل النص الأصلي وتاريخ التحدّي وفترته ومعرّفًا لسحب المنشور. لا يمكنك اختيار القرّاء فردًا فردًا. لا يظهر اسمك في البداية ولا تظهر مدة الكتابة. ترتبط منشوراتك بمعرّف كاتب عشوائي لإتاحة الحظر. تجنّب ذكر المعلومات الشخصية.</p>
+<p>عند النشر أو التصويت للمرة الأولى، يحفظ الجهاز بيانات اعتماد عشوائية. وقبل ذلك نستخدم بيانات مؤقتة لجلب خيارات الأسبوع. نستخدم بيانات اعتماد النشر نفسها للقراءة والتفاعل والإبلاغ. تعالج Cloudflare المنشورات والتحدّيات وأوقات النشر والتفاعلات وأسباب البلاغات والمعرّفات وبصمات بيانات الاعتماد وتخزّنها. تُستخدم أيضًا معلومات الاتصال مثل عنوان IP للحد من إساءة الاستخدام. لا نستخدم هذه البيانات للإعلانات أو التتبّع أو تدريب الذكاء الاصطناعي.</p>
+<h2>العلم على المنشور</h2>
+<p>هذا الخيار معطّل في بداية كل منشور. إذا فعّلته ونشرت، نحفظ مع المنشور رمزًا من حرفين للبلد أو المنطقة التي تقدّرها Cloudflare من عنوان IP وقت النشر. يرى العلم واسم البلد أو المنطقة من يستطيع قراءة المنشور فقط. لا يدلّ العلم على الجنسية. قد يتغيّر التقدير عند استخدام VPN. إذا تعذّر التقدير، يُنشر التعليق من دون علم. لا نستخدم GPS ولا نحفظ عنوان IP أو المدينة مع المنشور ولا نختار لغة الترجمة بالاستناد إلى العلم.</p>
+<p>لا نضيف العلم لاحقًا إلى منشورات قديمة أو نُشرت والخيار معطّل. من قائمة «…» اختر «إزالة العلم» لحذف الرمز مع إبقاء المنشور والتفاعلات. يُحذف الرمز أيضًا عند سحب المنشور أو حذفه.</p>
+<h2>التفاعلات والمختارات والتصويت</h2>
+<p>يمكنك العودة إلى التعليقات التي أضحكتك ما دام لك ولكاتب التعليق منشور في التحدّي نفسه. يرى الكاتب أول تفاعل والعدد الإجمالي من دون أسماء. تبقى التفاعلات مع الأمثلة وعلامات القراءة على جهازك. يمكنك اختيار ثلاثة منشورات كحد أقصى وإضافة اسم علني اختياري. نحفظ الاختيارات والاسم على الخادم، ولا يراها إلا قرّاء كل منشور. ألغِ تحديد الكل ثم أزل المختارات والاسم لتبقى التعليقات منشورة من دونهما.</p>
+<p>يمكنك معاينة صور نهاية الأسبوع عند التصويت والتعليق عليها ومشاركتها بعد طرحها. نحفظ الأسبوع والصورة المختارة ومعرّف المصوّت. لا نعرض سوى الأعداد الإجمالية. يحلّ تصويت أسبوع لاحق محلّ التصويت السابق.</p>
+<h2>الترجمة والمشاركة</h2>
+<p>يتعرّف جهاز القارئ على اللغة ويترجم النص من دون إرساله إلى خدمة ترجمة أو تعديل الأصل. يمكنك طلب تنزيل اللغات من Apple. يُعدّ الجهاز صورة المشاركة. يمكنك مشاركة الصورة ورابط التحدّي أو إضافة تعليقك والوسوم أو إرسال مثال موضّح أنه مثال. لا يتضمّن الرابط نص التعليق أو معلومات الكاتب. لا تتغيّر صلاحيات القراءة داخل التطبيق. للخدمات الأخرى شروطها وقد تحتفظ بنسخ.</p>
+<h2>الإبلاغ والحذف</h2>
+<p>من «…» يمكنك الإخفاء أو الحظر أو الإبلاغ. راجع الأصل قبل الإبلاغ. نوقف عرض المنشور لمراجعته مع الاسم العلني. عند إعادته لا يعود الاسم أو الاختيار تلقائيًا. قد نقيّد الاستخدام. إذا حذف صاحب البلاغ بياناته، نحذف البلاغ ونحتفظ فقط بمعرّف المنشور قيد المراجعة إلى أن تنتهي المراجعة أو يُسحب المنشور.</p>
+<p>نحتفظ بالمنشور حتى تسحبه أو تحذفه. عند سحبه نحذف معه التفاعلات والبلاغات من الخادم. يبقى التعليق المحفوظ على جهازك. حذف منشوراتك وتفاعلاتك وأصواتك من الإعدادات يزيل أيضًا مختاراتك واسمك العلني وبلاغاتك وقوائم الحظر والإخفاء. لمنع طلب متأخر من إعادة النشر، تظل معرّفات الإلغاء صالحة 24 ساعة ثم تُحذف عند أول سحب أو حذف بعد انتهاء المدة. قد تبقى نسخ مؤقتة في بيانات الاستعادة أو على شاشات أخرى.</p>
+<p>تظل المجموعات القديمة والأسماء المستعارة والتعليقات والتفاعلات منفصلة ويستطيع الأعضاء رؤيتها. لا ننشرها تلقائيًا. عند حذف بيانات المجموعات تغادرها جميعًا وتُحذف تعليقاتك وتفاعلاتك. تُغلق المجموعات التي أنشأتها وتُحذف منشورات جميع أعضائها.</p>
+<p>حذف التطبيق لا يمحو البيانات من الخادم. احذف بياناتك من الإعدادات قبل إزالة التطبيق أو تسليم الجهاز لشخص آخر. حذف كل البيانات يمحو أيضًا التعليقات والمسودات المحلية ويوقف الإشعارات. للتواصل أرسل ملاحظاتك عن «صورة وكلمة» عبر TestFlight من دون بيانات اعتماد أو روابط دعوة.</p>
+</article>
+<article id="th" lang="th">
+<h1>ความเป็นส่วนตัวในรูปนี้ว่าไง</h1>
+<h2>ข้อมูลใน iPhone ของคุณ</h2>
+<p>รูปโจทย์และรายการเป็นไฟล์สาธารณะที่ดาวน์โหลดได้ก่อนเริ่มโจทย์ แอปดาวน์โหลดจาก Cloudflare เฉพาะไฟล์ที่จำเป็นสำหรับการดู การแชร์ หรือเตรียมการแจ้งเตือนพร้อมรูป โดยส่งชื่อไฟล์และข้อมูลการเชื่อมต่อ เช่น ที่อยู่ IP แต่ไม่แนบข้อมูลยืนยันตัวตนสำหรับโพสต์ คำบรรยาย หรือร่าง รูปจะเก็บไว้ใช้ซ้ำในเครื่องและไม่รวมในข้อมูลสำรอง เลือก “ลบรูปโจทย์ที่ดาวน์โหลดไว้” ในการตั้งค่าเพื่อลบเฉพาะรูป โดยเก็บบันทึกและร่างไว้ รูปแนบในการแจ้งเตือนที่ตั้งเวลาไว้จะแยกกันจัดการ แอปจะดาวน์โหลดรูปอีกครั้งเมื่อจำเป็น</p>
+<p>คำบรรยายที่เก็บไว้อ่านคนเดียว ร่าง เวลาเปิดรูป ระยะเวลาก่อนบันทึก กำหนดการแจ้งเตือน รายชื่อคนที่บล็อกและโพสต์ที่ซ่อนจะเก็บไว้ใน iPhone เครื่องนี้ เราไม่ส่งคำบรรยายส่วนตัวหรือร่างไปยังเซิร์ฟเวอร์</p>
+<h2>การเผยแพร่และการอ่าน</h2>
+<p>คุณเขียนได้หลายคำบรรยายสำหรับโจทย์เดียวกัน คุณจะอ่านคำตอบของคนอื่นได้ตราบใดที่ยังมีโพสต์ของคุณเผยแพร่อยู่อย่างน้อยหนึ่งโพสต์ในโจทย์นั้น เซิร์ฟเวอร์ตรวจสอบตามวันที่และรอบ รอบเช้ากับรอบเย็นจึงแยกกัน เมื่อถอนโพสต์สุดท้ายของรอบนั้นหรือโพสต์ถูกระงับ คำตอบอื่นจะถูกซ่อนอีกครั้ง การบันทึกส่วนตัว เก็บร่าง หรือโหวตยังไม่ทำให้เห็นคำตอบอื่น</p>
+<p>เมื่อคุณเลือกเผยแพร่คำบรรยายที่เพิ่งเขียนหรือเคยบันทึกไว้ iPhone จะตรวจสอบก่อนส่ง หากใช้ AI ในเครื่องได้ ระบบจะตรวจหาข้อมูลส่วนบุคคล การดูหมิ่น การเลือกปฏิบัติ คำขู่ เนื้อหาทางเพศที่โจ่งแจ้ง และโฆษณา เราไม่ส่งข้อความออกไปเพื่อตรวจสอบ ไม่บันทึกผล และไม่ให้ AI ตรวจระหว่างพิมพ์หรือบันทึกส่วนตัว ข้อความที่ไม่ผ่านจะไม่ถูกส่ง หาก AI บนเครื่องที่รองรับตัดสินไม่ได้ คุณยังโพสต์ได้เมื่อผ่านการตรวจสอบตามปกติ</p>
+<p>เมื่อเผยแพร่ เราส่งข้อความต้นฉบับ วันที่และรอบของโจทย์ รวมถึงรหัสสำหรับถอนโพสต์ไปยังเซิร์ฟเวอร์ คุณเลือกผู้อ่านเป็นรายคนไม่ได้ ชื่อจะไม่แสดงในตอนแรก และคนอื่นจะไม่เห็นเวลาที่คุณใช้ก่อนบันทึก โพสต์ของคุณใช้รหัสผู้เขียนที่สุ่มขึ้นมาร่วมกันเพื่อให้บล็อกได้ โปรดอย่าเขียนข้อมูลส่วนบุคคล</p>
+<p>เมื่อโพสต์หรือโหวตครั้งแรก iPhone จะเก็บข้อมูลยืนยันตัวตนที่สุ่มขึ้นมา ก่อนหน้านั้นจะใช้ข้อมูลชั่วคราวเพื่อดูตัวเลือกประจำสัปดาห์ การอ่าน การแสดงความรู้สึก และการรายงานจะใช้ข้อมูลยืนยันตัวตนเดียวกับที่ใช้เผยแพร่ Cloudflare ประมวลผลและจัดเก็บโพสต์ ข้อมูลโจทย์ เวลาโพสต์ การแสดงความรู้สึก เหตุผลที่รายงาน รหัสต่าง ๆ และค่าแฮชของข้อมูลยืนยันตัวตน ข้อมูลการเชื่อมต่อ เช่น ที่อยู่ IP ยังใช้จำกัดการใช้งานที่ไม่เหมาะสม เราไม่ใช้ข้อมูลเหล่านี้เพื่อโฆษณา ติดตามพฤติกรรม หรือฝึก AI</p>
+<h2>ธงในโพสต์</h2>
+<p>ตัวเลือกนี้ปิดอยู่ทุกครั้งที่เริ่มโพสต์ หากเปิดแล้วเผยแพร่ เราจะเก็บรหัสสองตัวอักษรไว้กับโพสต์ รหัสนี้ระบุประเทศหรือภูมิภาคที่ Cloudflare ประเมินจากที่อยู่ IP ขณะโพสต์ เฉพาะคนที่อ่านโพสต์ได้เท่านั้นที่จะเห็นธงและชื่อประเทศหรือภูมิภาค ธงไม่ได้บอกสัญชาติ การใช้ VPN อาจทำให้ผลต่างจากสถานที่จริง หากระบุไม่ได้ เราจะเผยแพร่โดยไม่มีธง เราไม่ใช้ GPS ไม่เก็บที่อยู่ IP หรือชื่อเมืองไว้กับโพสต์ และไม่ใช้ธงเลือกภาษาสำหรับแปล</p>
+<p>เราจะไม่เพิ่มธงย้อนหลังให้โพสต์เก่าหรือโพสต์ที่ปิดตัวเลือกนี้ หากต้องการลบเฉพาะรหัสโดยเก็บโพสต์และการแสดงความรู้สึกไว้ ให้เลือก “เอาธงออก” ในเมนู “…” ของโพสต์คุณ การถอนหรือลบโพสต์จะลบรหัสนี้ด้วย</p>
+<h2>การแสดงความรู้สึก ผลงานที่เลือก และการโหวต</h2>
+<p>คุณกลับไปอ่านโพสต์ที่เคยกดหัวเราะได้ขณะที่ทั้งคุณและผู้เขียนยังมีโพสต์เผยแพร่อยู่ในโจทย์นั้น ผู้เขียนเห็นว่ามีคนกดครั้งแรกและเห็นจำนวนทั้งหมด แต่ไม่เห็นชื่อ การกดให้ตัวอย่างและสถานะอ่านแล้วเก็บไว้ในเครื่อง คุณเลือกโพสต์ได้สูงสุดสามโพสต์และใส่ชื่อที่จะแสดงหรือเว้นว่างไว้ เราเก็บรายการและชื่อไว้บนเซิร์ฟเวอร์ เฉพาะผู้อ่านแต่ละโพสต์เท่านั้นที่เห็น หากยกเลิกการเลือกทั้งหมดแล้วลบรายการและชื่อ โพสต์จะยังคงเผยแพร่อยู่</p>
+<p>คุณดูตัวอย่างรูปสำหรับสุดสัปดาห์ได้ตอนโหวต เมื่อถึงเวลาเปิดโจทย์จึงเขียนคำตอบและแชร์ได้ เราเก็บสัปดาห์ รูปที่เลือก และรหัสผู้โหวต แสดงเฉพาะยอดรวม การโหวตในสัปดาห์ถัดไปจะแทนที่ตัวเลือกเดิม</p>
+<h2>การแปลและการแชร์</h2>
+<p>iPhone ของผู้อ่านตรวจหาภาษาและแปลในเครื่องโดยไม่ส่งข้อความไปยังบริการแปลหรือแก้ไขต้นฉบับ คุณเลือกดาวน์โหลดภาษาจาก Apple ได้ iPhone สร้างรูปสำหรับแชร์ คุณแชร์รูปพร้อมลิงก์โจทย์ เพิ่มคำบรรยายและแฮชแท็ก หรือแชร์ตัวอย่างที่ระบุว่าเป็นตัวอย่างได้ ลิงก์ไม่มีคำบรรยายหรือข้อมูลผู้เขียน การแชร์ไม่เปลี่ยนสิทธิ์การอ่านในแอป บริการอื่นมีเงื่อนไขของตนเองและอาจเก็บสำเนาไว้</p>
+<h2>การรายงานและการลบ</h2>
+<p>คุณซ่อน บล็อก หรือรายงานได้จากเมนู “…” โปรดอ่านต้นฉบับก่อนรายงาน เราจะซ่อนโพสต์เพื่อตรวจสอบพร้อมชื่อที่แสดง เมื่อเปิดให้เห็นอีกครั้ง ชื่อและการเลือกผลงานจะไม่คืนค่าอัตโนมัติ เราอาจจำกัดการใช้งาน หากผู้รายงานลบข้อมูลของตน เราจะลบรายงานและเก็บเฉพาะรหัสโพสต์ที่รอตรวจสอบไว้จนตรวจเสร็จหรือมีการถอนโพสต์</p>
+<p>เราเก็บโพสต์จนกว่าคุณจะถอนหรือลบ เมื่อถอนโพสต์ เราลบโพสต์ การแสดงความรู้สึกและรายงานที่เกี่ยวข้องจากเซิร์ฟเวอร์ คำบรรยายที่บันทึกไว้ยังอยู่ใน iPhone การลบโพสต์ การแสดงความรู้สึก และคะแนนโหวตในการตั้งค่าจะลบผลงานที่เลือก ชื่อที่แสดง รายงานที่คุณส่ง รายการบล็อกและรายการที่ซ่อนด้วย เพื่อป้องกันคำขอที่มาช้าทำให้โพสต์ซ้ำ รหัสยกเลิกจะมีผล 24 ชั่วโมงและถูกลบเมื่อมีการถอนหรือลบครั้งถัดไปหลังหมดอายุ สำเนาอาจเหลืออยู่ชั่วคราวในข้อมูลกู้คืนหรือบนหน้าจออื่น</p>
+<p>กลุ่มเดิม ชื่อเล่น ข้อความ และการแสดงความรู้สึกแยกจากโพสต์ทั่วไป สมาชิกกลุ่มยังเห็นได้และจะไม่มีการเผยแพร่อัตโนมัติ การลบข้อมูลกลุ่มจะทำให้คุณออกจากทุกกลุ่มและลบข้อความกับการแสดงความรู้สึกของคุณ กลุ่มที่คุณสร้างจะปิดและโพสต์ของสมาชิกทุกคนจะถูกลบ</p>
+<p>การลบแอปไม่ลบข้อมูลบนเซิร์ฟเวอร์ โปรดลบข้อมูลในการตั้งค่าก่อนลบแอปหรือส่งต่อ iPhone การลบข้อมูลทั้งหมดจะลบคำบรรยายและร่างในเครื่องด้วยและหยุดการแจ้งเตือน ติดต่อเราผ่านคำติชมเวอร์ชันเบต้าของรูปนี้ว่าไงใน TestFlight โดยไม่แนบข้อมูลยืนยันตัวตนหรือลิงก์เชิญ</p>
+</article>
+<article id="vi" lang="vi">
+<h1>Quyền riêng tư trong Ảnh nói gì?</h1>
+<h2>Trên iPhone của bạn</h2>
+<p>Ảnh chủ đề và danh sách ảnh là các tệp công khai có thể tải trước khi bắt đầu mỗi lượt. Để xem, chia sẻ hoặc chuẩn bị thông báo kèm ảnh, ứng dụng chỉ tải các tệp cần thiết từ Cloudflare. Yêu cầu tải gửi tên tệp và thông tin kết nối như địa chỉ IP, không kèm thông tin xác thực dùng để đăng bài, chú thích hay bản nháp. Ảnh được lưu trên thiết bị để dùng lại và không nằm trong bản sao lưu. Trong cài đặt, chọn “Xóa ảnh chủ đề đã tải về” để giữ lại bài đã lưu và bản nháp. Tệp đính kèm của thông báo đã lên lịch được quản lý riêng. Ảnh sẽ được tải lại khi cần.</p>
+<p>Chú thích riêng tư, bản nháp, thời điểm mở ảnh, thời gian từ khi mở đến khi lưu, lịch thông báo, danh sách người bị chặn và các bài bị ẩn đều được lưu trên iPhone này. Chúng tôi không gửi chú thích riêng tư hay bản nháp đến máy chủ.</p>
+<h2>Đăng và đọc bài</h2>
+<p>Bạn có thể viết nhiều chú thích cho cùng một ảnh. Bạn chỉ đọc được bài của người khác khi ít nhất một chú thích của bạn cho ảnh đó vẫn đang hiển thị. Máy chủ kiểm tra theo ngày và buổi, nên lượt sáng và lượt chiều được tính riêng. Khi bài cuối cùng của bạn bị gỡ hoặc tạm ẩn, các bài khác sẽ bị ẩn trở lại. Lưu riêng, viết nháp hoặc bình chọn không cho phép bạn đọc bài của người khác.</p>
+<p>Khi bạn chọn đăng chú thích mới viết hoặc đã lưu, iPhone sẽ kiểm tra trước khi gửi. Nếu có thể dùng AI trên thiết bị, ứng dụng sẽ kiểm tra thông tin cá nhân, lời xúc phạm, phân biệt đối xử, đe dọa, nội dung tình dục rõ ràng và quảng cáo. Chúng tôi không gửi văn bản ra ngoài để kiểm tra hay lưu kết quả. AI không đọc chú thích khi bạn nhập hoặc lưu riêng. Chú thích bị chặn sẽ không được gửi. Trên iPhone được hỗ trợ, nếu AI không đưa ra kết luận, bạn vẫn có thể đăng khi vượt qua các bước kiểm tra thông thường.</p>
+<p>Khi bạn đăng bài, ứng dụng gửi chú thích gốc, ngày, buổi và mã dùng để gỡ bài. Bạn không thể chọn từng người đọc. Ban đầu, tên của bạn được ẩn. Người khác không thấy thời gian bạn đã dành để viết. Các bài của bạn dùng chung một mã tác giả ngẫu nhiên để người đọc có thể chặn. Vui lòng tránh viết thông tin cá nhân.</p>
+<p>Lần đầu bạn đăng bài hoặc bình chọn, ứng dụng lưu thông tin xác thực được tạo ngẫu nhiên trên iPhone. Trước đó, ứng dụng dùng thông tin tạm thời để tải các lựa chọn trong tuần. Việc đọc bài, bày tỏ cảm xúc và báo cáo dùng cùng thông tin xác thực với lúc đăng. Cloudflare xử lý và lưu bài viết, thông tin về lượt ảnh, thời điểm đăng, cảm xúc, lý do báo cáo, các mã định danh và giá trị băm của thông tin xác thực. Dữ liệu kết nối như địa chỉ IP cũng được dùng để hạn chế hành vi lạm dụng. Chúng tôi không dùng dữ liệu này để quảng cáo, theo dõi hành vi hay huấn luyện AI.</p>
+<h2>Cờ trên bài đăng</h2>
+<p>Tùy chọn này luôn tắt khi bạn bắt đầu đăng bài. Nếu bạn bật rồi đăng, chúng tôi lưu cùng bài một mã gồm hai chữ cái chỉ quốc gia hoặc vùng lãnh thổ mà Cloudflare ước tính từ địa chỉ IP lúc đăng. Chỉ người đọc được bài mới thấy cờ và tên quốc gia hoặc vùng lãnh thổ. Cờ không cho biết quốc tịch. VPN có thể làm kết quả khác với vị trí thực tế. Nếu không xác định được, bài vẫn được đăng mà không có cờ. Chúng tôi không dùng GPS, không lưu địa chỉ IP hay thành phố cùng bài và không dùng cờ để chọn ngôn ngữ dịch.</p>
+<p>Chúng tôi không thêm cờ vào các bài cũ hoặc bài đăng khi tùy chọn này tắt. Trong trình đơn “…” của bài, chọn “Gỡ cờ” để xóa mã và giữ lại bài cùng các cảm xúc. Gỡ hoặc xóa bài cũng xóa mã này.</p>
+<h2>Cảm xúc, bài nổi bật và bình chọn</h2>
+<p>Bạn có thể đọc lại các bài đã nhấn “Cười” khi cả bạn và tác giả vẫn có bài đăng cho cùng ảnh đó. Tác giả biết khi bài viết nhận lượt “Cười” đầu tiên và thấy tổng số lượt “Cười” nhưng không thấy tên người nhấn. Cảm xúc với ví dụ và dấu đã đọc được lưu trên thiết bị. Bạn có thể chọn tối đa ba bài nổi bật và nhập tên hiển thị nếu muốn. Chúng tôi lưu lựa chọn và tên trên máy chủ. Chỉ người đọc được từng bài mới thấy chúng. Bỏ chọn tất cả rồi xóa lựa chọn và tên để giữ nguyên các bài đã đăng.</p>
+<p>Khi bình chọn, bạn có thể xem trước các ảnh cuối tuần. Bạn có thể viết chú thích và chia sẻ khi ảnh được mở. Chúng tôi lưu tuần, ảnh bạn chọn và mã người bình chọn, chỉ hiển thị tổng số phiếu. Phiếu của tuần sau thay thế phiếu trước đó.</p>
+<h2>Dịch và chia sẻ</h2>
+<p>iPhone của người đọc nhận diện ngôn ngữ và dịch ngay trên thiết bị, không gửi văn bản đến dịch vụ dịch thuật hay sửa bản gốc. Bạn có thể chọn tải ngôn ngữ từ Apple. iPhone tạo ảnh để chia sẻ. Bạn có thể gửi ảnh kèm liên kết đến lượt ảnh, thêm chú thích và thẻ bắt đầu bằng dấu # hoặc chia sẻ ví dụ có ghi rõ là ví dụ. Liên kết không chứa chú thích hoặc thông tin tác giả. Việc chia sẻ không thay đổi quyền đọc trong ứng dụng. Các dịch vụ khác có điều khoản riêng và có thể lưu bản sao.</p>
+<h2>Báo cáo và xóa dữ liệu</h2>
+<p>Trong trình đơn “…”, bạn có thể ẩn bài, chặn hoặc báo cáo. Hãy đọc bản gốc trước khi báo cáo. Chúng tôi ẩn bài để xem xét cùng tên hiển thị. Nếu bài được khôi phục, tên và vị trí trong danh sách nổi bật không tự khôi phục. Chúng tôi có thể hạn chế quyền sử dụng. Khi người báo cáo xóa dữ liệu, chúng tôi xóa báo cáo và chỉ giữ mã bài đang chờ xem xét cho đến khi xử lý xong hoặc bài bị gỡ.</p>
+<p>Chúng tôi giữ bài cho đến khi bạn gỡ hoặc xóa. Khi gỡ, bài, cảm xúc và báo cáo liên quan bị xóa khỏi máy chủ. Chú thích đã lưu vẫn còn trên iPhone. Khi bạn xóa bài, cảm xúc và phiếu bình chọn trong cài đặt, chúng tôi cũng xóa danh sách nổi bật, tên hiển thị, báo cáo của bạn và danh sách đã chặn hoặc ẩn. Để tránh đăng lại do yêu cầu đến muộn, mã hủy có hiệu lực 24 giờ và bị xóa ở lần gỡ hoặc xóa tiếp theo sau khi hết hạn. Bản sao có thể tạm thời còn trong dữ liệu khôi phục hoặc trên màn hình khác.</p>
+<p>Nhóm cũ, biệt danh, bài và cảm xúc trong nhóm được lưu riêng. Thành viên có thể xem và nội dung không tự chuyển thành bài công khai. Xóa dữ liệu nhóm sẽ khiến bạn rời tất cả các nhóm, xóa bài và cảm xúc của bạn. Nhóm do bạn tạo sẽ đóng và bài của mọi thành viên sẽ bị xóa.</p>
+<p>Gỡ ứng dụng không xóa dữ liệu trên máy chủ. Hãy xóa trong cài đặt trước khi gỡ ứng dụng hoặc giao iPhone cho người khác. Xóa tất cả dữ liệu cũng xóa chú thích và bản nháp trên thiết bị và dừng thông báo. Để liên hệ, hãy gửi phản hồi về Ảnh nói gì? qua TestFlight. Vui lòng không gửi kèm thông tin xác thực hay liên kết mời.</p>
 </article>
 </main></body></html>

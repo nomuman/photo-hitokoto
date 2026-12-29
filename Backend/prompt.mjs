@@ -1,4 +1,6 @@
 const text = {
+  th: ['รูปนี้ว่าไง', 'รูปนี้คุณจะเขียนว่าอะไรดี', 'เปิดรูปในแอปบน iPhone', 'เก็บคำบรรยายไว้อ่านคนเดียวได้ คุณจะอ่านโพสต์อื่นในโจทย์เดียวกันได้ตราบใดที่ยังเผยแพร่คำบรรยายของคุณในโจทย์นั้นอยู่', 'ไม่มีแอปใช่ไหม ลองดูรูปที่ได้รับแล้วส่งคำบรรยายกลับไปหาเพื่อนสิ'],
+  vi: ['Ảnh nói gì?', 'Bạn sẽ viết gì cho ảnh này?', 'Mở ảnh trong ứng dụng iPhone', 'Bạn có thể lưu chú thích riêng tư. Bạn chỉ đọc được chú thích của người khác khi vẫn còn ít nhất một chú thích của bạn được đăng cho cùng ảnh đó.', 'Chưa có ứng dụng? Xem ảnh trong tin nhắn và gửi một câu chú thích cho người đã gửi ảnh.'],
   ja: ['写真でひとこと', 'あなたなら、なんて言う？', 'iPhoneアプリでお題を開く', 'ひとことは「自分だけに保存」できます。自分のひとことを公開している間だけ、同じお題の投稿が読めます。', 'アプリがなくても、写真を送ってくれた人にメッセージでひとこと返せます。'],
   en: ['Caption This!', 'How would you caption it?', 'Open in the iPhone app', 'You can keep your caption private. To read other answers, keep yours published for this prompt.', 'No app? Look at the photo in the message and send a caption back to your friend.'],
   ko: ['사진에 한마디', '어떤 말을 붙이고 싶나요?', 'iPhone 앱에서 사진 열기', '나만 보도록 저장할 수 있어요. 같은 주제에 내 한마디를 공개하는 동안 다른 답도 읽을 수 있어요.', '앱이 없나요? 받은 사진을 보고 보내 준 사람에게 한마디로 답해 보세요.'],
@@ -13,7 +15,11 @@ const text = {
   ar: ['صورة وكلمة', 'ماذا تكتب عن هذه الصورة؟', 'افتح الصورة في تطبيق iPhone', 'يمكنك حفظ تعليقك لنفسك. تظهر التعليقات الأخرى على هذا التحدي ما دام تعليقك منشورًا.', 'ليس لديك التطبيق؟ انظر إلى الصورة في الرسالة وأجب من أرسلها إليك بجملة واحدة.']
 }
 
-function language(header) {
+export function appName(lang) {
+  return text[lang][0]
+}
+
+export function language(header) {
   let choice = header && header !== '*' ? 'en' : 'ja'
   let best = 0
   for (const entry of (header ?? '').slice(0, 512).split(',')) {

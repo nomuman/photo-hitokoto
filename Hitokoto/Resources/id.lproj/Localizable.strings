@@ -200,7 +200,6 @@
 "新着" = "Terbaru";
 "別の答え" = "Baca tulisan lain";
 "この写真で書く" = "Ikut menulis";
-"再挑戦" = "Coba lagi";
 "作例" = "Contoh";
 "作例を送る" = "Bagikan dengan contoh";
 "社長、しっぽは賛成してます。" = "Pak, ekor Bapak sudah bilang setuju.";
@@ -210,6 +209,7 @@
 "柴犬のお題で練習" = "Berlatih dengan Shiba Inu";
 "自分の答えを見る" = "Lihat jawabanku";
 "お題だけを送る" = "Bagikan foto saja";
+"#写真でひとこと #CaptionThis" = "#FotoHitokoto #CaptionThis";
 "共有文をコピー" = "Salin teks untuk dibagikan";
 "共有文をコピーしました" = "Teks disalin";
 "起動時におすすめを開く" = "Mulai dari Pilihan";
@@ -937,3 +937,9 @@
 "記者会見でマイクに囲まれる白髪の女性" = "Wanita beruban di antara mikrofon wartawan";
 "額に入った目玉焼きの絵を見るタキシードの男性" = "Pria bertuksedo memandang lukisan telur mata sapi";
 "赤いビロードの玉座に座るペンギン" = "Penguin di singgasana beludru merah";
+"この投稿に国旗を付ける" = "Tampilkan bendera di unggahan ini";
+"接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際の場所と異なることがあります。" = "Perkiraan negara atau wilayah berdasarkan koneksimu akan disimpan bersama unggahan dan ditampilkan kepada pembaca. Penggunaan VPN bisa membuat perkiraan ini keliru.";
+"投稿時の接続元（推定）　%@" = "Perkiraan lokasi koneksi saat mengunggah · %@";
+"国旗は投稿者の国籍を示すものではありません。VPNなどで実際の場所と異なることがあります。" = "Bendera tidak menunjukkan kewarganegaraan penulis. Jika penulis memakai VPN, lokasi sebenarnya bisa berbeda.";
+"国旗を外す" = "Hapus bendera";
+"国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。" = "Kamu bisa memilih untuk menampilkan bendera di tiap unggahan. Bendera menunjukkan perkiraan negara atau wilayah berdasarkan koneksimu saat mengunggah. Ketuk “…” di unggahanmu untuk menghapus benderanya saja.";
