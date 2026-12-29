@@ -2,7 +2,7 @@
 
 写真にひとこと添えて、同じお題で遊ぶ人と答えを読み合うiPhoneの大喜利アプリです。
 
-[TestFlight 0.3.0（9）](docs/testflight-9.md)では、ロゴと起動時のアニメーションを更新し、入力は朱色、選択は空色、笑顔は黄色にそろえました。保存したひとことや下書きを引き継ぐには、アプリを削除せずにTestFlightからアップデートしてください。
+[TestFlight 0.3.0（11）](docs/testflight-11.md)では、730枚のお題写真を必要なときに取得してiPhoneに保存します。初めて取得する写真には通信が必要です。ひとことや下書きを引き継ぐには、アプリを削除せずにTestFlightで「アップデート」を選んでください。
 
 | やりたいこと | 操作 |
 | --- | --- |
@@ -42,7 +42,8 @@
 画面、アクセシビリティ用の写真説明、アプリ名は日本語、英語、韓国語、簡体字中国語、繁体字中国語、スペイン語、フランス語、ドイツ語、イタリア語、ポルトガル語、アラビア語、インドネシア語に対応しています。投稿の翻訳で使える言語の組み合わせはiPhoneに依存します。
 
 - [この版のデータの扱い](Backend/public/privacy.html)・[サーバー上の説明](https://photo-hitokoto-images.nomuman625.workers.dev/privacy.html)
-- [TestFlight 0.3.0（8）の配信記録](docs/testflight-8.md)・[ビルド7の記録](docs/testflight-7.md)・[ビルド6の記録](docs/testflight-6.md)・[ビルド4の記録](docs/testflight-4.md)・[ビルド3の記録](docs/testflight-3.md)・[ビルド2の記録](docs/testflight.md)
+- [お題写真の配信と端末保存の検証（ビルド10）](docs/testflight-10.md)
+- [TestFlight 0.3.0（9）の配信記録](docs/testflight-9.md)・[ビルド8の記録](docs/testflight-8.md)・[ビルド7の記録](docs/testflight-7.md)・[ビルド6の記録](docs/testflight-6.md)・[ビルド4の記録](docs/testflight-4.md)・[ビルド3の記録](docs/testflight-3.md)・[ビルド2の記録](docs/testflight.md)
 - [追加機能の検証手順と結果](docs/participation-qa.md)
 - [画面の文言を見直した理由と点検結果](docs/ui-copy.md)
 - [バックエンドと無料枠の見積もり](Backend/README.md)
