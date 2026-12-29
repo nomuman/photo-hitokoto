@@ -231,6 +231,7 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.switches["open-reader"].firstMatch.waitForExistence(timeout: waitTime))
         button("データの削除")
         let action = app.buttons[identifier].firstMatch
+        XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: waitTime))
         if !action.isHittable { app.swipeUp() }
         tap(action)
     }

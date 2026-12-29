@@ -14,7 +14,7 @@ enum PhotoFixtures {
     }
 
     static func directory(_ test: XCTestCase) throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let root = FileManager.default.temporaryDirectory.appending(path: "Application Support " + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         test.addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         return root.appending(path: "photos")
@@ -86,9 +86,12 @@ final class PhotoTests: XCTestCase {
         XCTAssertNil(local)
         _ = try await store.photo(for: second)
         XCTAssertEqual(try Data(contentsOf: disk), data)
+        let photoDirectory = folder.path(percentEncoded: false)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: photoDirectory))
         try await store.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: photoDirectory))
         try await store.clear()
-        XCTAssertFalse(FileManager.default.fileExists(atPath: disk.path()))
+        XCTAssertNil(try? Data(contentsOf: disk))
         XCTAssertEqual(try Data(contentsOf: journal), privateData)
     }
 
@@ -114,7 +117,7 @@ final class PhotoTests: XCTestCase {
                 _ = try await store.photo(for: first)
                 XCTFail("Unexpected success")
             } catch {}
-            XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path()))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)))
         }
         let result = try await store.photo(for: first)
         XCTAssertEqual(result.picture.id, first.id)
@@ -159,7 +162,7 @@ final class PhotoTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         let wrong = try PhotoFixtures.photo(second)
         XCTAssertThrowsError(try Reminders.content(for: first, photo: wrong, temporaryFile: url))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path()))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
     }
 
     #if HITOKOTO_LOCAL_WORLD && DEBUG && targetEnvironment(simulator)

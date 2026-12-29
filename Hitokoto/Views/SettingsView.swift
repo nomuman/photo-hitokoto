@@ -66,7 +66,7 @@ struct SettingsView: View {
                         }
                         if hasLegacy { eraseButton(.legacy) }
                         Button(L("保存したお題写真を削除"), role: .destructive) { confirmPhotos = true }
-                            .disabled(reminders.busy || model.working || clearedPhotos)
+                            .disabled(model.working || clearedPhotos || (!selections.isEmpty && reminders.busy))
                             .accessibilityIdentifier("clear-photos")
                         if clearedPhotos {
                             Text(L("お題写真を削除しました。")).font(.seedFootnote)

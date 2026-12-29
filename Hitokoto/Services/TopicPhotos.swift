@@ -146,9 +146,9 @@ actor TopicPhotos {
 
     func clear() throws {
         guard loads.isEmpty, yearLoads.isEmpty else { throw Problem.busy }
-        if FileManager.default.fileExists(atPath: folder.path()) {
+        do {
             try FileManager.default.removeItem(at: folder)
-        }
+        } catch let error as CocoaError where error.code == .fileNoSuchFile {}
         catalogs.removeAll()
     }
 }
