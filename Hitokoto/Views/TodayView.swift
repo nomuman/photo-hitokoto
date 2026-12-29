@@ -11,53 +11,40 @@ struct TodayView: View {
     }
 
     private func content(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 6 : 12) {
-            PageTitle(title: L("写真でひとこと"), brand: true)
-            if model.topic.release <= model.current {
-                DateLine(topic: model.topic, now: model.current) { model.topic = $0 }
+        let available = model.topic.release <= model.current
+        return VStack(alignment: .leading, spacing: compact ? 6 : 12) {
+            HStack(spacing: 12) {
+                if available {
+                    DateLine(topic: model.topic, now: model.current) { model.topic = $0 }
+                } else {
+                    Text(Problem.future.localizedDescription)
+                    Spacer()
+                }
+                PageMenu {
+                    if available {
+                        if let latest = Topic.latest(at: model.current), latest.day != model.topic.day {
+                            Button(L("最新のお題に戻る"), systemImage: "arrow.uturn.backward") { model.topic = latest }
+                        }
+                        Button(L("今週のお題を選ぶ"), systemImage: "photo.stack") { model.page = .weekly }
+                            .accessibilityIdentifier("weekly")
+                        if model.topic != CaptionExample.topic, CaptionExample.topic.release <= model.current {
+                            Button(L("柴犬のお題で練習"), systemImage: "text.bubble") { model.receive(.prompt(CaptionExample.topic)) }
+                                .accessibilityIdentifier("practice-today")
+                        }
+                        SharePrompt(topic: model.topic)
+                    }
+                }
+            }
+            if available {
                 PlayView(topic: model.topic, compact: compact)
                     .id(model.topic)
                     .transition(reduce ? .identity : .opacity)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 16) {
-                        practice.fixedSize()
-                        Spacer(minLength: 0)
-                        weekly.fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        practice
-                        weekly
-                    }
-                }
-                .font(.seedSubheadline)
-                .foregroundStyle(Color.accentInk)
-                .padding(.top, compact ? 6 : 20)
-                if let latest = Topic.latest(at: model.current), latest.day != model.topic.day {
-                    Button(L("最新のお題に戻る")) { model.topic = latest }
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-            } else {
-                Text(Problem.future.localizedDescription)
             }
         }
         .pageScroll()
         .onChange(of: model.tab) { _, tab in
             if tab == .today { model.appeared(model.topic) }
         }
-    }
-
-    @ViewBuilder private var practice: some View {
-        if model.topic != CaptionExample.topic, CaptionExample.topic.release <= model.current {
-            Button(L("柴犬のお題で練習")) { model.receive(.prompt(CaptionExample.topic)) }
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("practice-today")
-        }
-    }
-
-    private var weekly: some View {
-        Button(L("今週のお題を選ぶ")) { model.page = .weekly }
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("weekly")
     }
 }
 
@@ -111,19 +98,6 @@ struct PlayView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("write")
             }
-            HStack(spacing: 8) {
-                Text(verbatim: "No. " + topic.cardNumber)
-                Text(L("AI生成写真"))
-                Spacer(minLength: 0)
-                if let record {
-                    Text(L("考えた時間 %@", record.seconds.thinkingTime))
-                } else {
-                    SharePrompt(topic: topic).labelStyle(.iconOnly).frame(width: 44)
-                }
-            }
-            .font(.seedFootnote).foregroundStyle(Color.softInk)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, record == nil ? 0 : 6)
             if let record {
                 Divider().padding(.top, 7)
                 if answers.count > 1 {
@@ -211,43 +185,33 @@ struct PlayView: View {
 
     private func saved(_ record: Record) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 2) {
+            HStack(spacing: 6) {
                 scope(record).fixedSize()
                 Spacer(minLength: 0)
-                share(record).fixedSize()
-                writeAgain
-                more(record)
+                actions(record)
             }
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    scope(record)
-                    Spacer()
-                    writeAgain
-                    more(record)
-                }
-                share(record)
+                scope(record)
+                HStack(spacing: 6) { actions(record) }
             }
         }
-        .padding(.vertical, compact ? 2 : 4)
+        .padding(.vertical, compact ? 2 : 9)
     }
 
-    private var writeAgain: some View {
+    @ViewBuilder private func actions(_ record: Record) -> some View {
         Button { model.compose(topic) } label: {
             Label(hasDraft ? L("下書きのつづき") : L("もうひとこと書く"), systemImage: hasDraft ? "pencil.line" : "square.and.pencil")
                 .labelStyle(.iconOnly).frame(width: 44, height: 44)
         }
         .disabled(model.working)
         .accessibilityIdentifier("write-again")
-    }
-
-    private func share(_ record: Record) -> some View {
         Button { model.share(record) } label: {
             Label(L("ひとこと付きで共有"), systemImage: "square.and.arrow.up")
-                .font(.seedSubheadline).frame(minHeight: 44)
+                .labelStyle(.iconOnly).frame(width: 44, height: 44)
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("share-record")
         .accessibilityHint(L("写真とひとことを1枚にして、共有先を選びます。"))
+        more(record)
     }
 
     private func scope(_ record: Record) -> some View {
@@ -269,6 +233,7 @@ struct PlayView: View {
 
     private func more(_ record: Record) -> some View {
         Menu {
+            Text(L("考えた時間 %@", record.seconds.thinkingTime))
             Button {
                 UIPasteboard.general.string = SocialPost.body(for: record)
                 copied = true

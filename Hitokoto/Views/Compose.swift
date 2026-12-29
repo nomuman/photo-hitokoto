@@ -110,7 +110,9 @@ struct Composer: View {
             if saved {
                 Button(L("閉じる")) { dismiss() }.buttonStyle(Press())
             } else {
-                characterCount
+                if text.clean.count >= CaptionLimit.characters - 10 || (publish && rejection != nil) {
+                    characterCount
+                }
                 if type.isAccessibilitySize {
                     audience
                     submitButton
@@ -187,7 +189,8 @@ struct Composer: View {
         Button { submit() } label: {
             if submitting && model.reviewing { Text(L("このiPhoneで確認中…")) }
             else if submitting { ProgressView().tint(Color.paper) }
-            else { Text(publish ? L("公開する") : L("自分だけに保存")).frame(minWidth: publish ? 118 : 163) }
+            else if publish { Text(L("公開する")).frame(minWidth: 118) }
+            else { Text(L("保存")).frame(minWidth: 118).accessibilityLabel(L("自分だけに保存")) }
         }
         .disabled(disabled)
         .buttonStyle(Press())

@@ -39,35 +39,32 @@ struct HistoryView: View {
         let unread = model.unreadLaughs
         NavigationStack(path: $path) {
             LazyVStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text(L("お題一覧"))
-                        .font(.seedTitle).tracking(-0.6)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    if !model.journal.published.isEmpty || model.journal.weeklyTopic != nil {
-                        PageMenu(hasUnread: !unread.isEmpty) {
-                            if let topic = model.journal.weeklyTopic, topic.release <= model.current {
-                                Button(L("選んだお題") + " · " + topic.title, systemImage: "photo.stack") { model.showWorld(topic) }
-                                    .accessibilityIdentifier("selected-prompt")
-                            }
-                            if !model.journal.published.isEmpty {
-                                Button(L("届いた笑い"), systemImage: "face.smiling") { model.showShelf(.responses) }
-                                    .accessibilityIdentifier("received")
-                                Button(L("代表作を選ぶ"), systemImage: "rectangle.stack") { model.page = .showcase }
-                                    .accessibilityIdentifier("showcase")
-                            }
+                HStack(spacing: 12) {
+                    Picker(L("お題"), selection: $mineOnly) {
+                        Text(L("すべてのお題")).tag(false)
+                        Text(L("書いたもの")).tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    PageMenu(hasUnread: !unread.isEmpty) {
+                        if let topic = model.journal.weeklyTopic, topic.release <= model.current {
+                            Button(L("選んだお題") + " · " + topic.title, systemImage: "photo.stack") { model.showWorld(topic) }
+                                .accessibilityIdentifier("selected-prompt")
                         }
-                    } else {
-                        SettingsButton()
+                        if !model.journal.published.isEmpty {
+                            Button(L("届いた笑い"), systemImage: "face.smiling") { model.showShelf(.responses) }
+                                .accessibilityIdentifier("received")
+                            Button(L("代表作を選ぶ"), systemImage: "rectangle.stack") { model.page = .showcase }
+                                .accessibilityIdentifier("showcase")
+                        }
+                        if let record = model.journal.fastest {
+                            Button(L("自己最短") + " · " + record.seconds.thinkingTime, systemImage: "stopwatch") {
+                                path.append(HistoryEntry(topic: record.topic, recordID: record.id))
+                            }
+                            .accessibilityIdentifier("fastest")
+                        }
                     }
                 }
-                .padding(.bottom, 12)
-                Picker(L("お題"), selection: $mineOnly) {
-                    Text(L("すべてのお題")).tag(false)
-                    Text(L("書いたもの")).tag(true)
-                }
-                .pickerStyle(.segmented)
-                .padding(.vertical, 8)
+                .padding(.bottom, 8)
                 if (Topic.latest(at: model.current)?.number ?? 0) > 6 || !search.isEmpty {
                     HStack {
                         Image(systemName: "magnifyingglass").foregroundStyle(Color.softInk)
@@ -100,18 +97,6 @@ struct HistoryView: View {
                     if index + 1 == items.count || items[index + 1].localDay != day {
                         Divider()
                     }
-                }
-                if search.clean.isEmpty, let record = model.journal.fastest {
-                    Button { path.append(HistoryEntry(topic: record.topic, recordID: record.id)) } label: {
-                        HStack(spacing: 6) {
-                            Text(L("自己最短"))
-                            Text(record.seconds.thinkingTime).font(.seedSubheadlineBold.monospacedDigit())
-                            Image(systemName: "chevron.forward").font(.caption)
-                        }
-                        .font(.seedSubheadline).foregroundStyle(Color.softInk)
-                        .frame(minHeight: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).accessibilityIdentifier("fastest")
                 }
             }
             .pageScroll()
@@ -185,8 +170,6 @@ private struct HistoryRow: View {
                 } else if let draft = model.journal.drafts[topic.id], !draft.clean.isEmpty {
                     Text(L("下書き")).font(.seedFootnoteBold).foregroundStyle(Color.accentInk)
                     Text(verbatim: draft).lineLimit(type.isAccessibilitySize ? nil : 1)
-                } else {
-                    Text(L("ひとことを書く")).font(.seedSubheadline).foregroundStyle(Color.softInk)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if !type.isAccessibilitySize {

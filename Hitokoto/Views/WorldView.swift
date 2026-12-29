@@ -39,15 +39,19 @@ struct WorldView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if locked != nil || timeline.filter != nil || timeline.shelf == .responses || timeline.shelf == .portfolio {
+                    if timeline.filter != nil || timeline.shelf == .responses || timeline.shelf == .portfolio {
                         PageTitle(title: title).id("top")
                     }
                     if let locked {
                         if timeline.filter != nil {
                             photo(locked)
                         } else if locked.release <= model.current {
-                            DateLine(topic: locked, now: model.current) { model.topic = $0 }
-                                .padding(.bottom, 12)
+                            HStack(spacing: 12) {
+                                DateLine(topic: locked, now: model.current) { model.topic = $0 }
+                                SettingsButton()
+                            }
+                            .id("top")
+                            .padding(.bottom, 12)
                             publishFirst(locked)
                                 .onChange(of: locked, initial: true) { _, topic in model.appeared(topic) }
                         } else {
@@ -183,14 +187,7 @@ struct WorldView: View {
         } label: {
             HStack(spacing: 12) {
                 TopicImage(topic: topic).frame(width: inJournal && !type.isAccessibilitySize ? 118 : 74)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(verbatim: title).font(inJournal ? .seedHeadline : .seedSubheadline)
-                    if inJournal {
-                        Text(L("自分だけに保存しても、作例を%ldつ読めます。", CaptionExample.allCases.count))
-                            .font(.seedFootnote).foregroundStyle(Color.softInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
+                Text(verbatim: title).font(inJournal ? .seedHeadline : .seedSubheadline)
                 Spacer()
                 Image(systemName: "chevron.forward").font(.caption)
             }.contentShape(Rectangle())
