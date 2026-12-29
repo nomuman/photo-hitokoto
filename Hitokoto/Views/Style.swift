@@ -188,6 +188,7 @@ struct NotebookTextField: View {
                     .lineLimit(nil)
                     .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Color.softInk)
+                    .layoutPriority(1)
                     .accessibilityRepresentation { EmptyView() }
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)

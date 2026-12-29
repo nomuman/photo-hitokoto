@@ -65,8 +65,13 @@ struct ShowcaseView: View {
                               selection.contains(first) else { return }
                         proxy.scrollTo("nameField")
                     }
-                    .onChange(of: editingPen) { _, active in
-                        if active && size.isAccessibilitySize { proxy.scrollTo("nameField", anchor: .top) }
+                    .onChange(of: editingPen ? size : nil) { previous, current in
+                        guard let current else { return }
+                        if current.isAccessibilitySize {
+                            proxy.scrollTo("nameField", anchor: .top)
+                        } else if previous?.isAccessibilitySize == true {
+                            proxy.scrollTo("nameField", anchor: .center)
+                        }
                     }
             }
             .navigationTitle(L("代表作を選ぶ"))
