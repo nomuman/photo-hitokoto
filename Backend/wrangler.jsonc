@@ -5,6 +5,13 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
+  "ratelimits": [
+    {
+      "name": "API_RATE_LIMITER",
+      "namespace_id": "742619035",
+      "simple": { "limit": 90, "period": 60 }
+    }
+  ],
   "durable_objects": {
     "bindings": [
       { "name": "CLUB", "class_name": "HitokotoClub" },

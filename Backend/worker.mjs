@@ -119,6 +119,12 @@ export default {
       digest((world ? 'world:' : 'device:') + auth), digest('rate:' + (request.headers.get('CF-Connecting-IP') || 'local')),
       invite ? digest('invite:' + invite) : null
     ])
+    const limit = await env.API_RATE_LIMITER.limit({ key: credential }).catch(() => null)
+    if (limit?.success === false) {
+      const response = json({ error: 'limit' }, 429)
+      response.headers.set('Retry-After', '60')
+      return response
+    }
     try {
       const { status, body } = world
         ? await env.WORLD.getByName('captions-v2').run(credential, network, input, pathname === '/v3' ? 3 : 2)

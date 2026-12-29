@@ -39,6 +39,16 @@
 
 いずれも本人による取り消しや削除は妨げない。本人の取り消しでは本文、反応、紐づく通報を削除する。端末識別子ベースの対策には限界がある。外部テストへの拡大や一般公開の前に、運営用の認証された確認経路、対応体制、連絡先、規約、いたずら通報対策を確認する。
 
+## APIの連続操作を制限する仕組み
+
+入力形式を確認した後、Durable Object（DO）を呼ぶ前に、[WorkersのRate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)で認証トークンのハッシュごとに60秒間に90回を目安に制限する。`/v2` と `/v3` は共通、限定共有の `/v1` は別に数える。共有回線を使う人をまとめて止めないため、この段階ではIPアドレスを使わない。GETの案内ページや写真リンクは対象外。
+
+上限を超えた場合はHTTP 429と `Retry-After: 60` を返す。各拠点のカウントには遅れがあるため、DO側のIP別・認証情報別・操作別の制限も維持する。標準機能の呼び出しに失敗した場合もDO側で判定する。
+
+制限で止めた分も[Workerのリクエスト数](https://developers.cloudflare.com/workers/platform/pricing/)に含まれる。下の100人・1,900操作の例では標準機能を最大1,900回呼ぶ。追加のHTTP通信やアプリの保存領域は不要。全件通過時はDOの処理量は従来と同じで、制限した操作はDO呼び出しとSQLiteの読み書きが発生しない。WorkerのCPU時間を判定込みで1回3msと仮定すると1日5.7 CPU秒。無料枠の消費を完全には防げない。
+
+2026年12月29日、本番の `388db76` に上の制限だけを適用。ローカルで本番用33件、main用35件のテストを実施し、91回目の429、別の認証情報と限定共有の独立性を確認。本番では設定と配信ファイルを照合し、案内ページ3件とv2・v3の投稿状態の照会を確認した。負荷試験と複数投稿のDB移行は本番で行っていない。
+
 ## 無料枠と規模の目安
 
 2026年12月28日に確認した [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) は1日10万リクエスト、HTTP処理あたりCPU時間は10ms。[Durable Objects Free](https://developers.cloudflare.com/durable-objects/platform/pricing/) は1日10万リクエスト、13,000 GB秒、SQLiteで500万行読み出しと10万行書き込み、保存量は合計5GB。個別の制限は[公式の上限表](https://developers.cloudflare.com/durable-objects/platform/limits/)を参照。ほかのアプリと同じアカウントの枠を使う。
