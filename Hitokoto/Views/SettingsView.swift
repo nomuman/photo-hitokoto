@@ -31,7 +31,7 @@ struct SettingsView: View {
                             get: { selections.contains(slot) },
                             set: { active in setReminder(slot, to: active) }
                         )) {
-                            Text(verbatim: DateText.japaneseClock ? slot.title + "  " + slot.time : slot.localTime)
+                            Text(verbatim: DateText.japaneseClock ? slot.time : slot.localTime)
                         }
                         .disabled(reminders.busy)
                         .accessibilityIdentifier("notify-\(slot.rawValue)")
@@ -51,7 +51,9 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    NavigationLink(L("ブロックと非表示")) { BlockedList() }
+                    if !model.journal.blocked.isEmpty || !model.journal.hidden.isEmpty {
+                        NavigationLink(L("ブロックと非表示")) { BlockedList() }
+                    }
                     NavigationLink(L("遊び方と公開範囲")) { AboutView(version: version) }
                     Link(L("プライバシー"), destination: WorldAPI.origin.appending(path: "privacy"))
                 }
@@ -148,26 +150,30 @@ extension Notebook.Erasure {
 }
 
 private struct BlockedList: View {
+    @Environment(\.dismiss) private var dismiss
     @Environment(Notebook.self) private var model
     var body: some View {
         List {
-            Section(L("ブロックした人")) {
-                if model.journal.blocked.isEmpty { Text(L("なし")).foregroundStyle(.secondary) }
-                ForEach(model.journal.blocked.keys.sorted(), id: \.self) { key in
-                    HStack {
-                        Text(verbatim: model.journal.blocked[key] ?? "")
-                        Spacer()
-                        Button(L("解除")) { model.note { $0.blocked[key] = nil } }
+            if !model.journal.blocked.isEmpty {
+                Section(L("ブロックした人")) {
+                    ForEach(model.journal.blocked.keys.sorted(), id: \.self) { key in
+                        HStack {
+                            Text(verbatim: model.journal.blocked[key] ?? "")
+                            Spacer()
+                            Button(L("解除")) { model.note { $0.blocked[key] = nil } }
+                        }
                     }
                 }
             }
-            Section {
+            if !model.journal.hidden.isEmpty {
                 Button(L("隠した投稿を再表示")) { model.note { $0.hidden.removeAll() } }
-                    .disabled(model.journal.hidden.isEmpty)
             }
         }
         .font(.seedBody)
         .navigationTitle(L("ブロックと非表示"))
+        .onChange(of: model.journal.blocked.isEmpty && model.journal.hidden.isEmpty) { _, empty in
+            if empty { dismiss() }
+        }
     }
 }
 
@@ -181,19 +187,19 @@ private struct AboutView: View {
                     .frame(minHeight: 44)
             }
             Text(L("お題")).font(.seedHeadline)
-            Text(L("写真はAIで作った%ld枚。全員に同じ写真が1日2枚届きます。", Picture.deck.count))
+            Text(L("同じお題に何度でも書けます。1件60文字まで。"))
             Text(L("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。"))
             Text(L("自分だけ")).font(.seedHeadline)
             Text(L("下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。"))
             Text(L("「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。"))
             Text(L("みんなの投稿")).font(.seedHeadline)
             Text(L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"))
-            Text(L("朝と夕方は別のお題です。下書きや「自分だけに保存」では、ほかの人の投稿は読めません。"))
+            Text(L("朝と夕方は別のお題です。下書きや「自分だけ」では、ほかの人の投稿は読めません。"))
             Text(L("自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。"))
             Text(L("「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
             Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
             Text(L("問題のある投稿は「…」から通報できます。お問い合わせはTestFlightのフィードバックから。"))
-            LabeledContent(L("写真でひとこと"), value: version).font(.seedFootnote).foregroundStyle(.secondary)
+            Text(verbatim: version).font(.seedFootnote).foregroundStyle(.secondary)
         }
         .pageScroll()
         .navigationTitle(L("遊び方と公開範囲"))

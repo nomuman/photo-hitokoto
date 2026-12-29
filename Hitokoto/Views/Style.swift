@@ -107,6 +107,7 @@ struct TopicImage: View {
                     .resizable()
                     .scaledToFit()
                     .accessibilityLabel(L(topic.picture.description))
+                    .accessibilityValue(topic.repeated ? L("再挑戦") : "")
             } else {
                 Color.secondary.opacity(0.14).aspectRatio(4/3, contentMode: .fit)
                     .overlay { Text(L("写真を読み込めません")) }

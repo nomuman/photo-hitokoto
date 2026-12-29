@@ -97,10 +97,6 @@ struct PlayView: View {
                 Divider()
                 saved(record)
             } else {
-                if topic.repeated {
-                    Text(L("再挑戦")).font(.seedCaptionBold).foregroundStyle(Color.softInk)
-                        .padding(.top, 10)
-                }
                 if let draft, !draft.clean.isEmpty {
                     Text(verbatim: draft).lineLimit(2).font(.seedBody).padding(.top, 12)
                 }

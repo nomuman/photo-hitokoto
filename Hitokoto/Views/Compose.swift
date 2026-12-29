@@ -123,7 +123,8 @@ struct Composer: View {
                 Button { submit() } label: {
                     if submitting && model.reviewing { Text(L("このiPhoneで確認中…")) }
                     else if submitting { ProgressView().tint(Color.paper) }
-                    else { Text(publish ? L("公開する") : L("自分だけに保存")) }
+                    else if publish { Text(L("公開する")) }
+                    else { Text(L("保存")).accessibilityLabel(L("自分だけに保存")) }
                 }
                 .disabled(disabled)
                 .buttonStyle(Press())

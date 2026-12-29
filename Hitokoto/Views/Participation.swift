@@ -53,9 +53,11 @@ struct ShowcaseView: View {
                                 .textInputAutocapitalization(.never)
                                 .frame(minHeight: 44)
                                 .accessibilityIdentifier("pen")
-                            Text(verbatim: "\(pen.clean.count) / 16")
-                                .monospacedDigit().font(.seedCaption)
-                                .foregroundStyle(pen.clean.count > 16 ? Color.accentInk : Color.softInk)
+                            if (12...16).contains(pen.clean.count) {
+                                Text(verbatim: "\(pen.clean.count) / 16")
+                                    .monospacedDigit().font(.seedCaption)
+                                    .foregroundStyle(Color.softInk)
+                            }
                         }
                         if pen.clean.count > 16 {
                             Text(L("あと%ld文字減らしてください", pen.clean.count - 16))
@@ -207,7 +209,7 @@ struct WeeklyView: View {
                 .accessibilityIdentifier("confirm-weekly")
                 Button(L("キャンセル"), role: .cancel) {}
             } message: { topic in
-                Text(verbatim: topic.title + " · No. " + topic.cardNumber)
+                Text(verbatim: topic.title)
             }
         }
     }
@@ -234,7 +236,7 @@ struct WeeklyView: View {
                     HStack {
                         Text(verbatim: topic.title)
                         Spacer(minLength: 0)
-                        if choice.mine && !ballot.voting {
+                        if choice.mine {
                             Image(systemName: "checkmark.circle.fill").accessibilityLabel(L("選んだお題"))
                         }
                         if !ballot.voting || ballot.selected != nil {
@@ -246,7 +248,6 @@ struct WeeklyView: View {
                     }
                     .font(.seedSubheadline)
                     .foregroundStyle(choice.mine ? Color.accentInk : Color.softInk)
-                    if topic.repeated { Text(L("再挑戦")).font(.seedCaption).foregroundStyle(Color.softInk) }
                     if choice.mine && choice.answered == true {
                         Label(L("答えが届きました"), systemImage: "bubble.left.fill")
                             .font(.seedFootnoteBold).foregroundStyle(Color.accentInk)
@@ -276,14 +277,9 @@ struct WeeklyView: View {
                 Spacer(minLength: 8)
                 SharePrompt(topic: topic) { sharing = $0 }
             } else {
-                HStack {
-                    Image(systemName: choice.mine ? "checkmark.circle.fill" : "clock")
-                    Text(choice.mine ? L("選んだお題") : topic.time)
-                }
-                .foregroundStyle(choice.mine ? Color.accentInk : Color.softInk)
-                .frame(minHeight: 44)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("waiting-" + topic.id)
+                Label(topic.time, systemImage: "clock")
+                    .foregroundStyle(Color.softInk)
+                    .accessibilityIdentifier("waiting-" + topic.id)
             }
         }.font(.seedSubheadline).disabled(model.working)
     }
