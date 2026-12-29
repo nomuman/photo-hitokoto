@@ -59,6 +59,13 @@
 "自己最短" = "Waktu tersingkat hingga disimpan";
 "すべてのお題" = "Semua foto";
 "書いたもの" = "Tersimpan";
+"カレンダー" = "Kalender";
+"前の月" = "Bulan sebelumnya";
+"次の月" = "Bulan berikutnya";
+"書いた日" = "Hari menulis";
+"1日書いた" = "Menulis 1 hari";
+"%ld日書いた" = "Menulis %ld hari";
+"この日のお題" = "Foto hari itu";
 "ひとこと・日付で探す" = "Cari teks atau tanggal";
 "検索を消す" = "Hapus pencarian";
 "まだありません" = "Belum ada";

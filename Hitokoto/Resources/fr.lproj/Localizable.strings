@@ -57,8 +57,15 @@
 "この投稿は公開を停止しています。" = "Cette publication est masquée pour le moment.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Impossible de confirmer la publication. Vous pouvez quand même la retirer.";
 "自己最短" = "Enregistrement le plus rapide";
-"すべてのお題" = "Toutes les photos";
+"すべてのお題" = "Toutes";
 "書いたもの" = "Enregistrées";
+"カレンダー" = "Calendrier";
+"前の月" = "Mois précédent";
+"次の月" = "Mois suivant";
+"書いた日" = "Jour avec une légende";
+"1日書いた" = "1 jour d’écriture";
+"%ld日書いた" = "%ld jours d’écriture";
+"この日のお題" = "Photos de cette date";
 "ひとこと・日付で探す" = "Chercher un texte ou une date";
 "検索を消す" = "Effacer la recherche";
 "まだありません" = "Rien pour le moment";

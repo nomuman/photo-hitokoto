@@ -59,6 +59,13 @@
 "自己最短" = "Tempo minimo per salvare";
 "すべてのお題" = "Tutte le foto";
 "書いたもの" = "Salvate";
+"カレンダー" = "Calendario";
+"前の月" = "Mese precedente";
+"次の月" = "Mese successivo";
+"書いた日" = "Giorno con didascalie";
+"1日書いた" = "Hai scritto per 1 giorno";
+"%ld日書いた" = "Hai scritto per %ld giorni";
+"この日のお題" = "Foto del giorno";
 "ひとこと・日付で探す" = "Cerca testo o data";
 "検索を消す" = "Cancella ricerca";
 "まだありません" = "Ancora niente";

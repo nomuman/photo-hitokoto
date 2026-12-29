@@ -7,9 +7,12 @@ private struct HistoryEntry: Hashable {
 }
 
 struct HistoryView: View {
+    private enum Mode { case all, saved, calendar }
+
     @Environment(Notebook.self) private var model
     @Environment(\.scenePhase) private var phase
-    @State private var mineOnly = false
+    @State private var mode = Mode.all
+    @State private var selection: Date?
     @State private var search = ""
     @FocusState private var searching: Bool
     @State private var path = [HistoryEntry]()
@@ -26,7 +29,7 @@ struct HistoryView: View {
         return (1...latest.number).reversed().compactMap { index in
             let item = Topic(day: (index - 1) / 2, slot: index % 2 == 1 ? .morning : .evening)
             let answers = grouped[item] ?? []
-            if mineOnly && answers.isEmpty { return nil }
+            if mode == .saved && answers.isEmpty { return nil }
             let matches = keyword.isEmpty ? answers : answers.filter { $0.text.localizedStandardContains(keyword) }
             if !keyword.isEmpty, matches.isEmpty,
                !(model.journal.drafts[item.id] ?? "").localizedStandardContains(keyword),
@@ -41,9 +44,10 @@ struct HistoryView: View {
         NavigationStack(path: $path) {
             LazyVStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
-                    Picker(L("お題"), selection: $mineOnly) {
-                        Text(L("すべてのお題")).tag(false)
-                        Text(L("書いたもの")).tag(true)
+                    Picker(L("お題"), selection: $mode) {
+                        Text(L("すべてのお題")).tag(Mode.all)
+                        Text(L("書いたもの")).tag(Mode.saved)
+                        Text(L("カレンダー")).tag(Mode.calendar)
                     }
                     .pickerStyle(.segmented)
                     .tint(Color.secondaryInk)
@@ -67,55 +71,10 @@ struct HistoryView: View {
                     }
                 }
                 .padding(.bottom, 8)
-                if (Topic.latest(at: model.current)?.number ?? 0) > 6 || !search.isEmpty {
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .foregroundStyle(Color.softInk)
-                            .frame(minWidth: 20)
-                            .accessibilityHidden(true)
-                        NotebookTextField(label: L("ひとこと・日付で探す"), identifier: "search", text: $search, focus: $searching, returnKey: .search)
-                            .lineLimit(1...4)
-                            .frame(minHeight: LayoutScale.control)
-                        if !search.isEmpty {
-                            Button { search = "" } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                    .frame(width: LayoutScale.control, height: LayoutScale.control)
-                            }
-                            .foregroundStyle(Color.softInk)
-                            .accessibilityLabel(L("検索を消す"))
-                        }
-                    }
-                    .frame(minHeight: LayoutScale.control)
-                    .padding(.leading, LayoutScale.fieldInset)
-                    .padding(.trailing, search.isEmpty ? LayoutScale.fieldInset : 0)
-                    .background {
-                        RoundedRectangle(cornerRadius: LayoutScale.control / 2).fill(Color.surface)
-                            .contentShape(Rectangle())
-                            .onTapGesture { searching = true }
-                    }
-                    .padding(.vertical, 4)
-                }
-                let items = topics
-                if items.isEmpty {
-                    empty
-                }
-                let year = DateText.localDay(model.current).year
-                ForEach(Array(items.enumerated()), id: \.element.topic) { index, entry in
-                    let topic = entry.topic
-                    let day = entry.localDay
-                    if index == 0 || items[index - 1].localDay != day {
-                        Text(verbatim: day.year == year ? topic.stamp : topic.fullStamp)
-                            .font(.seedTitle3).padding(.top, 24).padding(.bottom, 4)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                    NavigationLink(value: entry) {
-                        HistoryRow(topic: topic, record: entry.recordID.flatMap { model.journal.records[$0] }, hasUnread: unread.contains(topic))
-                    }.buttonStyle(.plain).accessibilityIdentifier("history-\(topic.id)")
-                    if index + 1 < items.count && items[index + 1].localDay != day {
-                        Divider().padding(.top, 8)
-                    }
+                if mode == .calendar {
+                    HistoryCalendar(selection: $selection)
+                } else {
+                    list
                 }
             }
             .pageScroll(aboveTabs: true)
@@ -145,9 +104,63 @@ struct HistoryView: View {
         .onChange(of: model.tab) { _, new in if new != .history { path = [] } }
     }
 
+    @ViewBuilder private var list: some View {
+        let unread = model.unreadLaughs
+        if (Topic.latest(at: model.current)?.number ?? 0) > 6 || !search.isEmpty {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(Color.softInk)
+                    .frame(minWidth: 20)
+                    .accessibilityHidden(true)
+                NotebookTextField(label: L("ひとこと・日付で探す"), identifier: "search", text: $search, focus: $searching, returnKey: .search)
+                    .lineLimit(1...4)
+                    .frame(minHeight: LayoutScale.control)
+                if !search.isEmpty {
+                    Button { search = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .frame(width: LayoutScale.control, height: LayoutScale.control)
+                    }
+                    .foregroundStyle(Color.softInk)
+                    .accessibilityLabel(L("検索を消す"))
+                }
+            }
+            .frame(minHeight: LayoutScale.control)
+            .padding(.leading, LayoutScale.fieldInset)
+            .padding(.trailing, search.isEmpty ? LayoutScale.fieldInset : 0)
+            .background {
+                RoundedRectangle(cornerRadius: LayoutScale.control / 2).fill(Color.surface)
+                    .contentShape(Rectangle())
+                    .onTapGesture { searching = true }
+            }
+            .padding(.vertical, 4)
+        }
+        let items = topics
+        if items.isEmpty {
+            empty
+        }
+        let year = DateText.localDay(model.current).year
+        ForEach(Array(items.enumerated()), id: \.element.topic) { index, entry in
+            let topic = entry.topic
+            let day = entry.localDay
+            if index == 0 || items[index - 1].localDay != day {
+                Text(verbatim: day.year == year ? topic.stamp : topic.fullStamp)
+                    .font(.seedTitle3).padding(.top, 24).padding(.bottom, 4)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            NavigationLink(value: entry) {
+                HistoryRow(topic: topic, record: entry.recordID.flatMap { model.journal.records[$0] }, hasUnread: unread.contains(topic))
+            }.buttonStyle(.plain).accessibilityIdentifier("history-\(topic.id)")
+            if index + 1 < items.count && items[index + 1].localDay != day {
+                Divider().padding(.top, 8)
+            }
+        }
+    }
+
     private var empty: some View {
         let hasQuery = !search.clean.isEmpty
-        let message = mineOnly ? L("まだありません") : Problem.future.localizedDescription
+        let message = mode == .saved ? L("まだありません") : Problem.future.localizedDescription
         return VStack(spacing: 16) {
             Image(systemName: hasQuery ? "magnifyingglass" : "rectangle.stack")
                 .font(.largeTitle)
@@ -158,8 +171,8 @@ struct HistoryView: View {
             if hasQuery {
                 Button(L("検索を消す")) { search = "" }
                     .buttonStyle(ActionStyle(level: .secondary))
-            } else if mineOnly {
-                Button(L("すべてのお題")) { mineOnly = false }
+            } else if mode == .saved {
+                Button(L("すべてのお題")) { mode = .all }
                     .buttonStyle(ActionStyle(level: .secondary))
             }
         }
@@ -169,12 +182,27 @@ struct HistoryView: View {
     }
 }
 
+struct CalendarLink: View {
+    @Environment(Notebook.self) private var model
+    let topic: Topic
+    let record: Record?
+
+    var body: some View {
+        NavigationLink(value: HistoryEntry(topic: topic, recordID: record?.id)) {
+            HistoryRow(topic: topic, record: record, hasUnread: model.unreadLaughs.contains(topic), inCalendar: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("calendar-entry-" + (record?.id ?? topic.id))
+    }
+}
+
 private struct HistoryRow: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dynamicTypeSize) private var type
     let topic: Topic
     let record: Record?
     let hasUnread: Bool
+    var inCalendar = false
 
     var body: some View {
         let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
@@ -218,8 +246,9 @@ private struct HistoryRow: View {
 
     private var time: some View {
         let stamp = topic.fullStamp + "  " + topic.choice
-        let unanswered = record == nil && !hasDraft
-        return Text(verbatim: topic.choice)
+        let showReleaseDate = inCalendar && record.map { DateText.localDay($0.saved) != DateText.localDay(topic.release) } == true
+        let unanswered = record == nil && !hasDraft && (!inCalendar || model.journal.answers(for: topic).isEmpty)
+        return Text(verbatim: showReleaseDate ? stamp : topic.choice)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: unanswered ? stamp + " · " + L("まだ書いていません") : stamp))
             .accessibilityAddTraits(.isStaticText)

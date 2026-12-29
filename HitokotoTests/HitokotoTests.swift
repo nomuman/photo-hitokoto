@@ -62,6 +62,71 @@ final class TopicTests: XCTestCase {
         XCTAssertEqual(DateText.localDay(newYear, timeZone: pacific).year, 2026)
     }
 
+    func testHistoryMonthCountsLocalWritingDaysAndKeepsEveryAnswer() throws {
+        let jan1 = Topic(day: 5, slot: .morning)
+        let jan2 = Topic(day: 6, slot: .morning)
+        var journal = Journal()
+        _ = try journal.save("December", for: morning, at: evening.release)
+        let first = try journal.save("Yesterday's photo", for: morning, at: jan1.release, id: "a")
+        let second = try journal.save("Another", for: morning, at: jan1.release, publish: true, id: "b")
+        let last = try journal.save("Today", for: jan1, at: jan1.other(.evening).release)
+        journal.drafts[jan2.id] = "Draft"
+        func january() -> HistoryMonth {
+            HistoryMonth(journal: journal, selection: jan1.release, now: jan2.release, timeZone: Topic.calendar.timeZone)
+        }
+        XCTAssertEqual(january().records.count, 1)
+        XCTAssertEqual(january().records[jan1.midnight], [last, second, first])
+        XCTAssertNil(january().records[jan2.midnight])
+        try journal.delete(last)
+        XCTAssertEqual(january().records[jan1.midnight]?.first, second)
+        try journal.delete(second)
+        try journal.delete(first)
+        XCTAssertTrue(january().records.isEmpty)
+        XCTAssertEqual(january().prompts, [jan1.other(.evening), jan1])
+    }
+
+    func testHistoryMonthBoundsAndReleasesAcrossNewYear() {
+        let newYear = Topic(day: 5, slot: .morning)
+        func month(_ selection: Date?, _ now: Date) -> HistoryMonth {
+            HistoryMonth(journal: Journal(), selection: selection, now: now, timeZone: Topic.calendar.timeZone)
+        }
+        let january = month(nil, newYear.release)
+        XCTAssertEqual(january.days.count, 31)
+        XCTAssertEqual(january.leadingSpaces, 4)
+        XCTAssertEqual(january.selected, newYear.midnight)
+        XCTAssertEqual(january.prompts, [newYear])
+        XCTAssertEqual(january.previous, Topic(day: 4, slot: .morning).midnight)
+        XCTAssertNil(january.next)
+        let december = month(january.previous, newYear.release)
+        XCTAssertEqual(december.next, newYear.midnight)
+        XCTAssertNil(december.previous)
+        XCTAssertEqual(december.available?.lowerBound, Topic.origin)
+        XCTAssertEqual(month(.distantPast, newYear.release).selected, Topic.origin)
+        XCTAssertEqual(month(.distantFuture, newYear.release).selected, newYear.midnight)
+        XCTAssertTrue(month(nil, newYear.release.addingTimeInterval(-1)).prompts.isEmpty)
+        XCTAssertTrue(month(nil, Topic.origin.addingTimeInterval(-1)).prompts.isEmpty)
+    }
+
+    func testHistoryMonthFollowsLocalMidnightAndDaylightSaving() throws {
+        let pacific = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let newYear = Topic(day: 5, slot: .morning)
+        var journal = Journal()
+        _ = try journal.save("December here", for: evening, at: newYear.release)
+        let local = HistoryMonth(journal: journal, selection: nil, now: newYear.release, timeZone: pacific)
+        XCTAssertEqual(local.calendar.component(.month, from: local.selected), 12)
+        XCTAssertEqual(local.records[local.selected]?.first?.topic, evening)
+        XCTAssertEqual(local.prompts, [newYear, Topic(day: 4, slot: .evening)])
+        for day in ["2027-03-14", "2027-11-07", "2028-02-29"] {
+            let current = try XCTUnwrap(Topic(dayKey: day, slot: .evening))
+            let month = HistoryMonth(journal: journal, selection: current.release,
+                                     now: current.release.addingTimeInterval(86400), timeZone: pacific)
+            let next = Topic(day: current.day + 1, slot: .morning)
+            XCTAssertEqual(month.prompts, [next, current])
+            XCTAssertEqual(month.days.count, day.hasSuffix("29") ? 29 : day.hasPrefix("2027-03") ? 31 : 30)
+            XCTAssertTrue(month.days.allSatisfy { month.calendar.startOfDay(for: $0) == $0 })
+        }
+    }
+
     func testPrivacyLinkUsesTheAppLanguageWithoutSendingItToThePhotoServer() {
         let url = PhotoClient.privacyURL
         XCTAssertEqual(url.host, PhotoClient.origin.host)
@@ -90,6 +155,8 @@ final class TopicTests: XCTestCase {
             XCTAssertEqual(info["CFBundleDisplayName"], labels["写真でひとこと"], language)
             for controls in [
                 ["お題", "みんなの投稿", "お題一覧"],
+                ["すべてのお題", "書いたもの", "カレンダー"],
+                ["前の月", "次の月"],
                 ["お題だけを送る", "ひとこと付きで共有", "作例を送る", "公開する"],
                 ["笑った", "笑った作品", "届いた笑い"],
                 ["おすすめ", "新着", "笑った作品", "代表作"],

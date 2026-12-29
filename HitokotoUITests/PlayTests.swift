@@ -330,6 +330,51 @@ final class PlayTests: XCTestCase {
         XCTAssertEqual(app.buttons["send"].label, "自分だけに保存")
     }
 
+    func testCalendarReopensEachAnswerOnItsWritingDay() {
+        open()
+        enterCaption("First answer")
+        button("send")
+        button("write-again")
+        let input = field("caption")
+        tap(input)
+        input.typeText("Second answer")
+        button("send")
+        XCTAssertTrue(app.buttons["choose-answer"].waitForExistence(timeout: waitTime))
+        tap(app.tabBars.buttons["お題一覧"])
+        tap(app.segmentedControls.buttons["カレンダー"])
+        let total = app.staticTexts["calendar-total"]
+        XCTAssertTrue(total.waitForExistence(timeout: waitTime))
+        XCTAssertEqual(total.label, "1日書いた")
+        let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'calendar-day-' AND selected == 1")).firstMatch
+        XCTAssertTrue(day.exists)
+        XCTAssertTrue((day.value as? String)?.contains("書いた日") == true)
+        let entries = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'calendar-entry-'"))
+        XCTAssertEqual(entries.count, 2)
+        XCTAssertTrue(entries.element(boundBy: 0).label.contains("Second answer"))
+        picture("Calendar-TwoAnswers")
+        tap(entries.element(boundBy: 1))
+        XCTAssertTrue(app.staticTexts["answer"].waitForExistence(timeout: waitTime))
+        XCTAssertEqual(app.staticTexts["answer"].label, "First answer")
+        tap(app.navigationBars.buttons.firstMatch)
+        XCTAssertTrue(total.waitForExistence(timeout: waitTime))
+        XCTAssertTrue(day.exists)
+        let today = day.identifier
+        let earlier = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'calendar-day-' AND enabled == 1 AND selected == 0"
+        )).firstMatch
+        if earlier.exists {
+            tap(earlier)
+            XCTAssertTrue(app.staticTexts["この日のお題"].waitForExistence(timeout: waitTime))
+            XCTAssertTrue(entries.firstMatch.exists)
+            XCTAssertFalse(entries.firstMatch.label.contains("Second answer"))
+            tap(app.buttons[today])
+            XCTAssertEqual(entries.count, 2)
+        }
+        tap(app.segmentedControls.buttons["保存済み"])
+        XCTAssertFalse(total.exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'history-' AND label CONTAINS 'Second answer'")).firstMatch.exists)
+    }
+
     func testRejectsTooLongAndSupportsClosing() {
         open()
         let draft = String(repeating: "a", count: 61)
@@ -576,6 +621,12 @@ final class PlayTests: XCTestCase {
             XCTAssertFalse(photo.label.isEmpty, language)
             XCTAssertFalse(photo.label.hasPrefix(disclosure), language)
             picture("13-" + language)
+            tap(app.tabBars.buttons[photos])
+            XCTAssertEqual(app.segmentedControls.buttons.count, 3, language)
+            tap(app.segmentedControls.buttons.element(boundBy: 2))
+            XCTAssertTrue(app.staticTexts["calendar-total"].waitForExistence(timeout: waitTime), language)
+            XCTAssertTrue(app.staticTexts["calendar-selection"].exists, language)
+            picture("Calendar-" + language)
             app.terminate()
         }
     }

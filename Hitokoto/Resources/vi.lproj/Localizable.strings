@@ -59,6 +59,13 @@
 "自己最短" = "Thời gian lưu nhanh nhất";
 "すべてのお題" = "Tất cả ảnh";
 "書いたもの" = "Đã lưu";
+"カレンダー" = "Lịch";
+"前の月" = "Tháng trước";
+"次の月" = "Tháng sau";
+"書いた日" = "Ngày đã viết";
+"1日書いた" = "Đã viết 1 ngày";
+"%ld日書いた" = "Đã viết %ld ngày";
+"この日のお題" = "Ảnh của ngày này";
 "ひとこと・日付で探す" = "Tìm theo chú thích hoặc ngày";
 "検索を消す" = "Xóa từ khóa";
 "まだありません" = "Chưa có gì";

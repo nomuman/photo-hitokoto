@@ -59,6 +59,13 @@
 "自己最短" = "Fastest time to save";
 "すべてのお題" = "All photos";
 "書いたもの" = "Saved";
+"カレンダー" = "Calendar";
+"前の月" = "Previous month";
+"次の月" = "Next month";
+"書いた日" = "Wrote a caption";
+"1日書いた" = "Wrote on 1 day";
+"%ld日書いた" = "Wrote on %ld days";
+"この日のお題" = "Photos for this day";
 "ひとこと・日付で探す" = "Search captions or dates";
 "検索を消す" = "Clear search";
 "まだありません" = "Nothing yet";
