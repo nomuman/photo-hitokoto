@@ -82,6 +82,7 @@ struct Composer: View {
                 if !text.isEmpty && !saved {
                     ToolbarItem(placement: .primaryAction) {
                         Button(L("下書きを破棄"), systemImage: "trash", role: .destructive) { confirmDiscard = true }
+                                .tint(Color.warningInk)
                             .disabled(submitting)
                     }
                 }

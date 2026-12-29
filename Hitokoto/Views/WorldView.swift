@@ -464,9 +464,9 @@ struct CaptionExamples: View {
                 } label: {
                     Label(L("SNSで共有"), systemImage: "square.and.arrow.up")
                         .labelStyle(.iconOnly)
+                        .foregroundStyle(Color.softInk)
                         .font(.seedSubheadline).frame(minWidth: 44, minHeight: 44)
                 }
-                .tint(Color.softInk)
                 .accessibilityIdentifier("share-example")
                 Spacer()
                 Button {

@@ -201,16 +201,18 @@ struct PlayView: View {
     @ViewBuilder private func actions(_ record: Record) -> some View {
         Button { model.compose(topic) } label: {
             Label(hasDraft ? L("下書きのつづき") : L("もうひとこと書く"), systemImage: hasDraft ? "pencil.line" : "square.and.pencil")
-                .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                .labelStyle(.iconOnly)
+                .foregroundStyle(Color.mainInk)
+                .frame(width: LayoutScale.control, height: LayoutScale.control)
         }
         .disabled(model.working)
-        .tint(Color.mainInk)
         .accessibilityIdentifier("write-again")
         Button { model.share(record) } label: {
             Label(L("ひとこと付きで共有"), systemImage: "square.and.arrow.up")
-                .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                .labelStyle(.iconOnly)
+                .foregroundStyle(Color.softInk)
+                .frame(width: LayoutScale.control, height: LayoutScale.control)
         }
-        .tint(Color.softInk)
         .accessibilityIdentifier("share-record")
         .accessibilityHint(L("写真とひとことを1枚にして、共有先を選びます。"))
         more(record)
@@ -249,6 +251,7 @@ struct PlayView: View {
         } label: {
             Image(systemName: copied ? "checkmark" : "ellipsis")
                 .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(Color.softInk)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .tint(Color.ink)
