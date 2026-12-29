@@ -276,14 +276,15 @@ final class PlayTests: XCTestCase {
         openErasure("clear-photos")
         let dialog = app.alerts.firstMatch
         XCTAssertTrue(dialog.waitForExistence(timeout: waitTime))
-        tap(dialog.buttons["削除する"])
-        XCTAssertTrue(app.staticTexts["photos-cleared"].waitForExistence(timeout: waitTime))
+        tap(dialog.buttons["confirm-clear-photos"].firstMatch)
+        XCTAssertTrue(app.staticTexts["photos-cleared"].firstMatch.waitForExistence(timeout: waitTime))
         app.terminate()
         open()
         verifyVisibility("自分だけ")
         XCTAssertEqual(app.staticTexts["answer"].label, caption)
         button("share-record")
-        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: waitTime))
+        XCTAssertTrue(app.otherElements["ActivityListView"].firstMatch.waitForExistence(timeout: waitTime))
+        app.terminate()
     }
 
     func testFullDeletionExplainsWhatWillBeLostAndCanBeCanceled() {
