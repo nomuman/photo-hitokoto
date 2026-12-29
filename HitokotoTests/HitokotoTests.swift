@@ -21,6 +21,18 @@ final class TopicTests: XCTestCase {
         XCTAssertEqual(Topic(day: 5, slot: .morning).picture.code, 11)
     }
 
+    func testHistoryUsesTheCalendarDayShownOnDevice() throws {
+        let tokyo = Topic.calendar.timeZone
+        let pacific = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let next = Topic(day: morning.day + 1, slot: .morning)
+        XCTAssertEqual(DateText.localDay(morning.release, timeZone: tokyo), DateText.localDay(evening.release, timeZone: tokyo))
+        XCTAssertNotEqual(DateText.localDay(morning.release, timeZone: pacific), DateText.localDay(evening.release, timeZone: pacific))
+        XCTAssertEqual(DateText.localDay(evening.release, timeZone: pacific), DateText.localDay(next.release, timeZone: pacific))
+        let newYear = Topic(day: 5, slot: .morning).release
+        XCTAssertEqual(DateText.localDay(newYear, timeZone: tokyo).year, 2027)
+        XCTAssertEqual(DateText.localDay(newYear, timeZone: pacific).year, 2026)
+    }
+
     func testLocalizedCopyCoversEveryKeyAndPhoto() throws {
         let root = try XCTUnwrap(Bundle.main.resourceURL)
         func strings(_ language: String, _ table: String) throws -> [String: String] {

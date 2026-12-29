@@ -204,7 +204,9 @@
 "「お手元の資料を」のたびに会議が止まる。" = "The meeting stalls every time someone says “give me your paw… er, page.”";
 "先方が「散歩がてら」と言ったあたりから、商談の内容がまったく頭に入ってこない。" = "The client said “let’s take a walk” and I haven’t heard a word since.";
 "このページに読める投稿はありません。" = "No posts on this page are available to you.";
-"作例のあるお題" = "Prompt with examples";
+"AI生成写真" = "AI photo";
+"柴犬のお題で練習" = "Practice with the Shiba Inu";
+"自分だけに保存しても、作例を%ldつ読めます。" = "Save privately to read %ld examples.";
 "自分の答えを見る" = "See my caption";
 "お題だけを送る" = "Share photo without caption";
 "共有文をコピー" = "Copy sharing text";
@@ -238,7 +240,7 @@
 "戻る" = "Back";
 "このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Only people with a published caption for this prompt can read yours. Your caption starts out anonymous.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "You can read other captions for a prompt only while yours is published there.";
-"公開範囲を選ぶ" = "Choose who can see it";
+"公開範囲を確認" = "Review audience";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Posting requires an iPhone that supports Apple Intelligence.";
 "住所や連絡先などの個人情報は公開できません。" = "You can’t post personal information such as addresses or contact details.";
 "宣伝や勧誘を含むひとことは公開できません。" = "You can’t post ads or solicitations.";

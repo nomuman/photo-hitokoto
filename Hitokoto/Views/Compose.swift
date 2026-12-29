@@ -34,7 +34,7 @@ struct Composer: View {
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
                     TopicImage(topic: topic)
                         .frame(maxWidth: .infinity, maxHeight: photoHeight(in: geo.size.height))
                     VStack(alignment: .leading, spacing: 5) {
@@ -52,7 +52,7 @@ struct Composer: View {
                                 rejection = nil
                                 if !saved { errorText = nil }
                             }
-                        Divider()
+                        Rectangle().fill(Color.stamp).frame(height: 2)
                     }
                     if let errorText { ErrorNote(text: errorText) }
                     if draftFailed { ErrorNote(text: L("下書きを保存できません。閉じる前に文章をコピーしてください。")) }
@@ -68,6 +68,7 @@ struct Composer: View {
                 }
             }
             .canvas()
+            .navigationTitle(topic.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -101,7 +102,7 @@ struct Composer: View {
 
     private func photoHeight(in height: CGFloat) -> CGFloat {
         if type.isAccessibilitySize { return max(48, min(260, height * 0.26)) }
-        return max(80, min(295, height * 0.47))
+        return max(80, min(295, height - 105))
     }
 
     private var actions: some View {
@@ -109,10 +110,23 @@ struct Composer: View {
             if saved {
                 Button(L("閉じる")) { dismiss() }.buttonStyle(Press())
             } else {
-                if text.clean.count >= CaptionLimit.characters - 10 || (publish && rejection != nil) {
-                    characterCount
+                characterCount
+                if type.isAccessibilitySize {
+                    audience
+                    submitButton
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) {
+                            audience.fixedSize(horizontal: true, vertical: false)
+                            Spacer(minLength: 0)
+                            submitButton.fixedSize(horizontal: true, vertical: false)
+                        }
+                        VStack(spacing: 6) {
+                            audience
+                            submitButton
+                        }
+                    }
                 }
-                audience
                 if publish, let rejection {
                     ErrorNote(text: rejection)
                 } else if publish {
@@ -120,15 +134,6 @@ struct Composer: View {
                         .font(.seedFootnote).foregroundStyle(Color.softInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Button { submit() } label: {
-                    if submitting && model.reviewing { Text(L("このiPhoneで確認中…")) }
-                    else if submitting { ProgressView().tint(Color.paper) }
-                    else if publish { Text(L("公開する")) }
-                    else { Text(L("保存")).accessibilityLabel(L("自分だけに保存")) }
-                }
-                .disabled(disabled)
-                .buttonStyle(Press())
-                .accessibilityIdentifier("send")
             }
         }
     }
@@ -156,29 +161,37 @@ struct Composer: View {
         .foregroundStyle(count > CaptionLimit.characters ? Color.accentInk : Color.softInk)
     }
 
-    @ViewBuilder private var audience: some View {
-        if type.isAccessibilitySize {
-            Menu {
-                Button(L("自分だけ")) { publish = false }
-                Button(L("同じお題の投稿者")) {
-                    focused = false
-                    publish = true
-                }
-            } label: {
+    private var audience: some View {
+        Menu {
+            Button(L("自分だけ")) { publish = false }
+            Button(L("同じお題の投稿者")) {
+                focused = false
+                publish = true
+            }
+        } label: {
+            HStack(spacing: 6) {
                 Label(publish ? L("同じお題の投稿者") : L("自分だけ"), systemImage: publish ? "person.2" : "lock")
-                    .frame(minHeight: 44)
+                Image(systemName: "chevron.down").font(.caption)
             }
-            .accessibilityIdentifier("audience")
-            .disabled(submitting)
-        } else {
-            Picker(L("公開範囲"), selection: $publish) {
-                Text(L("自分だけ")).tag(false)
-                Text(L("同じお題の投稿者")).tag(true)
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("audience")
-            .disabled(submitting)
+            .font(.seedSubheadline)
+            .foregroundStyle(Color.ink)
+            .frame(minHeight: 44)
         }
+        .accessibilityLabel(L("公開範囲"))
+        .accessibilityValue(publish ? L("同じお題の投稿者") : L("自分だけ"))
+        .accessibilityIdentifier("audience")
+        .disabled(submitting)
+    }
+
+    private var submitButton: some View {
+        Button { submit() } label: {
+            if submitting && model.reviewing { Text(L("このiPhoneで確認中…")) }
+            else if submitting { ProgressView().tint(Color.paper) }
+            else { Text(publish ? L("公開する") : L("自分だけに保存")).frame(minWidth: publish ? 118 : 163) }
+        }
+        .disabled(disabled)
+        .buttonStyle(Press())
+        .accessibilityIdentifier("send")
     }
 
     private func saveDraft() {

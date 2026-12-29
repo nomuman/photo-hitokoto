@@ -10,6 +10,12 @@ enum DateText {
         Bundle.main.preferredLocalizations.first == "ja" && TimeZone.current.identifier == "Asia/Tokyo"
     }
 
+    static func localDay(_ date: Date, timeZone: TimeZone = .autoupdatingCurrent) -> DateComponents {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.dateComponents([.year, .month, .day], from: date)
+    }
+
     static func date(_ date: Date, includeYear: Bool) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")

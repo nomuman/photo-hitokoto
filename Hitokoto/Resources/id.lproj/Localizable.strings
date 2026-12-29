@@ -204,7 +204,9 @@
 "「お手元の資料を」のたびに会議が止まる。" = "Rapat terhenti setiap ada yang bilang, “Berkas di tangan Anda…”";
 "先方が「散歩がてら」と言ったあたりから、商談の内容がまったく頭に入ってこない。" = "Sejak klien bilang “sekalian jalan-jalan”, tak satu pun kata tentang bisnis masuk ke kepala.";
 "このページに読める投稿はありません。" = "Tidak ada kiriman yang bisa kamu baca di halaman ini.";
-"作例のあるお題" = "Foto dengan contoh";
+"AI生成写真" = "Foto buatan AI";
+"柴犬のお題で練習" = "Berlatih dengan Shiba Inu";
+"自分だけに保存しても、作例を%ldつ読めます。" = "Baca %ld contoh meski hanya disimpan untuk diri sendiri.";
 "自分の答えを見る" = "Lihat jawabanku";
 "お題だけを送る" = "Bagikan foto saja";
 "共有文をコピー" = "Salin teks untuk dibagikan";
@@ -238,7 +240,7 @@
 "戻る" = "Kembali";
 "このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Hanya orang yang juga memublikasikan tulisan untuk foto ini yang bisa membacanya. Awalnya namamu tidak ditampilkan.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Kamu hanya bisa membaca tulisan lain di foto yang sama selama tulisanmu masih dipublikasikan.";
-"公開範囲を選ぶ" = "Pilih siapa yang bisa melihat";
+"公開範囲を確認" = "Periksa siapa yang bisa membaca";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Untuk memublikasikan tulisan, kamu perlu iPhone yang mendukung Apple Intelligence.";
 "住所や連絡先などの個人情報は公開できません。" = "Kamu tidak bisa memublikasikan data pribadi seperti alamat atau informasi kontak.";
 "宣伝や勧誘を含むひとことは公開できません。" = "Tulisan berisi iklan atau ajakan promosi tidak bisa dipublikasikan.";

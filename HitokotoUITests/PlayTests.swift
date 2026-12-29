@@ -41,6 +41,11 @@ final class PlayTests: XCTestCase {
 
     private func button(_ label: String) { tap(app.buttons[label].firstMatch) }
 
+    private func selectAudience(_ label: String) {
+        button("audience")
+        button(label)
+    }
+
     private func verifyVisibility(_ text: String) {
         let control = app.buttons["visibility"]
         let ready = XCTNSPredicateExpectation(
@@ -87,31 +92,44 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(app.buttons["see-world"].exists)
         XCTAssertFalse(app.staticTexts["公開すると、このお題の投稿が読めます"].exists)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '次のお題は'")).firstMatch.exists)
-        XCTAssertFalse(app.staticTexts["写真でひとこと"].exists)
-        XCTAssertEqual(app.buttons["slot-9"].frame.midY, app.buttons["page-menu"].frame.midY, accuracy: 2)
-        XCTAssertFalse(app.buttons["週末のお題と投票"].exists)
-        XCTAssertFalse(app.buttons["作例のあるお題"].exists)
+        XCTAssertTrue(app.staticTexts["写真でひとこと"].exists)
+        XCTAssertTrue(app.buttons["weekly"].exists)
+        if !app.buttons["photo-0.18"].exists {
+            XCTAssertEqual(app.buttons["practice-today"].label, "柴犬のお題で練習")
+        }
+        let photo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'photo-'")).firstMatch
+        XCTAssertGreaterThan(photo.frame.width, app.frame.width - 4)
+        XCTAssertTrue(app.staticTexts["AIで作った写真"].exists)
         picture("01-Home")
-        enterCaption("片方は南極です。")
+        let caption = "前髪だけは守りたい。"
+        enterCaption(caption)
         XCTAssertFalse(app.staticTexts["閉じても下書きが残ります"].exists)
         picture("02-Compose")
         button("send")
         XCTAssertTrue(app.staticTexts["answer"].waitForExistence(timeout: waitTime))
-        XCTAssertEqual(app.staticTexts["answer"].label, "片方は南極です。")
+        XCTAssertEqual(app.staticTexts["answer"].label, caption)
         verifyVisibility("自分だけ")
         XCTAssertFalse(app.buttons["see-world"].exists)
         XCTAssertFalse(app.buttons["world-visibility"].exists)
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'AIで作った写真'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["AIで作った写真"].exists)
+        XCTAssertLessThan(app.buttons["share-record"].frame.width, app.frame.width * 0.8)
         picture("03-Saved")
+        tap(app.tabBars.buttons["みんなの投稿"])
+        XCTAssertTrue(app.staticTexts["locked-answer"].waitForExistence(timeout: waitTime))
+        XCTAssertEqual(app.staticTexts["locked-answer"].label, caption)
+        XCTAssertTrue(field("world-locked").exists)
+        if !app.buttons["photo-0.18"].exists {
+            XCTAssertTrue(app.buttons["practice"].label.contains("作例を3つ"))
+        }
+        picture("05-Locked")
         app.terminate()
         open()
-        XCTAssertEqual(app.staticTexts["answer"].label, "片方は南極です。")
+        XCTAssertEqual(app.staticTexts["answer"].label, caption)
         tap(app.tabBars.buttons["お題一覧"])
         XCTAssertTrue(app.segmentedControls.buttons["保存済み"].waitForExistence(timeout: waitTime))
-        XCTAssertFalse(app.staticTexts["お題一覧"].exists)
+        XCTAssertTrue(app.staticTexts["お題一覧"].exists)
         picture("04-History")
-        button("page-menu")
-        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS '保存までの最短時間'")).firstMatch)
+        button("fastest")
         XCTAssertTrue(app.staticTexts["answer"].waitForExistence(timeout: waitTime))
         deleteAnswer(attachment: "Copy-DeletePrivate", published: false)
         app.terminate()
@@ -123,7 +141,7 @@ final class PlayTests: XCTestCase {
     func testDraftSurvivesRelaunchAndDefaultsToPrivate() {
         open()
         enterCaption("Tomorrow")
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         XCTAssertEqual(app.buttons["send"].label, "公開する")
         button("閉じる")
         XCTAssertTrue(app.staticTexts["Tomorrow"].waitForExistence(timeout: waitTime))
@@ -164,6 +182,8 @@ final class PlayTests: XCTestCase {
         )).firstMatch
         XCTAssertTrue(unanswered.exists)
         XCTAssertFalse(unanswered.label.contains("No. "))
+        XCTAssertTrue(unanswered.label.contains("ひとことを書く"))
+        XCTAssertTrue(draft.label.contains("Tomorrow"))
         picture("Copy-Draft")
         tap(app.segmentedControls.buttons["保存済み"])
         XCTAssertTrue(app.staticTexts["まだありません"].waitForExistence(timeout: waitTime))
@@ -186,7 +206,7 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(excess.waitForExistence(timeout: waitTime))
         XCTAssertEqual(excess.label, "あと1文字減らしてください")
         XCTAssertTrue(excess.isHittable)
-        XCTAssertLessThanOrEqual(excess.frame.maxY, app.segmentedControls["audience"].frame.minY)
+        XCTAssertLessThanOrEqual(excess.frame.maxY, app.buttons["audience"].frame.minY)
         picture("Copy-Limit")
         button("閉じる")
         button("write")
@@ -206,8 +226,7 @@ final class PlayTests: XCTestCase {
     }
 
     private func openErasure(_ identifier: String) {
-        button("page-menu")
-        button("設定")
+        button("settings")
         XCTAssertTrue(app.switches["open-reader"].firstMatch.waitForExistence(timeout: waitTime))
         button("データの削除")
         let action = app.buttons[identifier].firstMatch
@@ -218,8 +237,7 @@ final class PlayTests: XCTestCase {
     func testLocalExamplesCanBeComparedWithoutUnlockingWorld() throws {
         open()
         if !app.buttons["photo-0.18"].exists {
-            button("page-menu")
-            button("作例のあるお題")
+            button("practice-today")
         }
         XCTAssertTrue(app.buttons["photo-0.18"].waitForExistence(timeout: waitTime))
         XCTAssertFalse(app.buttons["practice-read"].exists)
@@ -265,8 +283,7 @@ final class PlayTests: XCTestCase {
 
     func testAboutExplainsTimingAndHowToContactUs() {
         open()
-        button("page-menu")
-        button("設定")
+        button("settings")
         button("遊び方と公開範囲")
         let timing = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "お題を初めて開いてから保存するまで")).firstMatch
         XCTAssertTrue(timing.waitForExistence(timeout: waitTime))
@@ -295,8 +312,7 @@ final class PlayTests: XCTestCase {
         button("拡大")
         button("縮小")
         button("閉じる")
-        button("page-menu")
-        button("設定")
+        button("settings")
         XCTAssertTrue(app.switches["notify-9"].firstMatch.waitForExistence(timeout: waitTime))
         XCTAssertFalse(app.staticTexts["notification-status"].exists)
         XCTAssertFalse(app.buttons["retry-notifications"].exists)
@@ -323,8 +339,7 @@ final class PlayTests: XCTestCase {
         tap(input)
         input.typeText("Tomorrow")
         XCTAssertFalse(app.staticTexts["閉じても下書きが残ります"].exists)
-        button("audience")
-        button("同じお題の投稿者")
+        selectAudience("同じお題の投稿者")
         XCTAssertEqual(app.buttons["send"].label, "公開する")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: waitTime))
         XCTAssertTrue(input.isHittable)
@@ -379,14 +394,14 @@ final class PlayTests: XCTestCase {
             ("ar", "ar_EG", "صورة وكلمة", "اكتب تعليقًا", "صورة مولّدة بالذكاء الاصطناعي", "المنشورات", "كل الصور")
         ] {
             open(language, locale: locale)
-            XCTAssertFalse(app.staticTexts[title].exists, language)
-            XCTAssertTrue(app.buttons["page-menu"].isHittable, language)
+            XCTAssertTrue(app.staticTexts[title].exists, language)
+            XCTAssertTrue(app.buttons["settings"].isHittable, language)
             XCTAssertTrue(app.buttons["slot-9"].isHittable, language)
             XCTAssertEqual(app.buttons["write"].label, action)
             XCTAssertTrue(app.tabBars.buttons[posts].exists, language)
             XCTAssertTrue(app.tabBars.buttons[photos].exists, language)
             let photo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'photo-'")).firstMatch
-            XCTAssertFalse(app.staticTexts[disclosure].exists, language)
+            XCTAssertTrue(app.staticTexts[disclosure].exists, language)
             XCTAssertFalse(photo.label.isEmpty, language)
             XCTAssertFalse(photo.label.hasPrefix(disclosure), language)
             picture("13-" + language)
@@ -431,7 +446,8 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.buttons["all-photos"].waitForExistence(timeout: waitTime))
         XCTAssertTrue(app.buttons[photoID].exists)
         XCTAssertTrue(field("world-locked").exists)
-        XCTAssertEqual(write.label, "公開範囲を選ぶ")
+        XCTAssertEqual(write.label, "公開範囲を確認")
+        XCTAssertEqual(app.staticTexts["locked-answer"].label, "My first thought")
         picture("Copy-PrivateLocked")
         tap(write)
         XCTAssertTrue(app.buttons["publish"].waitForExistence(timeout: waitTime))
@@ -490,7 +506,7 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.buttons["all-photos"].waitForExistence(timeout: waitTime))
         XCTAssertTrue(field("world-locked").exists)
         XCTAssertFalse(app.staticTexts[evening].exists)
-        XCTAssertEqual(app.buttons["answer-world-0.18"].label, "公開範囲を選ぶ")
+        XCTAssertEqual(app.buttons["answer-world-0.18"].label, "公開範囲を確認")
         picture("Private-Evening")
         button("answer-world-0.18")
         button("publish")
@@ -589,7 +605,7 @@ final class PlayTests: XCTestCase {
         app.open(try XCTUnwrap(URL(string: "hitokoto://photo/0.9")))
         XCTAssertTrue(app.buttons["photo-0.9"].waitForExistence(timeout: waitTime))
         enterCaption("This is a gift.")
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         button("send")
         verifyVisibility("公開中")
         tap(app.tabBars.buttons["みんなの投稿"])
@@ -612,7 +628,7 @@ final class PlayTests: XCTestCase {
         let reason = "宣伝や勧誘を含むひとことは公開できません。"
         open()
         enterCaption("Free gift")
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         button("send")
         let error = app.staticTexts["error"]
         XCTAssertTrue(error.waitForExistence(timeout: waitTime))
@@ -650,15 +666,15 @@ final class PlayTests: XCTestCase {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         open()
         enterCaption("Free gift")
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         button("send")
         let error = app.staticTexts["error"]
         XCTAssertTrue(error.waitForExistence(timeout: waitTime))
-        tap(app.segmentedControls.buttons["自分だけ"])
+        selectAudience("自分だけ")
         XCTAssertTrue(app.buttons["send"].isEnabled)
         XCTAssertFalse(error.exists)
         XCTAssertFalse(app.staticTexts["private-save-hint"].exists)
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         XCTAssertFalse(app.buttons["send"].isEnabled)
         let input = field("caption")
         tap(input)
@@ -678,12 +694,12 @@ final class PlayTests: XCTestCase {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         open()
         enterCaption("09000000000")
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         button("send")
         let error = app.staticTexts["error"]
         XCTAssertTrue(error.waitForExistence(timeout: waitTime))
         XCTAssertFalse(app.buttons["send"].isEnabled)
-        tap(app.segmentedControls.buttons["自分だけ"])
+        selectAudience("自分だけ")
         XCTAssertTrue(error.waitForNonExistence(timeout: waitTime))
         button("send")
         verifyVisibility("自分だけ")
@@ -707,7 +723,7 @@ final class PlayTests: XCTestCase {
         open()
         openFirstDay(slot: 18)
         enterCaption("Mine")
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         button("send")
         verifyVisibility("公開中")
         tap(app.tabBars.buttons["みんなの投稿"])
@@ -745,8 +761,7 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.staticTexts[korean].waitForNonExistence(timeout: waitTime))
         XCTAssertTrue(app.staticTexts[japanese].exists)
         tap(app.tabBars.buttons["お題"])
-        button("page-menu")
-        button("設定")
+        button("settings")
         button("ブロックと非表示")
         button("解除")
         tap(app.navigationBars.buttons.element(boundBy: 0))
@@ -769,7 +784,7 @@ final class PlayTests: XCTestCase {
         open()
         openFirstDay(slot: 18)
         enterCaption(mine)
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         button("send")
         verifyVisibility("公開中")
         tap(app.tabBars.buttons["みんなの投稿"])
@@ -873,8 +888,7 @@ final class PlayTests: XCTestCase {
         button("shelf-picks")
         button("my-answer-0.18")
         verifyVisibility("公開中")
-        button("page-menu")
-        button("設定")
+        button("settings")
         let start = app.switches["open-reader"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: waitTime))
         start.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
@@ -893,8 +907,7 @@ final class PlayTests: XCTestCase {
     func testPickAndReturnToWeeklyPrompt() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         open()
-        button("page-menu")
-        button("週末のお題と投票")
+        button("weekly")
         let vote = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'vote-'")).firstMatch
         if app.staticTexts["今週の投票は終わりました。"].waitForExistence(timeout: 2) {
             let replies = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'replies-'")).firstMatch
@@ -937,7 +950,7 @@ final class PlayTests: XCTestCase {
         open()
         openFirstDay(slot: 9)
         enterCaption("今朝の忘れ物が、夕方の議題になった。")
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         button("send")
         verifyVisibility("公開中")
         button("see-world")
@@ -1101,7 +1114,8 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(app.buttons["see-world"].exists)
         tap(app.tabBars.buttons["みんなの投稿"])
         XCTAssertTrue(field("world-locked").waitForExistence(timeout: waitTime))
-        XCTAssertFalse(app.staticTexts["The missing sock"].exists)
+        XCTAssertEqual(app.staticTexts["locked-answer"].label, "The missing sock")
+        XCTAssertFalse(app.staticTexts["自分の投稿"].exists)
         XCTAssertFalse(app.staticTexts["empty-world"].exists)
         picture("Copy-Withdrawn")
         openSavedCaption()
@@ -1112,7 +1126,7 @@ final class PlayTests: XCTestCase {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         open()
         enterCaption("First answer")
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         button("send")
         verifyVisibility("公開中")
         button("write-again")
@@ -1126,7 +1140,7 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(field("caption").waitForExistence(timeout: waitTime))
         XCTAssertEqual(field("caption").value as? String, "Second answer")
         XCTAssertEqual(app.buttons["send"].label, "自分だけに保存")
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         button("send")
         XCTAssertTrue(app.buttons["choose-answer"].waitForExistence(timeout: waitTime))
         verifyVisibility("公開中")
@@ -1151,7 +1165,7 @@ final class PlayTests: XCTestCase {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         open()
         enterCaption("This is the last one.")
-        tap(app.segmentedControls.buttons["同じお題の投稿者"])
+        selectAudience("同じお題の投稿者")
         XCTAssertEqual(app.buttons["send"].label, "公開する")
         XCTAssertTrue(app.staticTexts["このお題にひとことを公開している人だけが読めます。最初は匿名です。"].exists)
         picture("17-Publish")
@@ -1190,8 +1204,7 @@ final class PlayTests: XCTestCase {
 
     func testPhotoRemindersReconcileAndStop() {
         open()
-        button("page-menu")
-        button("設定")
+        button("settings")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let status = app.staticTexts["notification-status"]
         func toggle(_ hour: Int, on: Bool) {

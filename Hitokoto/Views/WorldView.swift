@@ -2,6 +2,7 @@ import SwiftUI
 
 struct WorldView: View {
     @Environment(Notebook.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var phase
     private var timeline: Timeline { model.timeline }
     private var picks: Bool { timeline.shelf == .picks }
@@ -38,25 +39,21 @@ struct WorldView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if timeline.filter != nil || timeline.shelf == .responses || timeline.shelf == .portfolio {
+                    if locked != nil || timeline.filter != nil || timeline.shelf == .responses || timeline.shelf == .portfolio {
                         PageTitle(title: title).id("top")
                     }
                     if let locked {
                         if timeline.filter != nil {
                             photo(locked)
                         } else if locked.release <= model.current {
-                            HStack(spacing: 12) {
-                                DateLine(topic: locked, now: model.current) { model.topic = $0 }
-                                SettingsButton()
-                            }
-                            .id("top")
-                            .padding(.bottom, 12)
-                            CaptionPhoto(topic: locked)
-                                .onChange(of: locked, initial: true) { _, topic in model.appeared(topic) }
+                            DateLine(topic: locked, now: model.current) { model.topic = $0 }
+                                .padding(.bottom, 12)
                             publishFirst(locked)
+                                .onChange(of: locked, initial: true) { _, topic in model.appeared(topic) }
                         } else {
                             Text(Problem.future.localizedDescription)
                         }
+                        practice
                     } else {
                         reading
                     }
@@ -166,7 +163,7 @@ struct WorldView: View {
     @ViewBuilder private var practice: some View {
         let topic = CaptionExample.topic
         if !model.journal.hasPublishedAnswer(for: topic), topic != locked, !timeline.lockedTopics.contains(topic), topic.release <= model.current {
-            promptLink(topic, title: L("作例のあるお題"), inJournal: true)
+            promptLink(topic, title: L("柴犬のお題で練習"), inJournal: true)
                 .accessibilityIdentifier("practice")
         }
     }
@@ -185,8 +182,15 @@ struct WorldView: View {
             else { model.showWorld(topic) }
         } label: {
             HStack(spacing: 12) {
-                TopicImage(topic: topic).frame(width: 74)
-                Text(verbatim: title).font(.seedSubheadline)
+                TopicImage(topic: topic).frame(width: inJournal && !type.isAccessibilitySize ? 118 : 74)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(verbatim: title).font(inJournal ? .seedHeadline : .seedSubheadline)
+                    if inJournal {
+                        Text(L("自分だけに保存しても、作例を%ldつ読めます。", CaptionExample.allCases.count))
+                            .font(.seedFootnote).foregroundStyle(Color.softInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 Spacer()
                 Image(systemName: "chevron.forward").font(.caption)
             }.contentShape(Rectangle())
@@ -227,17 +231,17 @@ struct WorldView: View {
             }
         }.frame(minHeight: 44)
         if showImage {
-            CaptionPhoto(topic: topic)
             if model.journal.hasPublishedAnswer(for: topic) && !timeline.lockedTopics.contains(topic) {
+                CaptionPhoto(topic: topic)
                 HStack {
                     AnswerAction(topic: topic)
                     Spacer()
                     SharePrompt(topic: topic)
                 }
+                Divider()
             } else {
                 publishFirst(topic)
             }
-            Divider()
         }
     }
 
@@ -250,19 +254,36 @@ struct WorldView: View {
     }
 
     @ViewBuilder private func publishFirst(_ topic: Topic) -> some View {
+        if let record = promptRecord(topic) {
+            let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                                                  : AnyLayout(HStackLayout(spacing: 15))
+            layout {
+                CaptionPhoto(topic: topic).frame(width: 118)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(verbatim: record.text).font(.seedHeadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("locked-answer")
+                    Label(model.timeline.visibilityLabel(for: record), systemImage: "lock")
+                        .font(.seedFootnote).foregroundStyle(Color.softInk)
+                }
+            }
+        } else {
+            CaptionPhoto(topic: topic)
+        }
         lockedHint
         Button(actionTitle(topic)) { openPrompt(topic) }
             .buttonStyle(Press())
             .disabled(model.working)
             .accessibilityIdentifier("answer-world-\(topic.id)")
         SharePrompt(topic: topic)
-            .labelStyle(.iconOnly)
             .frame(maxWidth: .infinity)
+            .padding(.vertical, 5)
+        Divider()
     }
 
     private func actionTitle(_ topic: Topic) -> String {
         if let record = promptRecord(topic) {
-            return record.publication == nil && record.deliveries.isEmpty ? L("公開範囲を選ぶ") : L("公開状態を確認")
+            return record.publication == nil && record.deliveries.isEmpty ? L("公開範囲を確認") : L("公開状態を確認")
         }
         return model.journal.drafts[topic.id]?.clean.isEmpty == false ? L("下書きのつづき") : L("ひとことを書く")
     }

@@ -204,7 +204,9 @@
 "「お手元の資料を」のたびに会議が止まる。" = "Bei „Nehmen Sie die Unterlagen zur Hand“ stockt die Sitzung jedes Mal.";
 "先方が「散歩がてら」と言ったあたりから、商談の内容がまったく頭に入ってこない。" = "Seit der Kunde „Gassi gehen“ gesagt hat, habe ich kein Wort mehr mitbekommen.";
 "このページに読める投稿はありません。" = "Auf dieser Seite sind keine Beiträge für dich verfügbar.";
-"作例のあるお題" = "Foto mit Beispielen";
+"AI生成写真" = "KI-Foto";
+"柴犬のお題で練習" = "Mit dem Shiba Inu üben";
+"自分だけに保存しても、作例を%ldつ読めます。" = "Auch wenn du privat speicherst, kannst du %ld Beispiele lesen.";
 "自分の答えを見る" = "Meine Antwort";
 "お題だけを送る" = "Nur Foto teilen";
 "共有文をコピー" = "Text zum Teilen kopieren";
@@ -238,7 +240,7 @@
 "戻る" = "Zurück";
 "このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Nur wer selbst einen Beitrag zu diesem Foto online hat, kann deinen lesen. Dein Beitrag ist zunächst anonym.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Du kannst die anderen Beiträge zu einem Foto nur lesen, solange dein eigener Beitrag dazu veröffentlicht ist.";
-"公開範囲を選ぶ" = "Sichtbarkeit wählen";
+"公開範囲を確認" = "Sichtbarkeit prüfen";
 "公開にはApple Intelligence対応のiPhoneが必要です。" = "Zum Veröffentlichen brauchst du ein iPhone mit Unterstützung für Apple Intelligence.";
 "住所や連絡先などの個人情報は公開できません。" = "Adressen, Kontaktdaten und andere persönliche Angaben darfst du nicht veröffentlichen.";
 "宣伝や勧誘を含むひとことは公開できません。" = "Werbung und Aufrufe zum Kauf oder zur Anmeldung sind nicht erlaubt.";

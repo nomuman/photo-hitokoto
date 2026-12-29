@@ -52,8 +52,8 @@ final class WorldTests: XCTestCase {
                       message: "Hello", laughs: 2, reacted: false, best: true)
         }
         let morning = photo.other(.morning)
-        let repeatedPhoto = Topic(day: 57, slot: .evening)
-        XCTAssertEqual(photo.picture.code, repeatedPhoto.picture.code)
+        let laterEvenings = (1...Picture.deck.count).lazy.map { Topic(day: $0, slot: .evening) }
+        let repeatedPhoto = try XCTUnwrap(laterEvenings.first { $0.picture.code == self.photo.picture.code })
         var book = Journal()
         book.drafts[photo.id] = "Draft"
         XCTAssertFalse(post(photo).visible(in: book))

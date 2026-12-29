@@ -83,14 +83,23 @@ struct SettingsButton: View {
 
 struct PageTitle: View {
     let title: String
+    var brand = false
+    @ScaledMetric(relativeTo: .title) private var mark: CGFloat = 9
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(verbatim: title)
-                .font(.seedTitle)
-                .tracking(-0.6)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                Text(verbatim: title)
+                    .font(.seedTitle)
+                    .tracking(-0.6)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if brand {
+                    Circle().fill(Color.stamp).frame(width: mark, height: mark)
+                        .alignmentGuide(.lastTextBaseline) { $0.height }
+                        .accessibilityHidden(true)
+                }
+            }
             Spacer(minLength: 0)
             SettingsButton()
         }
