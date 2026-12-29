@@ -6,6 +6,9 @@ struct HitokotoApp: App {
     @Environment(\.scenePhase) private var phase
     @State private var model = Notebook.startup()
     @StateObject private var reminders = Reminders()
+    @State private var showingIntro = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     init() {
         LineSeed.configureControls()
@@ -14,15 +17,29 @@ struct HitokotoApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .overlay {
+                    if showingIntro && !model.readError && !reduceMotion && !voiceOver {
+                        LaunchIntro { showingIntro = false }
+                    }
+                }
+                .onChange(of: phase, initial: true) { _, state in
+                    if state == .background || reduceMotion || voiceOver || model.readError {
+                        showingIntro = false
+                    }
+                }
                 .font(.seedBody)
                 .environment(model)
                 .environmentObject(reminders)
                 .tint(Color.accentInk)
                 .onOpenURL { url in
-                    if let topic = Topic(link: url) { model.receive(.prompt(topic)) }
+                    if let topic = Topic(link: url) {
+                        showingIntro = false
+                        model.receive(.prompt(topic))
+                    }
                 }
                 .onChange(of: delegate.route, initial: true) { _, event in
                     if let event {
+                        showingIntro = false
                         model.receive(.notice(event.topic))
                         delegate.route = nil
                     }
@@ -42,6 +59,65 @@ struct HitokotoApp: App {
                         do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
                     }
                 }
+        }
+    }
+}
+
+enum Brand: String {
+    case ja = "JA", en = "EN"
+
+    static var current: Brand? {
+        switch Bundle.main.preferredLocalizations.first {
+        case "ja": .ja
+        case "en": .en
+        default: nil
+        }
+    }
+}
+
+private struct LaunchIntro: View {
+    @Environment(\.scenePhase) private var phase
+    @State private var frame = 0
+    @State private var fading = false
+    let finish: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.paper.ignoresSafeArea()
+            VStack(spacing: 22) {
+                Image("LaunchFrames").resizable()
+                    .frame(width: 500, height: 400)
+                    .offset(x: -100 * CGFloat(frame % 5), y: -100 * CGFloat(frame / 5))
+                    .frame(width: 100, height: 100, alignment: .topLeading)
+                    .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+                    .environment(\.layoutDirection, .leftToRight)
+                if let brand = Brand.current {
+                    Image("Wordmark" + brand.rawValue)
+                        .resizable().scaledToFit().frame(width: 228)
+                } else {
+                    Text(verbatim: L("写真でひとこと")).font(.seedTitle2)
+                        .multilineTextAlignment(.center).padding(.horizontal)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+        .onTapGesture(perform: finish)
+        .opacity(fading ? 0 : 1)
+        .task(id: phase) {
+            guard phase == .active else { return }
+            defer { finish() }
+            let clock = ContinuousClock()
+            let start = clock.now
+            do {
+                for index in 1..<20 {
+                    try await clock.sleep(until: start + .seconds(Double(index) / 30))
+                    frame = index
+                    if index == 16 {
+                        withAnimation(.easeOut(duration: 0.14)) { fading = true }
+                    }
+                }
+                try await clock.sleep(until: start + .milliseconds(680))
+            } catch { return }
         }
     }
 }

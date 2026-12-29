@@ -60,4 +60,4 @@ rtk proxy xcodebuild -project Hitokoto.xcodeproj -scheme Hitokoto \
 
 Bundle IDは `jp.nomuman.photo-hitokoto`。配布用チームはアーカイブ時に指定します。Appleの処理完了、内部グループへの割り当て、本人の端末でのインストールはそれぞれ別の確認項目です。
 
-[アイコンの原本](../Design/Hitokoto.blend) はBlender 4.5.3、Cycles、1024px、100サンプルで制作しました。再レンダリングは `bpy` のある環境で `ICON_OUTPUT` に空の出力先を指定し、`ICON_SAMPLES=100` で [Icon.py](../Design/Icon.py) を実行します。採用色は `poppy` です。[Companions.py](../Design/Companions.py) からは同じ原本を使ったアプリ内の挿絵を生成できます。
+このビルドのアイコンはBlender 4.5.3、Cycles、1024px、100サンプルで制作しました。採用色は `poppy` です。旧モデルは [Companions.blend](../Design/Companions.blend) として保持しています。[現在の素材の再生成手順](brand.md)も参照してください。

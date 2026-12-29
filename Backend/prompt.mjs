@@ -1,6 +1,6 @@
 const text = {
   ja: ['写真でひとこと', 'あなたなら、なんて言う？', 'iPhoneアプリでお題を開く', 'ひとことは「自分だけに保存」できます。自分のひとことを公開している間だけ、同じお題の投稿が読めます。', 'アプリがなくても、写真を送ってくれた人にメッセージでひとこと返せます。'],
-  en: ['Photo Hitokoto', 'How would you caption it?', 'Open in the iPhone app', 'You can keep your caption private. To read other answers, keep yours published for this prompt.', 'No app? Look at the photo in the message and send a caption back to your friend.'],
+  en: ['Caption This!', 'How would you caption it?', 'Open in the iPhone app', 'You can keep your caption private. To read other answers, keep yours published for this prompt.', 'No app? Look at the photo in the message and send a caption back to your friend.'],
   ko: ['사진에 한마디', '어떤 말을 붙이고 싶나요?', 'iPhone 앱에서 사진 열기', '나만 보도록 저장할 수 있어요. 같은 주제에 내 한마디를 공개하는 동안 다른 답도 읽을 수 있어요.', '앱이 없나요? 받은 사진을 보고 보내 준 사람에게 한마디로 답해 보세요.'],
   'zh-Hans': ['看图说一句', '换作你，会怎么说？', '在 iPhone 应用中打开题目', '可以只保存给自己看。只有在同一期题目下公开自己的一句话时，才能阅读其他回答。', '没有安装应用？看看收到的照片，给发图的人回一句吧。'],
   'zh-Hant': ['看圖說一句', '換作你，會怎麼說？', '在 iPhone App 中開啟題目', '可以只儲存給自己看。只有在同一期題目下公開自己的一句話時，才能閱讀其他回答。', '沒有安裝 App？看看收到的照片，回一句話給傳照片的人吧。'],

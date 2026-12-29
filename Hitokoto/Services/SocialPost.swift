@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 struct SocialPost: Identifiable {
-    static let hashtags = "#写真でひとこと #PhotoHitokoto"
+    static let hashtags = "#写真でひとこと #CaptionThis"
     let id: String
     let image: UIImage
     let body: String
@@ -45,7 +45,6 @@ struct SocialPost: Identifiable {
         let canvasHeight: CGFloat = line == nil ? 1014 : 1200
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: canvasHeight), format: format)
         let ink = UIColor(white: 0.095, alpha: 1)
-        let vermilion = UIColor(red: 0.87, green: 0.22, blue: 0.10, alpha: 1)
         let caption = try line.map { try Self.typeset($0, color: ink) }
         image = renderer.image { context in
             UIColor(red: 1, green: 0.994, blue: 0.978, alpha: 1).setFill()
@@ -60,10 +59,14 @@ struct SocialPost: Identifiable {
             let ruleY = canvasHeight - 94
             UIColor(white: 0.82, alpha: 1).setFill()
             context.fill(CGRect(x: 40, y: ruleY, width: 1120, height: 2))
-            vermilion.setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 42, y: ruleY + 35, width: 23, height: 23))
-            (Self.hashtags as NSString).draw(at: CGPoint(x: 81, y: ruleY + 28),
-                withAttributes: [.font: LineSeed.bold.uiFont(size: 30), .foregroundColor: ink])
+            if let brand = Brand.current, let logo = UIImage(named: "ShareLogo" + brand.rawValue) {
+                let width: CGFloat = 358
+                let height = width * logo.size.height / logo.size.width
+                logo.draw(in: CGRect(x: 40, y: ruleY + (94 - height) / 2, width: width, height: height))
+            } else {
+                (Self.hashtags as NSString).draw(at: CGPoint(x: 40, y: ruleY + 28),
+                    withAttributes: [.font: LineSeed.bold.uiFont(size: 30), .foregroundColor: ink])
+            }
             let mark = (exampleLabel.map { $0 + "   /   " } ?? "") + "No. " + topic.cardNumber
             let style: [NSAttributedString.Key: Any] = [.font: LineSeed.regular.uiFont(size: 27),
                                                         .foregroundColor: UIColor(white: 0.34, alpha: 1)]

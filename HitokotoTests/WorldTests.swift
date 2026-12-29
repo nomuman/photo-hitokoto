@@ -5,6 +5,29 @@ import UIKit
 final class WorldTests: XCTestCase {
     private let photo = Topic(day: 0, slot: .evening)
 
+    @MainActor
+    func testLaunchArtworkAndLocalizedNames() throws {
+        let atlas = try XCTUnwrap(UIImage(named: "LaunchFrames")?.cgImage)
+        XCTAssertEqual(atlas.width, 5 * 320)
+        XCTAssertEqual(atlas.height, 4 * 320)
+        for (brand, title) in [(Brand.ja, "写真でひとこと"), (.en, "Caption This!")] {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: brand.rawValue.lowercased(), ofType: "lproj"))
+            let localized = try XCTUnwrap(Bundle(path: path))
+            for table in ["InfoPlist", "Localizable"] {
+                let key = table == "InfoPlist" ? "CFBundleDisplayName" : "写真でひとこと"
+                XCTAssertEqual(localized.localizedString(forKey: key, value: "missing", table: table), title)
+            }
+            let light = UITraitCollection(userInterfaceStyle: .light)
+            let dark = UITraitCollection(userInterfaceStyle: .dark)
+            let wordmark = "Wordmark" + brand.rawValue
+            let day = try XCTUnwrap(UIImage(named: wordmark, in: .main, compatibleWith: light))
+            let night = try XCTUnwrap(UIImage(named: wordmark, in: .main, compatibleWith: dark))
+            XCTAssertEqual(day.size, night.size)
+            XCTAssertNotEqual(day.pngData(), night.pngData())
+            XCTAssertEqual(UIImage(named: "ShareLogo" + brand.rawValue)?.cgImage?.width, 358)
+        }
+    }
+
     func testLimitAndMalformedRequestDescribeDifferentProblems() {
         XCTAssertEqual(ServerFailure(error: "length").localizedDescription, Problem.length.localizedDescription)
         XCTAssertNotEqual(ServerFailure(error: "invalid").localizedDescription, Problem.invalid.localizedDescription)
@@ -117,7 +140,7 @@ final class WorldTests: XCTestCase {
             let post = try SocialPost(record)
             XCTAssertEqual(post.image.size, CGSize(width: 1200, height: 1200))
             XCTAssertEqual(post.image.scale, 1)
-            XCTAssertEqual(post.body, text + "\n\n#写真でひとこと #PhotoHitokoto\n" + photo.link.absoluteString)
+            XCTAssertEqual(post.body, text + "\n\n#写真でひとこと #CaptionThis\n" + photo.link.absoluteString)
             XCTAssertFalse(post.body.contains(record.id))
             XCTAssertFalse(post.body.contains(book.nickname))
             XCTAssertNil(book.answers(for: photo).first?.publication)

@@ -49,6 +49,7 @@
 
 対象はiOS 26以降を搭載し、iPhone 15 Pro相当以上の性能を持つiPhoneです。Swiftの外部パッケージはありません。[Hitokoto.xcodeproj](Hitokoto.xcodeproj) で Hitokoto スキームを使います。プロジェクト設定は [project.yml](project.yml) にまとめ、XcodeGenで再生成しています。ローカルで公開操作をテストする場合は [テスト用の起動手順](docs/testflight.md) を参照してください。
 
+- [文字ロゴと起動アニメーションの仕様・再生成手順](docs/brand.md)
 - [Blender原本](Design/Hitokoto.blend) と [制作スクリプト](Design/Icon.py)
 - [写真の制作記録](Design/Topics.md)・[365日分の写真と公開順](Design/Year.md)
 - [初期仕様書](docs/spec.md) から変更した閲覧条件、公開範囲と翻訳の仕様は、[実装仕様](docs/participation.md)に記載しています。

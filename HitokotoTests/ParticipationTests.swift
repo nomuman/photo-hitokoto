@@ -122,17 +122,23 @@ final class ParticipationTests: XCTestCase {
         let record = try book.save(String(repeating: "笑", count: 60), for: second, at: second.release)
         for post in [try SocialPost(prompt: second, now: second.release), try SocialPost(record)] {
             let image = try XCTUnwrap(post.image.cgImage)
-            let center = CGRect(x: 52, y: image.height - 48, width: 2, height: 2)
-            XCTAssertGreaterThan(center.minY, 880)
-            let mark = try XCTUnwrap(image.cropping(to: center))
-            let context = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
-                                                  bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+            let footer = CGRect(x: 40, y: image.height - 84, width: 358, height: 74)
+            XCTAssertGreaterThan(footer.minY, post.image.size.height == 1200 ? 1106 : 880)
+            let mark = try XCTUnwrap(image.cropping(to: footer))
+            let context = try XCTUnwrap(CGContext(data: nil, width: mark.width, height: mark.height, bitsPerComponent: 8,
+                                                  bytesPerRow: 4 * mark.width, space: CGColorSpaceCreateDeviceRGB(),
                                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            context.draw(mark, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            context.draw(mark, in: CGRect(origin: .zero, size: footer.size))
             let channels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
-            XCTAssertGreaterThan(channels[0], 180)
-            XCTAssertLessThan(channels[1], 100)
-            XCTAssertLessThan(channels[2], 100)
+            var red = 0
+            var ink = 0
+            for pixel in 0..<(mark.width * mark.height) {
+                let i = pixel * 4
+                if pixel % mark.width < 55 && channels[i] > 180 && channels[i+1] < 100 && channels[i+2] < 100 { red += 1 }
+                if pixel % mark.width > 70 && channels[i] < 100 && channels[i+1] < 100 && channels[i+2] < 100 { ink += 1 }
+            }
+            if Brand.current != nil { XCTAssertGreaterThan(red, 200) }
+            XCTAssertGreaterThan(ink, 1000)
         }
     }
 

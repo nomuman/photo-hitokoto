@@ -654,6 +654,7 @@ test('a prompt link opens only when released, matching the number on the offline
   assert.match(morning.body, /自分のひとことを公開している間だけ、同じお題の投稿が読めます/)
   assert.doesNotMatch(morning.body, /保存しても、同じお題の答えが読めます/)
   assert.match(promptPage('/photo/0.9', 'en', time('09')).body, /keep yours published for this prompt/)
+  assert.match(promptPage('/photo/0.9', 'en', time('09')).body, /<strong>Caption This!<\/strong>/)
   assert.match(morning.body, /送ってくれた人/)
   assert.match(promptPage('/photo/0.18','ja',time('18')).body, /No\. 002/)
   assert.match(promptPage('/photo/32.9','ja',time('09')+32*86400000).body, /No\. 065/)

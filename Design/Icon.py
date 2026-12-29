@@ -1,17 +1,17 @@
 import bpy
 from mathutils import Vector
-from math import pi, cos, sin, radians
+from math import cos, sin, radians
 from pathlib import Path
 import os
 
 output = Path(os.environ.get("ICON_OUTPUT", Path.cwd()))
 output.mkdir(parents=True, exist_ok=True)
 size = int(os.environ.get("ICON_SIZE", 1024))
-style = os.environ.get("ICON_STYLE", "poppy")
+style = os.environ.get("ICON_STYLE", "Hitokoto")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = int(os.environ.get("ICON_SAMPLES", 96))
+scene.cycles.samples = int(os.environ.get("ICON_SAMPLES", 124))
 scene.cycles.max_bounces = 6
 scene.cycles.use_denoising = True
 scene.render.threads_mode = 'FIXED'
@@ -28,7 +28,7 @@ scene.world = bpy.data.worlds.new("Studio")
 scene.world.use_nodes = True
 background = scene.world.node_tree.nodes.get("Background")
 background.inputs["Color"].default_value = (0.91, 0.95, 1, 1)
-background.inputs["Strength"].default_value = 0.48
+background.inputs["Strength"].default_value = 0.58
 
 def color(hex_code):
     def lin(x):
@@ -119,58 +119,65 @@ def light(name, center, size, energy, tint):
     obj.rotation_euler = (-Vector(center)).to_track_quat('-Z','Y').to_euler()
     scene.collection.objects.link(obj)
 
-palette = {
-    'tide': ('087CA7', '37C6E2', 'FF4734'),
-    'berry': ('6540CB', '55D4ED', 'FF4834'),
-    'poppy': ('FF5128', '34C8DA', '193C5A'),
-    'honey': ('FFAD16', '32BCD3', 'FF462E'),
-    'night': ('122039', '2289A2', 'F54334'),
-}
-base, sky, voice = palette[style]
-paper = enamel("Warm porcelain", "FFFBF6", .38, .15)
-yellow = enamel("Yolk", "FFCB14", .37, .12)
-upper = enamel("Tangerine", "FF7826", .29, .24)
-lower = enamel("Papaya", "EF4517", .3)
-eye = enamel("Espresso", "29172A", .22, .45)
-light_dot = enamel("Pearl", "FFFFFC", .21, .2)
-blue = enamel("Clear sky", sky, .46, .09)
-message = enamel("Spoken word", voice, .26, .32)
-tile("Backdrop", (0,0,-.4), 22, 22, .5, .8, .12, enamel("Field", base, .68, 0))
-card = group("Instant print", (-.39,.28,.33), (-4,-6,10))
-tile("Print edge", (0,0,0), 6.14, 6.65, .46, .6, .20, paper, card)
-tile("Image", (0,.32,.25), 5.35, 5.12, .20, .42, .085, blue, card)
-bird = group("Piyo", (-.18,.21,.0), (0,0,-16))
-bird.parent = card
-oval("Chest", (-.09,-1.43,.43), (1.44,1.11,.67), yellow, bird)
-oval("Cheeks", (0,.02,.43), (2.07,1.91,1.36), yellow, bird)
-oval("Tuft A", (-.54,1.98,.65), (.30,.65,.38), yellow, bird, 31)
-oval("Tuft B", (.01,1.95,.65), (.28,.57,.34), yellow, bird, -16)
-blush = enamel("Cheek tint", "FF9761", .46, .08)
-for n in [-1,1]:
-    spot = oval("Blush", (n*1.258,-.19,1.48), (.26,.136,.066), blush, bird)
-    spot.rotation_euler.y = radians(n*27)
-    oval("Eye", (n*.85,.30,1.644), (.225,.285,.155), eye, bird)
-    oval("Catchlight", (n*.85-.057,.394,1.788), (.050,.050,.026), light_dot, bird)
-oval("Lower bill", (.04,-.53,1.76), (.57,.32,.335), lower, bird)
-oval("Beak", (.025,-.263,1.854), (.748,.337,.478), upper, bird)
-oval("Wing", (-1.62,-1.46,.94), (.47,.81,.46), yellow, bird, -32)
-oval("Wing", (1.43,-1.67,.84), (.43,.59,.46), yellow, bird, 32)
-bubble = group("One word", (1.70,-2.22,2.19), (-3,4,-9))
-a,b,r = 1.09,.12,1.07
-line = arc((a,b),r,0,90)
-line += [(-.70,b+r)]
-line += bezier(line[-1],(-1.07,1.19),(-1.42,1.68),(-1.67,1.68))
-line += arc((-1.67,1.53),.15,90,202)[1:]
-line += bezier(line[-1],(-1.72,1.25),(-1.58,1.095),(-1.764,.951))
-line += arc((-a,b),r,129,180)[1:]
-line += arc((-a,-b),r,180,270)
-line += arc((a,-b),r,270,360)
-shape("Speech bubble", (0,0,0), line, .60, .085, message, bubble)
-for j in [-1,0,1]:
-    oval("Dot", (j*.967,.007,.347), (.295,.295,.15), light_dot, bubble)
-light("Window", (-4.3,6.1,9), 5.6, 960, "FFF4E2")
-light("Bounce", (5,1.5,6.5), 4.5, 350, "DFF2FF")
-light("Edge", (1,6,2), 3.4, 380, "FFFEFA")
+paper = enamel("Ivory", "FFFCF1", .34,.14)
+ink = enamel("Ink", "241F22", .43,.045)
+red = enamel("Vermilion", "E93616", .66,0)
+sunny = os.environ.get("SKY", "blue") == "gold"
+sky = enamel("Sky", "FFBD14" if sunny else "40BCF2", .4,.12)
+sun = enamel("Sun", "F2380E" if sunny else "FFBD0A", .26,.22)
+tile("Ground",(0,0,-.42),25,25,.5,1,.1,red)
+card=group("Laughing photo",(-.06,.50,.60),(-5,-5,9))
+unit=.072
+def xy(x,y):
+    return ((x-61.5)*unit,(54.5-y)*unit)
+def segment(name,points,z,r,mat):
+    curve=bpy.data.curves.new(name,type="CURVE")
+    curve.dimensions='3D'
+    curve.bevel_depth=r
+    curve.bevel_resolution=10
+    sp=curve.splines.new('POLY')
+    sp.points.add(len(points)-1)
+    for pt,(x,y) in zip(sp.points,points):
+        pt.co=(*xy(x,y),z,1)
+    obj=bpy.data.objects.new(name,curve)
+    scene.collection.objects.link(obj)
+    obj.parent=card
+    curve.materials.append(mat)
+    for x,y in [points[0],points[-1]]:
+        oval(name+" cap",(*xy(x,y),z),(r,r,r),mat,card)
+edge=arc((96,26),15,-90,0)+arc((96,83),15,0,90)
+edge+=[(60,98)]
+edge+=bezier(edge[-1],(55,98),(54,99),(50,103))
+edge+=bezier(edge[-1],(45,108),(37,112),(30,114))
+edge+=bezier(edge[-1],(26,115.15),(23,112.5),(24.8,108.5))
+edge+=bezier(edge[-1],(27.7,102.1),(27.9,98.49),(24,97.697))
+edge+=arc((27,83),15,101.54,180)[1:]
+edge+=arc((27,26),15,180,270)
+shape("Photo and speech bubble",(0,0,0),[xy(*p) for p in reversed(edge)],.75,.15,paper,card)
+view=arc((95,27),7,-90,0)+[(102,55)]
+view+=bezier(view[-1],(102,60),(98,64),(94,60))
+view+=[(85.6,50.5)]
+view+=bezier(view[-1],(83.4,48),(80.6,48),(78.4,50.5))
+view+=[(70,60)]
+view+=bezier(view[-1],(65,65.5),(58,65.5),(53,60))
+view+=[(44.6,50.5)]
+view+=bezier(view[-1],(42.4,48),(39.6,48),(37.4,50.5))
+view+=[(29,60)]
+view+=bezier(view[-1],(25,64),(21,60),(21,55))
+view+=arc((28,27),7,180,270)
+shape("Sky", (0,0,.417),[xy(*p) for p in reversed(view)],.20,.081,sky,card)
+oval("Sun",(*xy(61.5,34),.53),(.665,.665,.202),sun,card)
+for x in [41,82]:
+    ridge=[(x-12.5,59.9),(x-3.6,50.1)]
+    ridge+=bezier(ridge[-1],(x-1.65,47.93),(x+1.65,47.93),(x+3.6,50.1))
+    ridge+=[(x+12.5,59.9)]
+    segment("Smiling mountain",ridge,.503,.278,ink)
+mouth=[(43.5,76)]
+mouth+=bezier(mouth[-1],(51.5,86.8),(72.5,86.8),(80.5,74),48)
+segment("Smile",mouth,.377,.26,ink)
+light("Window", (-4.3,6.1,9), 6.4, 790, "FFF4E2")
+light("Bounce", (5,1.5,6.5), 5.3, 310, "E2F2FF")
+light("Edge", (1,6,2), 4, 195, "FFFEFA")
 cam = bpy.data.cameras.new("Flat projection")
 cam.type = 'ORTHO'
 cam.ortho_scale = 10

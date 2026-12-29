@@ -5,7 +5,7 @@ import os
 directory = Path(__file__).resolve().parent
 output = Path(os.environ.get("ICON_OUTPUT", Path.cwd())).resolve()
 output.mkdir(parents=True, exist_ok=True)
-bpy.ops.wm.open_mainfile(filepath=str(directory / 'Hitokoto.blend'))
+bpy.ops.wm.open_mainfile(filepath=str(directory / 'Companions.blend'))
 scene = bpy.context.scene
 scene.render.use_stamp_filename = False
 scene.render.resolution_x = 520

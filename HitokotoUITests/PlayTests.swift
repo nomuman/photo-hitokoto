@@ -385,7 +385,7 @@ final class PlayTests: XCTestCase {
     func testLocalization() {
         for (language, locale, title, action, disclosure, posts, photos) in [
             ("ja", "ja_JP", "写真でひとこと", "ひとことを書く", "AIで作った写真", "みんなの投稿", "お題一覧"),
-            ("en", "en_US", "Photo Hitokoto", "Write a caption", "AI photo", "Posts", "All photos"),
+            ("en", "en_US", "Caption This!", "Write a caption", "AI photo", "Posts", "All photos"),
             ("ko", "ko_KR", "사진에 한마디", "한마디 쓰기", "AI 생성 사진", "모두의 글", "사진 목록"),
             ("es", "es_ES", "Foto Hitokoto", "Escribir un pie de foto", "Foto con IA", "Publicaciones", "Todas las fotos"),
             ("zh-Hans", "zh_CN", "看图说一句", "写一句话", "AI生成图片", "大家的帖子", "全部题图"),
