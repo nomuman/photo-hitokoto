@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { schedule, validated } from './club.mjs'
 
 const root = process.env.HITOKOTO_BASE ?? 'http://127.0.0.1:8797'
@@ -35,6 +35,22 @@ test('Japan release and Best cutoff are fixed across time zones', () => {
   assert.deepEqual(schedule('2027-01-01', t), {evening: t + 32400000, close: t + 43200000})
   assert.throws(() => schedule('2027-02-29', t + 86400000 * 100))
   assert.throws(() => schedule('2026-12-26', t))
+})
+
+test('only the approved invitation script can run on the public pages', async () => {
+  for (const path of ['/', '/privacy', '/photo/0.9', '/invite']) {
+    const response = await fetch(root + path)
+    assert.equal(response.status, 200)
+    const policy = response.headers.get('Content-Security-Policy')
+    const scripts = [...(await response.text()).matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    assert.equal(scripts.length, path === '/invite' ? 1 : 0)
+    const expected = scripts.length
+      ? "'sha256-" + createHash('sha256').update(scripts[0][1]).digest('base64') + "'"
+      : "'none'"
+    assert.equal(policy.split(';').map(s => s.trim()).find(s => s.startsWith('script-src ')), 'script-src ' + expected)
+    assert.match(policy, /frame-ancestors 'none'/)
+    assert.match(policy, /base-uri 'none'/)
+  }
 })
 
 test('private endpoints, iPhone invitation link and privacy page', async () => {

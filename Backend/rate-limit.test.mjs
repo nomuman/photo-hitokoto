@@ -17,11 +17,13 @@ test('local Worker limits one credential across v2 and v3 before calling the Dur
     redirect: 'error'
   })
   const untilNextWindow = 60000 - Date.now() % 60000
-  if (untilNextWindow < 10000) await wait(untilNextWindow)
-  for (let i = 0; i < 90; i++) {
-    const response = await request(i % 2 ? '/v2' : '/v3')
-    assert.equal(response.status, 200)
-    assert.deepEqual(await response.json(), { state: 'absent' })
+  if (untilNextWindow < 30000) await wait(untilNextWindow)
+  for (let batch = 0; batch < 9; batch++) {
+    await Promise.all(Array.from({ length: 10 }, async (_, i) => {
+      const response = await request(i % 2 ? '/v2' : '/v3')
+      assert.equal(response.status, 200)
+      assert.deepEqual(await response.json(), { state: 'absent' })
+    }))
   }
   const limited = await request('/v3')
   assert.equal(limited.status, 429)

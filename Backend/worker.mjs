@@ -12,9 +12,10 @@ const headers = {
   'X-Frame-Options': 'DENY'
 }
 const json = (value, status = 200) => Response.json(value, { headers, status })
-const html = body => new Response(body, { headers: {
+const invitationScript = "'sha256-vJ7FgZpHAWgMTqCyyIHNQZW9IXg6t+ZU4KBCDhI52yw='"
+const html = (body, scripts = "'none'") => new Response(body, { headers: {
   ...headers, 'Content-Type': 'text/html; charset=utf-8',
-  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+  'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src ${scripts}; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`
 } })
 const hex = data => Array.from(data, n => n.toString(16).padStart(2, '0')).join('')
 async function digest(text) {
@@ -96,7 +97,7 @@ export default {
         response.headers.set('Vary', 'Accept-Language')
         return response
       }
-      if (pathname === '/invite') return html(invitation)
+      if (pathname === '/invite') return html(invitation, invitationScript)
       if (pathname === '/' || pathname === '/privacy') return html(privacy)
       if (pathname === '/.well-known/apple-app-site-association') {
         return json({ applinks: { details: [{ appIDs: ['W7WQFW7K74.jp.nomuman.photo-hitokoto'], components: [{ '/': '/invite' }] }] } })
