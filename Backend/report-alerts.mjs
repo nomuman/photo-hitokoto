@@ -45,7 +45,12 @@ export class ReportAlerts {
     return true
   }
 
+  removeReview() {
+    this.sql.exec("DELETE FROM reportAlerts WHERE name IN ('reviewGrant','reviewKey','reviewView','reviewPrompt')")
+  }
+
   removeDevice() {
+    this.removeReview()
     this.sql.exec("DELETE FROM reportAlerts WHERE name IN ('device','test','confirmation','delivery','auth')")
   }
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { invitationPage, privacyPage } from '../Backend/pages.mjs'
 import { promptPage } from '../Backend/prompt.mjs'
+import { reviewCopy } from '../Backend/alerts/review-strings.mjs'
 import { alertCopy } from '../Backend/alerts/strings.mjs'
 
 const root = new URL('../', import.meta.url)
@@ -61,6 +62,14 @@ for (const lang of languages) {
   }
   assert.notEqual(notifications.report, notifications.welcome, lang + ' test and report must differ')
   const labels = strings(lang, 'Localizable')
+  const review = reviewCopy(lang)
+  assert.equal(Object.keys(review).length, 47)
+  for (const [key, value] of Object.entries(review)) {
+    assert(value?.trim() && !value.includes('\uFFFD'), lang + ' review text ' + key)
+  }
+  for (const [key, label] of Object.entries({
+    abuse: '嫌がらせ・不適切な内容', privacy: '個人情報', spam: '宣伝・スパム', other: 'その他', cancel: 'キャンセル', lock: '閉じる'
+  })) assert.equal(review[key], labels.get(label), lang + ' review action ' + key)
   const info = strings(lang, 'InfoPlist')
   for (const key of keys) assert(labels.has(key), lang + ' missing ' + key)
   for (const key of labels.keys()) assert(keys.has(key), lang + ' unused ' + key)

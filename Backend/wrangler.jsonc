@@ -5,8 +5,9 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
+  "build": { "command": "node Backend/build-review-photos.mjs" },
   "rules": [
-    { "type": "Text", "globs": ["**/alerts/client.js", "**/alerts/sw.js"], "fallthrough": true },
+    { "type": "Text", "globs": ["**/alerts/client.js", "**/alerts/sw.js", "**/alerts/review.js"], "fallthrough": true },
     { "type": "Data", "globs": ["**/alerts/alerts.png"], "fallthrough": true }
   ],
   "ratelimits": [

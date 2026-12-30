@@ -1,4 +1,5 @@
 const copy = JSON.parse(document.documentElement.dataset.copy)
+const desk = createReviewDesk()
 const state = document.getElementById('state')
 const action = document.getElementById('action')
 const stop = document.getElementById('stop')
@@ -31,6 +32,7 @@ async function perform(work) {
     await work()
   } catch (error) {
     const code = ['expired', 'slow'].includes(error.message) ? error.message : 'error'
+    desk.clear()
     if (code === 'expired') show('expired')
     else show(code, 'retry', start)
   } finally {
@@ -39,6 +41,7 @@ async function perform(work) {
 }
 
 function active(message) {
+  if (message === 'active') desk.open()
   show(message, 'test', async () => {
     await post('test')
     active('sending')
@@ -46,10 +49,11 @@ function active(message) {
 }
 
 stop.onclick = () => {
-  if (!confirm(copy.stop)) return
+  if (!confirm(JSON.parse(document.documentElement.dataset.review).stopNote)) return
   perform(async () => {
     await post('stop')
     paired = false
+    desk.clear()
     const sub = await registration.pushManager.getSubscription().catch(() => null)
     await sub?.unsubscribe().catch(() => {})
     show('stopped')
@@ -57,6 +61,7 @@ stop.onclick = () => {
 }
 
 async function start() {
+  desk.clear()
   if (location.hash.length > 1) {
     const code = location.hash.slice(1)
     await post('link', { code })
@@ -88,9 +93,15 @@ async function start() {
 }
 
 navigator.serviceWorker?.addEventListener('message', event => {
-  if (paired && event.data === 'confirmed') active('active')
+  if (!paired || document.hidden || desk.busy()) return
+  if (event.data === 'confirmed' || event.data === 'review') active('active')
 })
 document.addEventListener('visibilitychange', () => {
-  if (paired && !document.hidden && !action.disabled) perform(start)
+  if (document.hidden) desk.hide()
+  else if (paired && !action.disabled && !desk.busy()) perform(start)
+})
+window.addEventListener('pagehide', () => desk.clear())
+window.addEventListener('pageshow', event => {
+  if (event.persisted) perform(start)
 })
 perform(start)

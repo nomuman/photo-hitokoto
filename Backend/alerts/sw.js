@@ -1,3 +1,6 @@
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))
+
 self.addEventListener('push', event => {
   let data
   try { data = event.data?.json() } catch {}
@@ -22,8 +25,10 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close()
-  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(pages => {
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async pages => {
     const page = pages.find(p => new URL(p.url).pathname === '/alerts/')
-    return page ? page.focus() : self.clients.openWindow('/alerts/')
+    if (!page) return self.clients.openWindow('/alerts/')
+    const focused = await page.focus()
+    focused.postMessage('review')
   }))
 })

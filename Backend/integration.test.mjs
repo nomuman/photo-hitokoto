@@ -194,3 +194,19 @@ test('alert registration has a separate scope and never exposes an unauthenticat
     assert.equal(result.headers.get('Set-Cookie'), null)
   }
 })
+
+test('mobile moderation is isolated from pairing and the public API, with no shared cache', async () => {
+  const script = await fetch(root + '/alerts/review.js')
+  assert.equal(script.status, 200)
+  assert.match(script.headers.get('Cache-Control'), /no-store/)
+  assert.match(script.headers.get('Content-Type'), /javascript/)
+  for (const route of ['review/begin', 'review/finish', 'review-setup', 'review-status', 'review-revoke', 'review/delete', 'review/suspend']) {
+    const url = root + '/alerts/' + route
+    assert.equal((await fetch(url)).status, 404)
+    const res = await fetch(url, { method: 'POST', headers: { Origin: root, 'Content-Type': 'application/json' }, body: '{}' })
+    assert.equal(res.status, ['review/begin', 'review/finish'].includes(route) ? 403 : 404)
+    assert.match(res.headers.get('Cache-Control'), /no-store/)
+    assert(!res.headers.has('Access-Control-Allow-Origin'))
+    assert(!res.headers.has('Set-Cookie'))
+  }
+})

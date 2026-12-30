@@ -37,9 +37,9 @@
 
 投稿の「…」で使う非表示・ブロックは端末内の設定。通報はサーバーに送信し、未処理の通報が付いた投稿を直ちに保留する。質問は[公開の窓口](public/support.html)、セキュリティ上の問題は[非公開の報告](../SECURITY.md)で受け付ける。
 
-運営担当者は[通報のお知らせ](report-alerts.md)をiPhoneで受け取れる。端末での許可が必要。通知が届かない場合に備えて、毎日未処理の通報も確認する。保留中の投稿があれば内容と理由を速やかに確認し、個人情報や脅迫など緊急性の高いものを優先する。確認にはCloudflareにログインした運営用の環境を使う。ローカルの[確認ツール](../tools/moderate.mjs)は[サービスバインディング](moderation.wrangler.jsonc)経由で名前付きエントリーポイント `Moderation` からDOの `moderate` を呼ぶ。公開HTTPのルートには接続しない。確認ツール自体はデプロイしない。
+運営担当者は[通報のお知らせ](report-alerts.md)をiPhoneで受け取れる。端末での許可が必要。通知が届かない場合に備えて、毎日未処理の通報も確認する。保留中の投稿があれば内容と理由を速やかに確認し、個人情報や脅迫など緊急性の高いものを優先する。通知をタップし、[パスキーを登録したiPhoneで確認・再表示・投稿削除・利用停止](mobile-review.md)ができる。Macで確認する場合はCloudflareにログインした運営用の環境を使う。ローカルの[確認ツール](../tools/moderate.mjs)は[サービスバインディング](moderation.wrangler.jsonc)経由で名前付きエントリーポイント `Moderation` からDOの `moderate` を呼ぶ。公開HTTPのルートには接続しない。確認ツール自体はデプロイしない。
 
-リポジトリのルートで次を実行する。`pending` が `true` なら、画面共有や記録をしていない端末で末尾の `status` を `queue` に置き換えて確認する。投稿本文や投稿者の情報は保存・転載しない。処置を行う場合だけ `status` を `操作名 投稿ID --confirm` に置き換える。処置後にもう一度 `status` を確認する。
+Macで確認する場合は、リポジトリのルートで次を実行する。`pending` が `true` なら、画面共有や記録をしていない端末で末尾の `status` を `queue` に置き換えて確認する。投稿本文や投稿者の情報は保存・転載しない。処置を行う場合だけ `status` を `操作名 投稿ID --confirm` に置き換える。処置後にもう一度 `status` を確認する。
 
 ```sh
 rtk proxy npx --yes --package wrangler@4.177.0 -c 'NODE_PATH="$(dirname "$(dirname "$(command -v wrangler)")")" node tools/moderate.mjs status'
@@ -59,7 +59,7 @@ rtk proxy npx --yes --package wrangler@4.177.0 -c 'NODE_PATH="$(dirname "$(dirna
 
 ## 公開ページでのスクリプト実行
 
-運営者用の `/alerts/` では同じ配信元のスクリプトとService Workerを許可する。Service Workerの適用範囲はこのディレクトリに限る。登録画面から通報の内容を取得したり、投稿への処置を行ったりすることはできない。
+運営者用の `/alerts/` では同じ配信元のスクリプトとService Workerを許可する。Service Workerの適用範囲はこのディレクトリに限る。通知の登録だけでは通報を閲覧できない。本人確認した端末だけが、保留中の投稿を確認し、対象と操作を指定して再度本人確認したうえで処置できる。管理者の登録コード発行・失効は公開HTTPに出さない。
 
 トップ、プライバシー、お題ページでは `script-src 'none'` でJavaScriptを禁止する。写真配信先のプライバシーとお問い合わせも `default-src 'none'` でスクリプトを禁止する。旧版の `/invite` では招待リンクを端末内で処理する1本だけを許可する。招待のスクリプトを変更する場合は、前後の改行を含む `<script>` 内の内容を確認し、SHA-256のBase64値を `worker.mjs` の `invitationScript` に反映する。動作を確認せずに許可範囲を広げない。
 

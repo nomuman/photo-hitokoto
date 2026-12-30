@@ -2,6 +2,7 @@ import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
 import { ClubError, initialize, operate } from './club.mjs'
 import { setupWorld, worldAction, reviewWorld } from './world.mjs'
 import { allowedAtEdge } from './rate-limit.mjs'
+import { ReviewAccess } from './review-access.mjs'
 import { ReportAlerts } from './report-alerts.mjs'
 import { alertRoute } from './alert-route.mjs'
 import { language, promptPage } from './prompt.mjs'
@@ -82,6 +83,7 @@ export class HitokotoWorld extends LimitedObject {
     super(ctx, env)
     ctx.storage.transactionSync(() => setupWorld(ctx.storage.sql))
     this.alerts = new ReportAlerts(ctx.storage.sql)
+    this.reviews = new ReviewAccess(this.alerts, ctx.storage)
     if (env.REPORT_VAPID) ctx.waitUntil(this.scheduleAlerts())
   }
 
@@ -89,6 +91,7 @@ export class HitokotoWorld extends LimitedObject {
     let wake = false
     const result = this.execute(credential, network, input, (sql, now) =>
       worldAction(sql, credential, input, now, version, country, time => {
+        this.reviews.invalidatePost(input.post, time)
         wake = this.alerts.report(time)
       }))
     if (wake && result.status === 200) this.ctx.waitUntil(this.scheduleAlerts())
@@ -122,7 +125,16 @@ export class HitokotoWorld extends LimitedObject {
     return result
   }
 
+  reviewClient(input) {
+    if (input.action === 'begin') return this.ctx.storage.transactionSync(() => this.reviews.begin(input, Date.now()))
+    if (input.action === 'finish') return this.reviews.finish(input)
+    return { error: 'denied' }
+  }
+
   moderate(decision) {
+    if (decision.action.startsWith('review-')) {
+      return this.ctx.storage.transactionSync(() => this.reviews.manage(decision, Date.now()))
+    }
     if (decision.action.startsWith('alert-')) {
       const result = this.ctx.storage.transactionSync(() => this.alerts.manage(decision, Date.now()))
       if (result.ok && decision.action === 'alert-test') this.ctx.waitUntil(this.scheduleAlerts())
@@ -137,7 +149,8 @@ export class Moderation extends WorkerEntrypoint {
     if (request.method !== 'POST') return json({ error: 'route' }, 404)
     const decision = await request.json().catch(() => null)
     if (!['status', 'queue', 'restore', 'remove', 'suspend',
-      'alert-invite', 'alert-status', 'alert-test', 'alert-revoke'].includes(decision?.action)) {
+      'alert-invite', 'alert-status', 'alert-test', 'alert-revoke',
+      'review-setup', 'review-status', 'review-revoke'].includes(decision?.action)) {
       return json({ error: 'invalid' }, 400)
     }
     const value = await this.env.WORLD.getByName('captions-v2').moderate(decision)
