@@ -1,3 +1,4 @@
+import CryptoKit
 import UIKit
 import XCTest
 @testable import Hitokoto
@@ -69,6 +70,140 @@ final class PhotoTests: XCTestCase {
         XCTAssertEqual(post.image.size.width, 1200)
     }
 
+    func testSizesShareOneDownloadAndClearDropsEverySize() async throws {
+        let folder = try PhotoFixtures.directory(self)
+        let data = try Data(contentsOf: PhotoFixtures.url(XCTUnwrap(first.firstYearPicture)))
+        let log = FetchLog()
+        let store = TopicPhotos(folder: folder) { path, _, _ in
+            await log.record(path)
+            return data
+        }
+        let missing = await store.cached(first, size: .tile)
+        XCTAssertNil(missing)
+        let rowSize = PhotoSize.row(width: 92, scale: 3)
+        async let full = store.photo(for: first)
+        async let row = store.photo(for: first, size: rowSize)
+        async let tile = store.photo(for: first, size: .tile)
+        async let secondRow = store.photo(for: first, size: rowSize)
+        async let secondTile = store.photo(for: first, size: .tile)
+        let photos = try await [full, row, tile, secondRow, secondTile]
+        XCTAssertTrue(photos[1].image === photos[3].image)
+        XCTAssertTrue(photos[2].image === photos[4].image)
+        let original = try XCTUnwrap(UIImage(data: data))
+        XCTAssertEqual(photos[0].image.size, original.size)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: original.size, format: format)
+        let reference = renderer.pngData { _ in original.draw(at: .zero) }
+        XCTAssertEqual(renderer.pngData { _ in photos[0].image.draw(at: .zero) }, reference)
+        for (i, size) in [PhotoSize.full, rowSize, .tile].enumerated() {
+            let image = photos[i].image
+            if size != .full {
+                XCTAssertLessThanOrEqual(max(image.size.width, image.size.height), CGFloat(size.pixels))
+            }
+            let again = try await store.photo(for: first, size: size)
+            XCTAssertTrue(again.image === image)
+            XCTAssertEqual(again.picture.id, first.id)
+        }
+        let initial = await log.paths
+        XCTAssertEqual(initial, ["1/scene-01.webp"])
+        try await store.clear()
+        for size in [PhotoSize.full, rowSize, .tile] {
+            let cached = await store.cached(first, size: size)
+            XCTAssertNil(cached)
+        }
+        _ = try await store.photo(for: first, size: rowSize)
+        let final = await log.paths
+        XCTAssertEqual(final.count, 2)
+        try await store.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    func testClearRejectsAnActiveLoadAndSucceedsOnceItFinishes() async throws {
+        let folder = try PhotoFixtures.directory(self)
+        let data = try Data(contentsOf: PhotoFixtures.url(XCTUnwrap(first.firstYearPicture)))
+        let started = AsyncStream<Void>.makeStream()
+        let resume = AsyncStream<Void>.makeStream()
+        let store = TopicPhotos(folder: folder) { _, _, _ in
+            started.continuation.finish()
+            for await _ in resume.stream {}
+            return data
+        }
+        async let tile = store.photo(for: first, size: .tile)
+        for await _ in started.stream {}
+        do {
+            try await store.clear()
+            XCTFail("Cleared photos during a download")
+        } catch Problem.busy {
+        } catch {
+            XCTFail(error.localizedDescription)
+        }
+        resume.continuation.finish()
+        _ = try await tile
+        try await store.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    }
+
+    func testDiskThumbnailsSurviveRelaunchAndRecoverFromDamageOrSlotReuseOffline() async throws {
+        let folder = try PhotoFixtures.directory(self)
+        let root = try XCTUnwrap(Bundle(for: PhotoTests.self).resourceURL)
+        let store = TopicPhotos(folder: folder) { path, _, _ in
+            try Data(contentsOf: root.appending(path: path))
+        }
+        let size = PhotoSize.row(width: 92, scale: 2)
+        let row = try await store.photo(for: first, size: size)
+        await store.finishThumbnailWrites()
+        let directory = folder.appending(path: "TopicThumbnails-v1")
+        let files = FileManager.default
+        let url = try XCTUnwrap(files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first)
+        let number = try XCTUnwrap(files.attributesOfItem(atPath: url.path)[.systemFileNumber] as? NSNumber)
+        let original = try Data(contentsOf: url)
+        XCTAssertLessThanOrEqual(original.count, 512 * 1024)
+
+        func offline() -> TopicPhotos {
+            TopicPhotos(folder: folder) { _, _, _ in
+                XCTFail("Unexpected network request")
+                throw URLError(.notConnectedToInternet)
+            }
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: row.image.size, format: format)
+        let expected = renderer.pngData { _ in row.image.draw(at: .zero) }
+        func verifyRow() async throws {
+            let reopened = offline()
+            let result = try await reopened.photo(for: first, size: size)
+            await reopened.finishThumbnailWrites()
+            XCTAssertEqual(result.picture, row.picture)
+            XCTAssertEqual(result.image.size, row.image.size)
+            XCTAssertEqual(renderer.pngData { _ in result.image.draw(at: .zero) }, expected)
+        }
+
+        try await verifyRow()
+        XCTAssertEqual(try files.attributesOfItem(atPath: url.path)[.systemFileNumber] as? NSNumber, number)
+        for bad in [Data(original.dropLast()), Data(count: 512 * 1024 + 1)] {
+            try bad.write(to: url)
+            try await verifyRow()
+            XCTAssertNotEqual(try Data(contentsOf: url), bad)
+        }
+        let other = Topic(day: first.day + 96, slot: first.slot)
+        let collision = try await store.photo(for: other, size: size)
+        await store.finishThumbnailWrites()
+        XCTAssertNotEqual(collision.picture, row.picture)
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: directory.path).count, 1)
+        try await verifyRow()
+        let reopened = offline()
+        let large = try await reopened.photo(for: first, size: .row(width: 132, scale: 3))
+        await reopened.finishThumbnailWrites()
+        XCTAssertEqual(large.image.size.width, 396)
+        try await verifyRow()
+        try files.removeItem(at: directory)
+        try Data().write(to: directory)
+        try await verifyRow()
+        try await store.clear()
+        XCTAssertFalse(files.fileExists(atPath: directory.path))
+    }
+
     func testCorruptCacheIsReplacedAndClearPreservesJournal() async throws {
         let folder = try PhotoFixtures.directory(self)
         let journal = folder.deletingLastPathComponent().appending(path: "journal")
@@ -78,12 +213,15 @@ final class PhotoTests: XCTestCase {
         let data = try Data(contentsOf: PhotoFixtures.url(picture))
         let store = TopicPhotos(folder: folder) { _, _, _ in data }
         _ = try await store.photo(for: second)
+        _ = try await store.photo(for: second, size: .tile)
         let disk = folder.appending(path: picture.sha256 + ".webp")
         var corrupt = data
         corrupt[34] ^= 1
         try corrupt.write(to: disk)
         let local = await store.cached(second)
         XCTAssertNil(local)
+        let tile = await store.cached(second, size: .tile)
+        XCTAssertNil(tile)
         _ = try await store.photo(for: second)
         XCTAssertEqual(try Data(contentsOf: disk), data)
         let photoDirectory = folder.path(percentEncoded: false)
@@ -201,6 +339,9 @@ private final class AssetServer: URLProtocol, @unchecked Sendable {
         var target = url
         var data = Data([0, 1])
         switch url.lastPathComponent {
+        #if HITOKOTO_LOCAL_WORLD && HITOKOTO_PERFORMANCE_TESTS
+        case "synthetic": data = Data(repeating: 42, count: 65536)
+        #endif
         case "redirect": status = 302
         case "different": target = URL(string: "https://example.org/file")!
         case "missing": status = 404
@@ -208,11 +349,16 @@ private final class AssetServer: URLProtocol, @unchecked Sendable {
         case "wrong": headers["Content-Type"] = "text/html"
         case "oversize": headers["Content-Length"] = "4000000"
         case "overflow": data = Data(repeating: 42, count: 4)
+        case "chunks", "chunkOverflow": data = Data([0])
         default: break
         }
         let response = HTTPURLResponse(url: target, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
+        if url.lastPathComponent == "chunks" || url.lastPathComponent == "chunkOverflow" {
+            client?.urlProtocol(self, didLoad: Data([1]))
+        }
+        if url.lastPathComponent == "chunkOverflow" { client?.urlProtocol(self, didLoad: Data([2])) }
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -226,12 +372,174 @@ extension PhotoTests {
         let client = PhotoClient(configuration: configuration)
         let data = try await client.fetch("ok", "image/webp", 2)
         XCTAssertEqual(data, Data([0, 1]))
-        for path in ["redirect", "different", "missing", "partial", "wrong", "oversize", "overflow"] {
+        let chunks = try await client.fetch("chunks", "image/webp", 2)
+        XCTAssertEqual(chunks, data)
+        for path in ["chunkOverflow", "redirect", "different", "missing", "partial", "wrong", "oversize", "overflow"] {
             do {
                 _ = try await client.fetch(path, "image/webp", 2)
                 XCTFail(path)
             } catch {}
         }
     }
+
+    #if HITOKOTO_LOCAL_WORLD && HITOKOTO_PERFORMANCE_TESTS
+    @MainActor
+    func testLocalPerformance() async throws {
+        let initial = try await performanceSamples()
+        let samples = try await performanceSamples()
+        for (name, values) in samples.sorted(by: { $0.key < $1.key }) {
+            if let first = initial[name] {
+                print("INITIAL \(name) median \(first.sorted()[first.count / 2]) ms, samples \(first)")
+            }
+            print("LOCAL \(name) median \(values.sorted()[values.count / 2]) ms, samples \(values)")
+        }
+    }
+
+    @MainActor
+    private func performanceSamples() async throws -> [String: [Double]] {
+        let folder = try PhotoFixtures.directory(self)
+        let root = try XCTUnwrap(Bundle(for: PhotoTests.self).resourceURL)
+        let store = TopicPhotos(folder: folder) { path, _, _ in try Data(contentsOf: root.appending(path: path)) }
+        let topics = (0..<24).map { Topic(day: $0, slot: .morning) }
+        let size = PhotoSize.row(width: 92, scale: 2)
+        let frame = CGRect(x: 0, y: 0, width: 92, height: 69)
+        let renderer = UIGraphicsImageRenderer(size: frame.size)
+        func draw(_ photo: TopicPhoto) {
+            autoreleasepool { _ = renderer.image { _ in photo.image.draw(in: frame) } }
+        }
+        let book = Notebook(file: JournalFile(directory: try PhotoFixtures.directory(self)))
+        try book.change { journal in
+            for n in 0..<2000 {
+                let topic = Topic(day: n / 2, slot: n.isMultiple(of: 2) ? .morning : .evening)
+                journal.records["\(n)"] = Record(id: "\(n)", topic: topic, text: "test \(n)", seconds: n + 1,
+                                                 saved: topic.release, deliveries: [:])
+            }
+        }
+        for topic in topics { _ = try await store.photo(for: topic, size: size) }
+        await store.finishThumbnailWrites()
+        let clock = ContinuousClock()
+        var samples = [String: [Double]]()
+        func record(_ name: String, from start: ContinuousClock.Instant) {
+            samples[name, default: []].append(start.duration(to: clock.now) / .milliseconds(1))
+        }
+        for _ in 0..<5 {
+            var start = clock.now
+            for topic in topics { draw(try await store.photo(for: topic, size: size)) }
+            record("draw24", from: start)
+            start = clock.now
+            var count = 0
+            for day in 0..<365 {
+                for slot in Slot.allCases { count += Topic(day: day, slot: slot).fullStamp.utf8.count }
+            }
+            record("date730", from: start)
+            XCTAssertGreaterThan(count, 0)
+            start = clock.now
+            for n in 0..<10 { try book.change { $0.drafts[self.first.id] = "abcdef\(n)" } }
+            record("draft10", from: start)
+            count = 0
+            start = clock.now
+            for topic in topics {
+                count += book.journal.answers(for: topic).count
+                if book.journal.hasPublishedAnswer(for: topic) { count += 1 }
+            }
+            record("lookup24", from: start)
+            XCTAssertEqual(count, 24)
+        }
+        let thumbnailFolder = folder.appending(path: "TopicThumbnails-v1")
+        for (name, visible) in [("disk24", 0), ("fresh24", 0), ("grid4", 4), ("grid24", 24)] {
+            for _ in 0..<5 {
+                if name != "disk24" { try FileManager.default.removeItem(at: thumbnailFolder) }
+                let reopened = TopicPhotos(folder: folder) { _, _, _ in throw Problem.connection }
+                let start = clock.now
+                if visible == 0 {
+                    for topic in topics { draw(try await reopened.photo(for: topic, size: size)) }
+                } else {
+                    try await withThrowingTaskGroup(of: TopicPhoto.self) { group in
+                        for topic in topics.prefix(visible) {
+                            group.addTask { try await reopened.photo(for: topic, size: size) }
+                        }
+                        for try await photo in group { draw(photo) }
+                    }
+                }
+                record(name, from: start)
+                await reopened.finishThumbnailWrites()
+            }
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AssetServer.self]
+        let client = PhotoClient(configuration: configuration)
+        for _ in 0..<5 {
+            let start = clock.now
+            for _ in 0..<10 {
+                let data = try await client.fetch("synthetic", "image/webp", 65536)
+                XCTAssertEqual(data.count, 65536)
+            }
+            record("receive10", from: start)
+        }
+        return samples
+    }
+
+    @MainActor
+    func testFullLibraryCache() async throws {
+        let files = FileManager.default
+        let root = try XCTUnwrap(Bundle(for: PhotoTests.self).resourceURL)
+        let directory = try PhotoFixtures.directory(self)
+        let log = FetchLog()
+        let store = TopicPhotos(folder: directory) { path, _, _ in
+            await log.record(path)
+            return try Data(contentsOf: root.appending(path: path))
+        }
+        let row = PhotoSize.row(width: 92, scale: 3)
+        let topics = (0..<365).flatMap { day in Slot.allCases.map { Topic(day: day, slot: $0) } }
+        var reference = [Topic: [Data]]()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        func checksum(_ photo: TopicPhoto) -> Data {
+            autoreleasepool {
+                let renderer = UIGraphicsImageRenderer(size: photo.image.size, format: format)
+                let png = renderer.pngData { _ in photo.image.draw(at: .zero) }
+                return Data(SHA256.hash(data: png))
+            }
+        }
+        for topic in topics {
+            let small = try await store.photo(for: topic, size: row)
+            let calendar = await store.cached(topic, size: .tile)
+            let tile = try XCTUnwrap(calendar)
+            XCTAssertEqual(small.picture.id, topic.id)
+            XCTAssertEqual(tile.picture.id, topic.id)
+            XCTAssertEqual(small.image.size.width, 276)
+            XCTAssertEqual(tile.image.size.width, 224)
+            reference[topic] = [checksum(small), checksum(tile)]
+        }
+        let paths = await log.paths
+        XCTAssertEqual(paths.count, 730)
+        XCTAssertEqual(Set(paths).count, 730)
+        let cache = directory.appending(path: "TopicThumbnails-v1")
+        func checkSize() throws {
+            let contents = try files.contentsOfDirectory(at: cache, includingPropertiesForKeys: [.fileSizeKey])
+            XCTAssertEqual(contents.count, 256)
+            let total = try contents.reduce(0) { $0 + (try $1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
+            XCTAssertLessThanOrEqual(total, 128 * 1024 * 1024)
+            print("LIBRARY slots", contents.count, "bytes", total)
+        }
+        await store.finishThumbnailWrites()
+        try checkSize()
+        let offline = TopicPhotos(folder: directory) { _, _, _ in
+            XCTFail("Network request while offline")
+            throw URLError(.notConnectedToInternet)
+        }
+        for topic in topics.reversed() {
+            let small = try await offline.photo(for: topic, size: row)
+            let tile = try await offline.photo(for: topic, size: .tile)
+            XCTAssertEqual([checksum(small), checksum(tile)], reference[topic], topic.id)
+        }
+        await offline.finishThumbnailWrites()
+        try checkSize()
+        try await offline.clear()
+        XCTAssertFalse(files.fileExists(atPath: cache.path))
+        XCTAssertFalse(files.fileExists(atPath: directory.path))
+        print("LIBRARY compared", topics.count, "topics, 2 sizes, fixture reads", paths.count)
+    }
+    #endif
 }
 #endif

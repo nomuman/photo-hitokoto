@@ -77,7 +77,7 @@ final class Notebook {
 
     private func applyJournal(_ next: Journal) {
         if journal.records != next.records {
-            let allowed = Set(next.records.values.lazy.filter(\.isPublished).map(\.topic))
+            let allowed = next.publishedTopics
             timeline.setPublications(allowed)
             feedback.setPublications(allowed)
         }
@@ -102,7 +102,7 @@ final class Notebook {
     }
 
     func appeared(_ topic: Topic, at date: Date = Date()) {
-        if !readError, journal.opened[topic.id] == nil, !journal.records.values.contains(where: { $0.topic == topic }) {
+        if !readError, journal.opened[topic.id] == nil, journal.answers(for: topic).isEmpty {
             note { $0.open(topic, at: date) }
         }
     }

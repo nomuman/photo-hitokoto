@@ -1,9 +1,76 @@
 import SwiftUI
 
-private struct HistoryEntry: Hashable {
+struct HistoryEntry: Hashable, Sendable {
     let topic: Topic
     let recordID: String?
     var localDay: DateComponents { DateText.localDay(topic.release) }
+}
+
+struct HistoryQuery: Equatable, Sendable {
+    let latest: Topic?
+    let savedOnly: Bool
+    let keyword: String
+    let answers: [Topic: [Record]]
+    let drafts: [String: String]
+    let timeZone: TimeZone
+
+    var entries: [HistoryEntry] {
+        guard let latest else { return [] }
+        func entry(for topic: Topic) -> HistoryEntry {
+            HistoryEntry(topic: topic, recordID: answers[topic]?.first?.id)
+        }
+        if savedOnly {
+            return answers.keys.filter { $0.number <= latest.number }.sorted { $0.number > $1.number }.map(entry)
+        }
+        return (1...latest.number).reversed().map { index in
+            entry(for: Topic(day: (index - 1) / 2, slot: index % 2 == 1 ? .morning : .evening))
+        }
+    }
+
+    private final class DateTerms {
+        let key: String
+        let label: String
+
+        init(topic: Topic, timeZone: TimeZone) {
+            key = topic.dayKey
+            label = DateText.date(topic.release, includeYear: true, timeZone: timeZone)
+        }
+
+        func contains(_ text: String) -> Bool {
+            key.contains(text) || label.localizedStandardContains(text)
+        }
+    }
+
+    private static let dates: NSCache<NSString, DateTerms> = {
+        let cache = NSCache<NSString, DateTerms>()
+        cache.countLimit = 8192
+        return cache
+    }()
+
+    private func dateMatches(_ topic: Topic) -> Bool {
+        let key = "\(timeZone.identifier)/\(topic.number)" as NSString
+        if let date = Self.dates.object(forKey: key) { return date.contains(keyword) }
+        let date = DateTerms(topic: topic, timeZone: timeZone)
+        Self.dates.setObject(date, forKey: key)
+        return date.contains(keyword)
+    }
+
+    @concurrent
+    func matchingEntries() async throws -> [HistoryEntry] {
+        try Task.checkCancellation()
+        guard !keyword.isEmpty else { return entries }
+        var result = [HistoryEntry]()
+        for entry in entries {
+            try Task.checkCancellation()
+            let topic = entry.topic
+            if let match = answers[topic]?.first(where: { $0.text.localizedStandardContains(keyword) }) {
+                result.append(HistoryEntry(topic: topic, recordID: match.id))
+            } else if drafts[topic.id]?.localizedStandardContains(keyword) == true || dateMatches(topic) {
+                result.append(entry)
+            }
+        }
+        return result
+    }
 }
 
 struct HistoryView: View {
@@ -12,9 +79,11 @@ struct HistoryView: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var phase
+    @Environment(\.timeZone) private var timeZone
     @State private var mode = Mode.all
     @State private var selection: Date?
     @State private var search = ""
+    @State private var searchResults: [HistoryEntry]?
     @FocusState private var searching: Bool
     @State private var path = [HistoryEntry]()
 
@@ -23,24 +92,14 @@ struct HistoryView: View {
         return model.feedback.refreshID
     }
 
-    private var topics: [HistoryEntry] {
-        guard let latest = Topic.latest(at: model.current) else { return [] }
-        let keyword = search.clean
-        let grouped = Dictionary(grouping: model.journal.records.values, by: \.topic)
-        return (1...latest.number).reversed().compactMap { index in
-            let item = Topic(day: (index - 1) / 2, slot: index % 2 == 1 ? .morning : .evening)
-            let answers = grouped[item] ?? []
-            if mode == .saved && answers.isEmpty { return nil }
-            let matches = keyword.isEmpty ? answers : answers.filter { $0.text.localizedStandardContains(keyword) }
-            if !keyword.isEmpty, matches.isEmpty,
-               !(model.journal.drafts[item.id] ?? "").localizedStandardContains(keyword),
-               !item.dayKey.contains(keyword), !item.fullStamp.localizedStandardContains(keyword) { return nil }
-            let preview = (matches.isEmpty ? answers : matches).max { ($0.saved, $0.id) < ($1.saved, $1.id) }
-            return HistoryEntry(topic: item, recordID: preview?.id)
-        }
+    private var listQuery: HistoryQuery? {
+        guard mode != .calendar else { return nil }
+        return HistoryQuery(latest: Topic.latest(at: model.current), savedOnly: mode == .saved, keyword: search.clean,
+                            answers: model.journal.answersByTopic, drafts: model.journal.drafts, timeZone: timeZone)
     }
 
     var body: some View {
+        let query = listQuery
         let unread = model.unreadLaughs
         NavigationStack(path: $path) {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -79,13 +138,22 @@ struct HistoryView: View {
                     }
                 }
                 .padding(.bottom, 8)
-                if mode == .calendar {
-                    HistoryCalendar(selection: $selection)
+                if let query {
+                    list(query, unread: unread)
                 } else {
-                    list
+                    HistoryCalendar(selection: $selection)
                 }
             }
             .pageScroll(width: mode == .calendar ? 1060 : 720)
+            .task(id: query) {
+                guard let query, !query.keyword.isEmpty else {
+                    searchResults = nil
+                    return
+                }
+                if let matches = try? await query.matchingEntries(), !Task.isCancelled {
+                    searchResults = matches
+                }
+            }
             .accessibilityHidden(model.page != nil)
             .navigationDestination(for: HistoryEntry.self) { entry in
                 GeometryReader { area in
@@ -118,9 +186,8 @@ struct HistoryView: View {
         .onChange(of: model.tab) { _, new in if new != .history { path = [] } }
     }
 
-    @ViewBuilder private var list: some View {
-        let unread = model.unreadLaughs
-        if (Topic.latest(at: model.current)?.number ?? 0) > 6 || !search.isEmpty {
+    @ViewBuilder private func list(_ query: HistoryQuery, unread: Set<Topic>) -> some View {
+        if (query.latest?.number ?? 0) > 6 || !search.isEmpty {
             HStack(spacing: 8) {
                 Pin(.pinSearch)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -150,24 +217,26 @@ struct HistoryView: View {
             }
             .padding(.vertical, 4)
         }
-        let items = topics
-        if items.isEmpty {
+        let items = query.keyword.isEmpty ? query.entries : searchResults ?? []
+        if items.isEmpty, query.keyword.isEmpty || searchResults != nil {
             empty
         }
         let year = DateText.localDay(model.current).year
-        ForEach(Array(items.enumerated()), id: \.element.topic) { index, entry in
+        ForEach(items.enumerated(), id: \.element.topic) { index, entry in
             let topic = entry.topic
             let day = entry.localDay
-            if index == 0 || items[index - 1].localDay != day {
-                Text(verbatim: day.year == year ? topic.stamp : topic.fullStamp)
-                    .font(.seedTitle3).padding(.top, 24).padding(.bottom, 4)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            NavigationLink(value: entry) {
-                HistoryRow(topic: topic, record: entry.recordID.flatMap { model.journal.records[$0] }, hasUnread: unread.contains(topic))
-            }.buttonStyle(.plain).accessibilityIdentifier("history-\(topic.id)")
-            if index + 1 < items.count && items[index + 1].localDay != day {
-                Divider().padding(.top, 8)
+            VStack(alignment: .leading, spacing: 0) {
+                if index == 0 || items[index - 1].localDay != day {
+                    Text(verbatim: day.year == year ? topic.stamp : topic.fullStamp)
+                        .font(.seedTitle3).padding(.top, 24).padding(.bottom, 4)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                NavigationLink(value: entry) {
+                    HistoryRow(topic: topic, record: entry.recordID.flatMap { model.journal.records[$0] }, hasUnread: unread.contains(topic))
+                }.buttonStyle(.plain).accessibilityIdentifier("history-\(topic.id)")
+                if index + 1 < items.count && items[index + 1].localDay != day {
+                    Divider().padding(.top, 8)
+                }
             }
         }
     }
@@ -214,7 +283,7 @@ private struct HistoryRow: View {
         let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                                              : AnyLayout(HStackLayout(spacing: LayoutScale.rowGap))
         layout {
-            TopicImage(topic: topic).frame(width: type.isAccessibilitySize ? 132 : LayoutScale.rowPhoto)
+            TopicThumbnail(topic: topic, width: type.isAccessibilitySize ? 132 : LayoutScale.rowPhoto)
             VStack(alignment: .leading, spacing: 6) {
                 if let record {
                     Text(verbatim: record.text)

@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 
 @MainActor
@@ -115,32 +116,47 @@ enum Brand: String {
     }
 }
 
-struct LaunchFrames {
+final class LaunchFrames: Sendable {
+    actor Store {
+        private let cache = NSCache<NSString, LaunchFrames>()
+
+        func load() -> LaunchFrames? {
+            if let frames = cache.object(forKey: "LaunchFrames") { return frames }
+            guard let frames = LaunchFrames() else { return nil }
+            cache.setObject(frames, forKey: "LaunchFrames")
+            return frames
+        }
+    }
+
+    static let store = Store()
     static let count = 30
     private static let columns = 6
     private static let size = 384
-    private let sheet: CGImage
+    let sheet: CGImage
 
     init?() {
         guard let asset = NSDataAsset(name: "LaunchFrames"),
-              let image = UIImage(data: asset.data)?.cgImage,
+              let source = CGImageSourceCreateWithData(asset.data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
               image.width == Self.columns * Self.size,
               image.height == Self.count / Self.columns * Self.size else { return nil }
         sheet = image
     }
 
-    func image(at index: Int) -> CGImage? {
-        guard (0..<Self.count).contains(index) else { return nil }
-        return sheet.cropping(to: CGRect(
-            x: index % Self.columns * Self.size, y: index / Self.columns * Self.size,
-            width: Self.size, height: Self.size
-        ))
+    func frame(at index: Int, side: CGFloat) -> some View {
+        Image(decorative: sheet, scale: 2)
+            .resizable()
+            .frame(width: side * CGFloat(Self.columns), height: side * CGFloat(Self.count / Self.columns))
+            .offset(x: -side * CGFloat(index % Self.columns), y: -side * CGFloat(index / Self.columns))
+            .frame(width: side, height: side, alignment: .topLeading)
+            .clipped()
+            .environment(\.layoutDirection, .leftToRight)
     }
 }
 
 private struct LaunchIntro: View {
     @Environment(\.scenePhase) private var phase
-    @State private var frame: CGImage?
+    @State private var artwork: LaunchFrames?
     @State private var index = 0
     let finish: () -> Void
 
@@ -153,9 +169,8 @@ private struct LaunchIntro: View {
         ZStack {
             Color.paper.ignoresSafeArea()
             VStack(spacing: 2) {
-                if let frame {
-                    Image(decorative: frame, scale: 2)
-                        .resizable().frame(width: 168, height: 168)
+                if let artwork {
+                    artwork.frame(at: index, side: 168)
                         .shadow(color: .black.opacity(0.13), radius: 6, y: 6)
                 }
                 Group {
@@ -179,15 +194,15 @@ private struct LaunchIntro: View {
         .task(id: phase) {
             guard phase == .active else { return }
             defer { finish() }
-            guard let frames = LaunchFrames() else { return }
-            frame = frames.image(at: 0)
             let clock = ContinuousClock()
             let start = clock.now
+            guard let frames = await LaunchFrames.store.load(), !Task.isCancelled else { return }
+            artwork = frames
             do {
                 for next in 1..<LaunchFrames.count {
                     try await clock.sleep(until: start + .seconds(Double(next) / 30))
+                    guard clock.now < start + .seconds(Double(next + 1) / 30) else { continue }
                     index = next
-                    frame = frames.image(at: next)
                 }
                 try await clock.sleep(until: start + .seconds(1))
             } catch { return }

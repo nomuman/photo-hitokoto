@@ -583,7 +583,7 @@ final class PlayTests: XCTestCase {
         }
     }
 
-    func testLargeTypeCanOpenComposer() {
+    func testLargeTypeCanOpenComposer() throws {
         open(size: .accessibilityLarge)
         picture("10-Large")
         button("write")
@@ -603,8 +603,15 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: waitTime))
         XCTAssertTrue(input.isHittable)
         XCTAssertEqual(input.value as? String, "Tomorrow")
-        XCTAssertTrue(app.buttons["send"].isHittable)
         XCTAssertTrue(app.staticTexts["このお題でひとことを公開している人だけが読めます。はじめは名前を表示しません。"].isHittable)
+        let action = app.buttons["send"]
+        if action.frame.maxY > app.frame.maxY {
+            picture("Copy-LargePublishInfo")
+            app.swipeUp()
+        }
+        XCTAssertTrue(action.isEnabled && action.isHittable)
+        XCTAssertLessThanOrEqual(action.frame.maxY, app.frame.maxY)
+        try verifyButtonIsDrawn(action, language: "ja")
         picture("Copy-LargePublish")
         button("閉じる")
         XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: waitTime))
@@ -732,7 +739,7 @@ final class PlayTests: XCTestCase {
     #if HITOKOTO_LOCAL_WORLD && DEBUG && targetEnvironment(simulator)
     private func openFirstDay(slot: Int) {
         tap(app.tabBars.buttons["お題一覧"])
-        let search = field("search")
+        let search = app.textFields["search"]
         if search.exists, search.value as? String != "2026-12-27" {
             XCTAssertEqual(search.label, "ひとことや日付で検索")
             verifySingleInput(search)
@@ -1410,7 +1417,12 @@ final class PlayTests: XCTestCase {
         XCTAssertEqual(workCount.label, "1件を選択中、最大3件")
         XCTAssertFalse(save.isEnabled)
         pen.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: waitTime))
         pen.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 17))
+        XCTAssertTrue(app.staticTexts["name-excess"].waitForNonExistence(timeout: waitTime))
+        XCTAssertEqual(save.label, "匿名で代表作にする")
+        XCTAssertTrue(keyboard.waitForExistence(timeout: waitTime))
         pen.typeText("Taro")
         verifyWritingInsets(pen)
         XCTAssertTrue(app.staticTexts["name-excess"].waitForNonExistence(timeout: waitTime))

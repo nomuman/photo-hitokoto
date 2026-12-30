@@ -184,6 +184,7 @@ struct ShowcaseView: View {
     private var saveButton: some View {
         Button(saveTitle) {
             guard !scrolling else { return }
+            editingPen = false
             Task {
                 do {
                     try await model.saveShowcase(works: selection, pen: pen)
@@ -205,7 +206,7 @@ struct ShowcaseView: View {
             let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                                                  : AnyLayout(HStackLayout(spacing: LayoutScale.rowGap))
             layout {
-                TopicImage(topic: record.topic).frame(width: size.isAccessibilitySize ? 132 : LayoutScale.rowPhoto)
+                TopicThumbnail(topic: record.topic, width: size.isAccessibilitySize ? 132 : LayoutScale.rowPhoto)
                 HStack(alignment: .center, spacing: 8) {
                     Text(verbatim: record.text)
                         .font(selected ? .seedHeadline : .seedBody)

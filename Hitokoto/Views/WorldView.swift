@@ -172,7 +172,7 @@ struct WorldView: View {
     }
 
     private var answeredPhotos: some View {
-        let answered = Set(model.journal.published.map(\.topic)).filter { !timeline.lockedTopics.contains($0) }.sorted { $0.number > $1.number }
+        let answered = model.journal.publishedTopics.filter { !timeline.lockedTopics.contains($0) }.sorted { $0.number > $1.number }
         return ForEach(answered.prefix(3)) { topic in
             promptLink(topic, title: topic.title)
                 .accessibilityIdentifier("answered-\(topic.id)")
@@ -182,7 +182,7 @@ struct WorldView: View {
     private func promptLink(_ topic: Topic, title: String) -> some View {
         Button { model.showWorld(topic) } label: {
             HStack(spacing: LayoutScale.rowGap) {
-                TopicImage(topic: topic).frame(width: type.isAccessibilitySize ? 72 : LayoutScale.rowPhoto)
+                TopicThumbnail(topic: topic, width: type.isAccessibilitySize ? 72 : LayoutScale.rowPhoto)
                 Text(verbatim: title).font(.seedSubheadlineBold)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -305,7 +305,7 @@ struct WorldView: View {
     private func lockedPhoto(_ topic: Topic) -> some View {
         Button { openPrompt(topic) } label: {
             HStack(spacing: LayoutScale.rowGap) {
-                TopicImage(topic: topic).frame(width: LayoutScale.rowPhoto)
+                TopicThumbnail(topic: topic, width: LayoutScale.rowPhoto)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: topic.title).font(.seedCaption).foregroundStyle(Color.softInk)
                     Text(actionTitle(topic)).font(.seedSubheadlineBold)
@@ -332,14 +332,20 @@ struct WorldView: View {
             .padding(.top, 24)
     }
 
-    private static let emptyArtwork = LaunchFrames()?.image(at: 17)
+    private struct EmptyArtwork: View {
+        @State private var artwork: LaunchFrames?
+
+        var body: some View {
+            Color.clear.frame(width: 116, height: 116)
+                .overlay { artwork?.frame(at: 17, side: 116) }
+                .task { artwork = await LaunchFrames.store.load() }
+        }
+    }
 
     private var empty: some View {
         VStack(spacing: 16) {
             if timeline.filter == nil && timeline.lockedTopics.isEmpty && timeline.posts.isEmpty {
-                if let image = Self.emptyArtwork {
-                    Image(decorative: image, scale: 3).resizable().scaledToFit().frame(width: 116)
-                }
+                EmptyArtwork()
             }
             Text(emptyMessage)
                 .font(timeline.filter == nil ? .seedHeadline : .seedSubheadline)

@@ -63,10 +63,14 @@ struct ReminderStreak {
     private let count: Int
 
     init(journal: Journal, now: Date = Date(), timeZone: TimeZone = .current) {
+        self.init(records: journal.records, now: now, timeZone: timeZone)
+    }
+
+    init(records: [String: Record], now: Date = Date(), timeZone: TimeZone = .current) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         self.calendar = calendar
-        let days = Set(journal.records.values.compactMap { record in
+        let days = Set(records.values.compactMap { record in
             record.saved <= now && record.topic.release <= now ? calendar.startOfDay(for: record.saved) : nil
         })
         let latest = days.max()
@@ -112,18 +116,21 @@ final class Reminders: ObservableObject {
     @Published private(set) var busy = false
     private let center = UNUserNotificationCenter.current()
     private static let prefix = "photo.topic."
-    private var requested: (slots: Set<Slot>, streak: ReminderStreak, ask: Bool, titlesOnly: Bool)?
+    private var requested: (slots: Set<Slot>, records: [String: Record], ask: Bool, titlesOnly: Bool)?
 
     func update(_ journal: Journal, ask: Bool = false, titlesOnly: Bool = false) async {
         let slots = journal.notifications
         if slots.isEmpty && titlesOnly { return }
-        requested = (slots, ReminderStreak(journal: journal), ask || requested?.ask == true, titlesOnly && !busy)
+        requested = (slots, journal.records, ask || requested?.ask == true, titlesOnly && !busy)
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        while let (slots, streak, prompt, localOnly) = requested {
+        while let (slots, records, prompt, localOnly) = requested {
             requested = nil
             status = .checking
+            let streak = await Task.detached(priority: .utility) {
+                ReminderStreak(records: slots.isEmpty ? [:] : records)
+            }.value
             status = await apply(slots, streak: streak, ask: prompt, titlesOnly: localOnly)
         }
     }
@@ -224,7 +231,7 @@ final class Reminders: ObservableObject {
         return items
     }
 
-    static func content(for topic: Topic, photo: TopicPhoto?, temporaryFile: URL) throws -> UNMutableNotificationContent {
+    nonisolated static func content(for topic: Topic, photo: TopicPhoto?, temporaryFile: URL) throws -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = L("お題が届きました")
         content.body = photo?.description(for: topic) ?? topic.photoDescription
@@ -243,7 +250,9 @@ final class Reminders: ObservableObject {
     private func register(_ topic: Topic, photo: TopicPhoto?, title: String) async throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
         defer { try? FileManager.default.removeItem(at: temp) }
-        let content = try Self.content(for: topic, photo: photo, temporaryFile: temp)
+        let content = try await Task.detached(priority: .utility) {
+            try Self.content(for: topic, photo: photo, temporaryFile: temp)
+        }.value
         content.title = title
         var when = Topic.calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: topic.release)
         when.calendar = Topic.calendar

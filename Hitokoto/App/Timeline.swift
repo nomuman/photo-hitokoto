@@ -99,7 +99,7 @@ final class Timeline {
 
     func canRead(in journal: Journal) -> Bool {
         if let filter { return journal.hasPublishedAnswer(for: filter) }
-        return journal.records.values.contains(where: \.isPublished)
+        return !journal.publishedTopics.isEmpty
     }
 
     func load(_ api: WorldAPI, more: Bool = false, force: Bool = false) async {

@@ -88,9 +88,71 @@ extension String {
     }
 }
 
+@propertyWrapper
+struct JournalRecords: Codable, Equatable {
+    struct Index {
+        let answers: [Topic: [Record]]
+        let published: [Record]
+        let publishedTopics: Set<Topic>
+        let fastest: Record?
+
+        init(_ records: [String: Record]) {
+            answers = Dictionary(grouping: records.values, by: \.topic).mapValues {
+                $0.sorted { ($0.saved, $0.id) > ($1.saved, $1.id) }
+            }
+            published = records.values.filter(\.isPublished).sorted { $0.saved > $1.saved }
+            publishedTopics = Set(published.map(\.topic))
+            fastest = records.values.min { ($0.seconds, $0.saved) < ($1.seconds, $1.saved) }
+        }
+    }
+
+    private final class Cache {
+        let lock = NSLock()
+        var index: Index?
+        var encoded: Data?
+    }
+
+    private var cache = Cache()
+    var wrappedValue: [String: Record] {
+        didSet { cache = Cache() }
+    }
+
+    init(wrappedValue: [String: Record]) { self.wrappedValue = wrappedValue }
+
+    init(from decoder: Decoder) throws {
+        wrappedValue = try [String: Record](from: decoder)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try wrappedValue.encode(to: encoder)
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.cache === rhs.cache || lhs.wrappedValue == rhs.wrappedValue
+    }
+
+    var index: Index {
+        cache.lock.withLock {
+            if let index = cache.index { return index }
+            let index = Index(wrappedValue)
+            cache.index = index
+            return index
+        }
+    }
+
+    func encoded() throws -> Data {
+        try cache.lock.withLock {
+            if let data = cache.encoded { return data }
+            let data = try JSONEncoder().encode(wrappedValue)
+            cache.encoded = data
+            return data
+        }
+    }
+}
+
 struct Journal: Codable, Equatable {
     var version = 2
-    var records: [String: Record] = [:]
+    @JournalRecords var records: [String: Record] = [:]
     var drafts: [String: String] = [:]
     var opened: [String: Date] = [:]
     var notifications: Set<Slot> = []
@@ -110,18 +172,16 @@ struct Journal: Codable, Equatable {
     var askedForReminders = false
 
     var startsWithReader: Bool {
-        opensReader == true && records.values.contains(where: \.isPublished)
+        opensReader == true && !publishedTopics.isEmpty
     }
 
     func answers(for topic: Topic) -> [Record] {
-        records.values.filter { $0.topic == topic }
-            .sorted { ($0.saved, $0.id) > ($1.saved, $1.id) }
+        answersByTopic[topic] ?? []
     }
 
     func hasPublishedAnswer(for topic: Topic, excluding ticket: String? = nil) -> Bool {
-        records.values.contains {
-            $0.topic == topic && $0.isPublished && $0.publication?.ticket != ticket
-        }
+        guard let ticket else { return publishedTopics.contains(topic) }
+        return answers(for: topic).contains { $0.isPublished && $0.publication?.ticket != ticket }
     }
 
     func isLastPublished(_ record: Record) -> Bool {
@@ -129,14 +189,13 @@ struct Journal: Codable, Equatable {
     }
 
     func record(for post: WorldPost) -> Record? {
-        guard let ticket = post.ticket else { return nil }
-        return records.values.first { $0.topic == post.topic && $0.publication?.ticket == ticket }
+        guard let ticket = post.ticket, let topic = post.topic else { return nil }
+        return answers(for: topic).first { $0.publication?.ticket == ticket }
     }
 
-    var published: [Record] {
-        records.values.filter(\.isPublished)
-            .sorted { $0.saved > $1.saved }
-    }
+    var answersByTopic: [Topic: [Record]] { _records.index.answers }
+    var published: [Record] { _records.index.published }
+    var publishedTopics: Set<Topic> { _records.index.publishedTopics }
 
     var hasLegacy: Bool {
         hasJoined || records.values.contains { !$0.deliveries.isEmpty }
@@ -146,8 +205,19 @@ struct Journal: Codable, Equatable {
         worldActivity == true || records.values.contains { $0.publication != nil }
     }
 
-    var fastest: Record? {
-        records.values.min { ($0.seconds, $0.saved) < ($1.seconds, $1.saved) }
+    var fastest: Record? { _records.index.fastest }
+
+    fileprivate func fileData() throws -> Data {
+        let encoder = JSONEncoder()
+        guard !records.isEmpty else { return try encoder.encode(self) }
+        var metadata = self
+        metadata.records = [:]
+        var data = try encoder.encode(metadata)
+        let empty = Data(#""records":{}"#.utf8)
+        guard let field = data.range(of: empty),
+              data.range(of: empty, options: .backwards) == field else { return try encoder.encode(self) }
+        data.replaceSubrange((field.upperBound - 2)..<field.upperBound, with: try _records.encoded())
+        return data
     }
 
     mutating func open(_ topic: Topic, at now: Date) {
@@ -243,7 +313,7 @@ struct JournalFile {
         do {
             let directory = url.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let data = try JSONEncoder().encode(journal)
+            let data = try journal.fileData()
             try data.write(to: url, options: [.atomic, .completeFileProtection])
         } catch {
             throw Problem.storage

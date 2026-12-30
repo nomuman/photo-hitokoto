@@ -419,9 +419,21 @@ struct SettingsButton: View {
     }
 }
 
+struct TopicThumbnail: View {
+    @Environment(\.displayScale) private var scale
+    let topic: Topic
+    let width: CGFloat
+
+    var body: some View {
+        TopicImage(topic: topic, size: .row(width: width, scale: scale))
+            .frame(width: width)
+    }
+}
+
 struct TopicImage: View {
     let topic: Topic
     var radius: CGFloat = LayoutScale.thumbnail
+    var size: PhotoSize = .full
     @Environment(\.scenePhase) private var phase
     @State private var photo: TopicPhoto?
     @State private var failed: String?
@@ -463,17 +475,19 @@ struct TopicImage: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: radius))
-        .onChange(of: "\(topic.id)-\(attempt)", initial: true) {
+        .onChange(of: "\(topic.id)-\(size.pixels)-\(attempt)", initial: true) {
             load?.cancel()
             failed = nil
-            photo = nil
+            if photo?.picture.id != topic.id { photo = nil }
             load = Task {
                 do {
-                    let result = try await TopicPhotos.shared.photo(for: topic)
+                    let result = try await TopicPhotos.shared.photo(for: topic, size: size)
                     guard !Task.isCancelled else { return }
                     photo = result
                 } catch {
-                    if !Task.isCancelled { failed = topic.id }
+                    guard !Task.isCancelled else { return }
+                    photo = nil
+                    failed = topic.id
                 }
             }
         }

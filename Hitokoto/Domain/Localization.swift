@@ -36,11 +36,17 @@ enum DateText {
         return calendar.dateComponents([.year, .month, .day], from: date)
     }
 
-    static func date(_ date: Date, includeYear: Bool) -> String {
+    private static let formatters = NSCache<NSString, DateFormatter>()
+
+    static func date(_ date: Date, includeYear: Bool, timeZone zone: TimeZone = .current) -> String {
+        let template = includeYear ? "yMMMdEEE" : "MMMdEEE"
+        let key = "\(zone.identifier)/\(template)" as NSString
+        if let formatter = formatters.object(forKey: key) { return formatter.string(from: date) }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
-        formatter.timeZone = .autoupdatingCurrent
-        formatter.setLocalizedDateFormatFromTemplate(includeYear ? "yMMMdEEE" : "MMMdEEE")
+        formatter.timeZone = zone
+        formatter.setLocalizedDateFormatFromTemplate(template)
+        formatters.setObject(formatter, forKey: key)
         return formatter.string(from: date)
     }
 }

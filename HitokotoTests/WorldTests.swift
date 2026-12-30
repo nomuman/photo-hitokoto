@@ -179,13 +179,31 @@ final class WorldTests: XCTestCase {
     func testLaunchArtworkAndLocalizedNames() throws {
         let frames = try XCTUnwrap(LaunchFrames())
         XCTAssertEqual(LaunchFrames.count, 30)
-        for index in 0..<LaunchFrames.count {
-            let frame = try XCTUnwrap(frames.image(at: index))
-            XCTAssertEqual(frame.width, 384)
-            XCTAssertEqual(frame.height, 384)
-            XCTAssertTrue([CGImageAlphaInfo.premultipliedFirst, .premultipliedLast, .first, .last].contains(frame.alphaInfo))
+        func pixels(_ view: some View) throws -> Data {
+            let image = try XCTUnwrap(ImageRenderer(content: view).cgImage)
+            XCTAssertEqual(image.width, 384)
+            XCTAssertEqual(image.height, 384)
+            let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+            let context = try XCTUnwrap(CGContext(data: nil, width: 384, height: 384, bitsPerComponent: 8,
+                                                 bytesPerRow: 384 * 4, space: space,
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 384, height: 384))
+            return Data(bytes: try XCTUnwrap(context.data), count: 384 * 384 * 4)
         }
-        XCTAssertNil(frames.image(at: LaunchFrames.count))
+        XCTAssertTrue([CGImageAlphaInfo.premultipliedFirst, .premultipliedLast, .first, .last].contains(frames.sheet.alphaInfo))
+        for index in 0..<LaunchFrames.count {
+            try autoreleasepool {
+                let area = CGRect(x: index % 6 * 384, y: index / 6 * 384, width: 384, height: 384)
+                let frame = try XCTUnwrap(frames.sheet.cropping(to: area))
+                let original = Image(decorative: frame, scale: 2).resizable().frame(width: 384, height: 384)
+                let expected = try pixels(original)
+                for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+                    let view = frames.frame(at: index, side: 384).environment(\.layoutDirection, direction)
+                    let result = try pixels(view)
+                    XCTAssertTrue(result == expected, "Frame \(index), \(direction)")
+                }
+            }
+        }
         for (brand, title) in [(Brand.ja, "写真でひとこと"), (.en, "Caption This!")] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: brand.rawValue.lowercased(), ofType: "lproj"))
             let localized = try XCTUnwrap(Bundle(path: path))

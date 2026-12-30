@@ -197,9 +197,9 @@ private struct CalendarTile: View {
                 guard let topic else { return }
                 let result: TopicPhoto?
                 if selected {
-                    result = try? await TopicPhotos.shared.photo(for: topic)
+                    result = try? await TopicPhotos.shared.photo(for: topic, size: .tile)
                 } else {
-                    result = await TopicPhotos.shared.cached(topic)
+                    result = await TopicPhotos.shared.cached(topic, size: .tile)
                 }
                 if !Task.isCancelled { photo = result }
             }

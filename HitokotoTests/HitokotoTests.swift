@@ -99,6 +99,56 @@ final class TopicTests: XCTestCase {
         XCTAssertEqual(DateText.localDay(newYear, timeZone: pacific).year, 2026)
     }
 
+    func testHistorySearchMatchesAnswersDraftsAndDatesAndStopsWhenCanceled() async throws {
+        let first = Topic(day: 0, slot: .morning)
+        let next = first.other(.evening)
+        let future = Topic(day: 1, slot: .morning)
+        let pacific = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        var journal = Journal()
+        let old = try journal.save("Café", for: first, at: first.release)
+        let recent = try journal.save("朝の一枚", for: first, at: first.release.addingTimeInterval(1))
+        _ = try journal.save("Café", for: future, at: future.release)
+        journal.drafts[next.id] = "下書き"
+        func query(_ keyword: String, saved: Bool = false) -> HistoryQuery {
+            HistoryQuery(latest: next, savedOnly: saved, keyword: keyword, answers: journal.answersByTopic,
+                         drafts: journal.drafts, timeZone: pacific)
+        }
+        XCTAssertEqual(query("").entries.map(\.topic), [next, first])
+        XCTAssertEqual(query("", saved: true).entries.map(\.recordID), [recent.id])
+        let text = try await query("cafe", saved: true).matchingEntries()
+        XCTAssertEqual(text.map(\.recordID), [old.id])
+        let draft = try await query("下書き").matchingEntries()
+        XCTAssertEqual(draft.map(\.topic), [next])
+        let saved = try await query("下書き", saved: true).matchingEntries()
+        XCTAssertTrue(saved.isEmpty)
+        let key = try await query(first.dayKey).matchingEntries()
+        XCTAssertEqual(key.map(\.topic), [next, first])
+        let stamp = DateText.date(first.release, includeYear: true, timeZone: pacific)
+        let local = try await query(stamp).matchingEntries()
+        XCTAssertEqual(local.map(\.topic), [first])
+        for digits in ["٢٧", "２７"] {
+            let expected = [next, first].filter {
+                $0.dayKey.contains(digits) ||
+                DateText.date($0.release, includeYear: true, timeZone: pacific).localizedStandardContains(digits)
+            }
+            let found = try await query(digits).matchingEntries()
+            XCTAssertEqual(found.map(\.topic), expected)
+        }
+
+        let gate = AsyncStream<Void>.makeStream()
+        let request = query("朝")
+        let pending = Task {
+            for await _ in gate.stream {}
+            return try await request.matchingEntries()
+        }
+        pending.cancel()
+        gate.continuation.finish()
+        do {
+            _ = try await pending.value
+            XCTFail("Canceled search returned results")
+        } catch is CancellationError {}
+    }
+
     func testHistoryMonthCountsLocalWritingDaysAndKeepsEveryAnswer() throws {
         let jan1 = Topic(day: 5, slot: .morning)
         let jan2 = Topic(day: 6, slot: .morning)
@@ -450,6 +500,43 @@ final class RecordTests: XCTestCase {
         try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
         addTeardownBlock { try FileManager.default.removeItem(at: path) }
         return path
+    }
+
+    func testCachedRecordsFollowCopiesAndNestedMutationsWithoutChangingFileFormat() throws {
+        let file = JournalFile(directory: try location())
+        var book = Journal()
+        let record = try book.save(#"「"records":{}」"#, for: a, at: a.release, id: "records")
+        let second = try book.save("笑った", for: a, at: a.release, id: "z")
+        let link = Publication(state: .visible, post: UUID().uuidString)
+        try book.setPublication(link, for: record)
+        try file.write(book)
+        let first = try file.load()
+        XCTAssertEqual(first.answers(for: a).map(\.id), [second.id, record.id])
+        XCTAssertEqual(first.publishedTopics, [a])
+        XCTAssertTrue(first.hasPublishedAnswer(for: a))
+        var edited = first
+        for value in [#""records":{}"#, "🙂\n\"\\", "次の案"] {
+            edited.drafts[b.id] = value
+            try file.write(edited)
+            let decoded = try JSONDecoder().decode(Journal.self, from: Data(contentsOf: file.url))
+            XCTAssertEqual(decoded, edited)
+            XCTAssertEqual(decoded.records[record.id]?.publication, link)
+        }
+        edited.records[record.id]?.publication?.state = .held
+        XCTAssertTrue(edited.publishedTopics.isEmpty)
+        XCTAssertTrue(edited.published.isEmpty)
+        XCTAssertFalse(edited.hasPublishedAnswer(for: a))
+        XCTAssertEqual(first.publishedTopics, [a])
+        XCTAssertEqual(first.published.first?.publication, link)
+        try file.write(edited)
+        XCTAssertEqual(try file.load(), edited)
+        try edited.delete(second)
+        XCTAssertEqual(edited.answers(for: a).map(\.id), [record.id])
+        try edited.delete(record)
+        XCTAssertNil(edited.fastest)
+        try file.write(edited)
+        XCTAssertEqual(try file.load(), edited)
+        XCTAssertFalse(try String(contentsOf: file.url, encoding: .utf8).contains(link.ticket))
     }
 
     func testFirstOpenPersistsAndDeletionRemovesPersonalBest() throws {

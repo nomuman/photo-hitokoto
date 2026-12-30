@@ -1,5 +1,8 @@
+import CryptoKit
 import Foundation
+import ImageIO
 import UIKit
+import UniformTypeIdentifiers
 
 struct TopicPhoto: Sendable {
     let picture: Picture
@@ -44,57 +47,214 @@ struct PhotoClient: Sendable {
             var request = URLRequest(url: url)
             request.setValue(mime, forHTTPHeaderField: "Accept")
             request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-            let (stream, response) = try await session.bytes(for: request)
-            defer { stream.task.cancel() }
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-                  http.url == url, http.mimeType == mime, http.expectedContentLength <= maximum
-            else { throw Problem.changed }
-            var data = Data()
-            data.reserveCapacity(maximum)
-            for try await byte in stream {
-                guard data.count < maximum else { throw Problem.changed }
-                data.append(byte)
-            }
-            return data
+            let task = session.dataTask(with: request)
+            let (stream, result) = AsyncThrowingStream<Data, Error>.makeStream()
+            task.delegate = PhotoTransfer(url: url, mime: mime, maximum: maximum, result: result)
+            defer { task.cancel() }
+            try Task.checkCancellation()
+            task.resume()
+            for try await data in stream { return data }
+            throw CancellationError()
         }
+    }
+}
+
+private final class PhotoTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let url: URL
+    private let mime: String
+    private let maximum: Int
+    private let result: AsyncThrowingStream<Data, Error>.Continuation
+    private var bytes: Data?
+
+    init(url: URL, mime: String, maximum: Int, result: AsyncThrowingStream<Data, Error>.Continuation) {
+        self.url = url
+        self.mime = mime
+        self.maximum = maximum
+        self.result = result
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.url == url,
+              http.mimeType == mime, http.expectedContentLength <= maximum else {
+            result.finish(throwing: Problem.changed)
+            completionHandler(.cancel)
+            return
+        }
+        bytes = Data(capacity: maximum)
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard let count = bytes?.count, data.count <= maximum - count else {
+            result.finish(throwing: Problem.changed)
+            dataTask.cancel()
+            return
+        }
+        bytes?.append(data)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error { result.finish(throwing: error) }
+        else if let bytes {
+            result.yield(bytes)
+            result.finish()
+        } else { result.finish(throwing: Problem.changed) }
+    }
+}
+
+struct PhotoSize: Equatable, Sendable {
+    let pixels: Int
+    static let full = PhotoSize(pixels: 0)
+    static let tile = PhotoSize(pixels: 224)
+
+    static func row(width: CGFloat, scale: CGFloat) -> Self {
+        Self(pixels: max(1, Int((width * scale).rounded(.up))))
+    }
+}
+
+private struct FileStamp: Equatable {
+    let inode: ino_t
+    let bytes: off_t
+    let seconds: time_t
+    let nanoseconds: Int
+
+    init?(_ url: URL) {
+        var info = stat()
+        guard url.withUnsafeFileSystemRepresentation({ path in
+            path.map { lstat($0, &info) == 0 } ?? false
+        }) else { return nil }
+        inode = info.st_ino
+        bytes = info.st_size
+        seconds = info.st_mtimespec.tv_sec
+        nanoseconds = info.st_mtimespec.tv_nsec
+    }
+}
+
+private final class PreparedPhoto {
+    let photo: TopicPhoto
+    let stamp: FileStamp
+
+    init(_ photo: TopicPhoto, stamp: FileStamp) {
+        self.photo = photo
+        self.stamp = stamp
+    }
+}
+
+private struct ThumbnailFile {
+    private static let limit = 512 * 1024
+    let url: URL
+    let pixels: Int
+    let key: Data
+
+    init?(folder: URL, picture: Picture, size: PhotoSize) {
+        guard (1...400).contains(size.pixels), let topic = Topic(id: picture.id) else { return nil }
+        let slot = size == .tile ? "tile-\(topic.number % 64)" : "row-\(topic.number % 192)"
+        url = folder.appending(path: slot)
+        pixels = size.pixels
+        key = Data("\(picture.sha256)/\(pixels)".utf8)
+    }
+
+    private func digest(_ data: Data) -> Data {
+        var hash = SHA256()
+        hash.update(data: key)
+        hash.update(data: data)
+        return Data(hash.finalize())
+    }
+
+    func load() -> CGImage? {
+        guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? file.close() }
+        let count = SHA256.Digest.byteCount
+        guard let data = try? file.read(upToCount: Self.limit + 1),
+              data.count > count, data.count <= Self.limit else { return nil }
+        let content = data.dropLast(count)
+        guard digest(content) == data.suffix(count),
+              let source = CGImageSourceCreateWithData(content as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
+              max(image.width, image.height) <= pixels else { return nil }
+        return image
+    }
+
+    func save(_ image: CGImage) {
+        let content = NSMutableData()
+        guard max(image.width, image.height) <= pixels,
+              let destination = CGImageDestinationCreateWithData(content, UTType.tiff.identifier as CFString, 1, nil) else { return }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination), content.length + SHA256.Digest.byteCount <= Self.limit else { return }
+        let checksum = digest(content as Data)
+        content.append(checksum)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? (content as Data).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }
 
 actor TopicPhotos {
     static let shared = TopicPhotos()
     private let folder: URL
+    private let thumbnails: URL
     private let fetch: PhotoClient.Fetch
     private var catalogs: [Int: [Picture]] = [:]
     private var yearLoads: [Int: Task<[Picture], Error>] = [:]
-    private var loads: [String: Task<TopicPhoto, Error>] = [:]
 
-    init(folder: URL = URL.applicationSupportDirectory.appending(path: "TopicPhotos-v1"),
-         fetch: @escaping PhotoClient.Fetch = PhotoClient().fetch) {
-        self.folder = folder
-        self.fetch = fetch
+    private struct Loaded {
+        let photo: TopicPhoto
+        let size: PhotoSize
+        let bytes: Data
     }
 
-    func photo(for topic: Topic) async throws -> TopicPhoto {
+    private var loads: [Topic: Task<Loaded, Error>] = [:]
+    private let images = NSCache<NSString, PreparedPhoto>()
+    private var preparations: [String: Task<TopicPhoto, Error>] = [:]
+    private var thumbnailWrite: Task<Void, Never>?
+    private var pendingWrites = 0
+    private static let decoders: OperationQueue = {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 4
+        queue.qualityOfService = .userInitiated
+        return queue
+    }()
+
+    init(folder: URL? = nil, fetch: @escaping PhotoClient.Fetch = PhotoClient().fetch) {
+        self.folder = folder ?? URL.applicationSupportDirectory.appending(path: "TopicPhotos-v1")
+        thumbnails = (folder ?? URL.cachesDirectory).appending(path: "TopicThumbnails-v1")
+        self.fetch = fetch
+        images.totalCostLimit = 64 * 1024 * 1024
+        images.countLimit = 240
+    }
+
+    func photo(for topic: Topic, size: PhotoSize = .full) async throws -> TopicPhoto {
         try Task.checkCancellation()
-        if let pending = loads[topic.id] { return try await pending.value }
+        if let ready = prepared(topic, size) { return ready }
+        if let pending = loads[topic] {
+            let loaded = try await pending.value
+            if loaded.size == size { return loaded.photo }
+            if let ready = prepared(topic, size) { return ready }
+            return try await prepare(loaded.bytes, loaded.photo.picture, size)
+        }
         let pending = Task {
             let picture = try await picture(for: topic)
             try Task.checkCancellation()
-            if let local = stored(picture) { return local }
+            if let bytes = stored(picture) {
+                let photo = try await prepare(bytes, picture, size)
+                return Loaded(photo: photo, size: size, bytes: bytes)
+            }
             let bytes = try await fetch("\(topic.photoYear)/\(picture.file).webp", "image/webp", picture.bytes)
             try Task.checkCancellation()
-            guard let result = decode(bytes, picture) else { throw Problem.changed }
-            try persist(bytes, as: picture.sha256 + ".webp")
-            return result
+            guard picture.matches(bytes) else { throw Problem.changed }
+            let photo = try await prepare(bytes, picture, size, save: true)
+            return Loaded(photo: photo, size: size, bytes: bytes)
         }
-        loads[topic.id] = pending
-        defer { loads[topic.id] = nil }
-        return try await pending.value
+        loads[topic] = pending
+        defer { loads[topic] = nil }
+        return try await pending.value.photo
     }
 
-    func cached(_ topic: Topic) -> TopicPhoto? {
-        guard let picture = topic.firstYearPicture ?? localCatalog(topic.photoYear)?[topic.photoIndex] else { return nil }
-        return stored(picture)
+    func cached(_ topic: Topic, size: PhotoSize = .full) async -> TopicPhoto? {
+        if let ready = prepared(topic, size) { return ready }
+        guard let picture = topic.firstYearPicture ?? localCatalog(topic.photoYear)?[topic.photoIndex],
+              let data = stored(picture) else { return nil }
+        return try? await prepare(data, picture, size)
     }
 
     private func picture(for topic: Topic) async throws -> Picture {
@@ -133,14 +293,86 @@ actor TopicPhotos {
         return try? file.read(upToCount: limit + 1)
     }
 
-    private func stored(_ picture: Picture) -> TopicPhoto? {
-        guard let data = read(picture.sha256 + ".webp", limit: picture.bytes) else { return nil }
-        return decode(data, picture)
+    private func stored(_ picture: Picture) -> Data? {
+        guard let data = read(picture.sha256 + ".webp", limit: picture.bytes), picture.matches(data) else { return nil }
+        return data
     }
 
-    private func decode(_ data: Data, _ picture: Picture) -> TopicPhoto? {
-        guard picture.matches(data), let image = UIImage(data: data), image.cgImage != nil else { return nil }
-        return TopicPhoto(picture: picture, image: image)
+    private func prepared(_ topic: Topic, _ size: PhotoSize) -> TopicPhoto? {
+        let key = "\(topic.id)/\(size.pixels)" as NSString
+        guard let entry = images.object(forKey: key) else { return nil }
+        let url = folder.appending(path: entry.photo.picture.sha256 + ".webp")
+        guard FileStamp(url) == entry.stamp else {
+            images.removeObject(forKey: key)
+            return nil
+        }
+        return entry.photo
+    }
+
+    private func prepare(_ data: Data, _ picture: Picture, _ size: PhotoSize, save: Bool = false) async throws -> TopicPhoto {
+        let key = "\(picture.id)/\(size.pixels)"
+        if let pending = preparations[key] { return try await pending.value }
+        let pending = Task {
+            let preview = ThumbnailFile(folder: thumbnails, picture: picture, size: size)
+            let decoded: (bitmap: CGImage?, cached: Bool) = await withCheckedContinuation { result in
+                Self.decoders.addOperation {
+                    if let bitmap = preview?.load() {
+                        result.resume(returning: (bitmap, true))
+                    } else {
+                        result.resume(returning: (Self.decode(data, size: size), false))
+                    }
+                }
+            }
+            guard let bitmap = decoded.bitmap else { throw Problem.changed }
+            let photo = TopicPhoto(picture: picture, image: UIImage(cgImage: bitmap))
+            let name = picture.sha256 + ".webp"
+            if save { try persist(data, as: name) }
+            if let stamp = FileStamp(folder.appending(path: name)) {
+                if !decoded.cached, let preview { saveThumbnail(preview, bitmap) }
+                images.setObject(PreparedPhoto(photo, stamp: stamp), forKey: key as NSString, cost: bitmap.bytesPerRow * bitmap.height)
+            }
+            return photo
+        }
+        preparations[key] = pending
+        defer { preparations[key] = nil }
+        return try await pending.value
+    }
+
+    private func saveThumbnail(_ file: ThumbnailFile, _ image: CGImage) {
+        guard pendingWrites < 8 else { return }
+        pendingWrites += 1
+        thumbnailWrite = Task.detached(priority: .utility) { [previous = thumbnailWrite] in
+            await previous?.value
+            file.save(image)
+            await self.didWriteThumbnail()
+        }
+    }
+
+    private func didWriteThumbnail() {
+        pendingWrites -= 1
+        if pendingWrites == 0 { thumbnailWrite = nil }
+    }
+
+    func finishThumbnailWrites() async {
+        await thumbnailWrite?.value
+    }
+
+    private static func decode(_ data: Data, size: PhotoSize) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        if size != .full,
+           let original = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary) {
+            let ratio = min(1, Double(size.pixels) / Double(max(original.width, original.height)))
+            let width = max(1, Int((Double(original.width) * ratio).rounded()))
+            let height = max(1, Int((Double(original.height) * ratio).rounded()))
+            if let space = CGColorSpace(name: CGColorSpace.sRGB),
+               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                       space: space, bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue) {
+                context.interpolationQuality = .medium
+                context.draw(original, in: CGRect(x: 0, y: 0, width: width, height: height))
+                if let image = context.makeImage() { return image }
+            }
+        }
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
     }
 
     private func persist(_ data: Data, as name: String) throws {
@@ -153,11 +385,15 @@ actor TopicPhotos {
         try data.write(to: directory.appending(path: name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    func clear() throws {
-        guard loads.isEmpty, yearLoads.isEmpty else { throw Problem.busy }
-        do {
-            try FileManager.default.removeItem(at: folder)
-        } catch let error as CocoaError where error.code == .fileNoSuchFile {}
+    func clear() async throws {
+        await finishThumbnailWrites()
+        guard loads.isEmpty, yearLoads.isEmpty, preparations.isEmpty, thumbnailWrite == nil else { throw Problem.busy }
+        images.removeAllObjects()
         catalogs.removeAll()
+        for directory in [thumbnails, folder] {
+            do {
+                try FileManager.default.removeItem(at: directory)
+            } catch let error as CocoaError where error.code == .fileNoSuchFile {}
+        }
     }
 }
