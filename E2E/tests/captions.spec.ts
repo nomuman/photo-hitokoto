@@ -16,6 +16,20 @@ test('Shared draft reopens privately after relaunch', { platforms: ['ios'] }, as
     if (await confirm.isVisible()) await confirm.tap()
     await expect(photo).toBeVisible()
   }
+  for (let step = 1; step < 5; step++) {
+    const next = screen.getByTestId(`guide-next-${step}`)
+    await expect(next).toHaveAccessibleName('次へ')
+    if (step === 4) {
+      const example = screen.getByTestId('guide-caption')
+      await expect(example).toHaveText('人手不足にもほどがある。')
+      await screen.getByTestId('guide-example').tap()
+      await expect(example).toHaveText('散歩って言ったよね？')
+    }
+    await next.tap()
+  }
+  const start = screen.getByTestId('guide-next-5')
+  await expect(start).toHaveAccessibleName('今日のお題を見る')
+  await start.tap()
   await expect(screen.getByTestId('settings')).toBeVisible()
   await openPrompt()
   const write = screen.getByTestId('write')
@@ -45,6 +59,7 @@ test('Shared draft reopens privately after relaunch', { platforms: ['ios'] }, as
 })
 
 test('Blank and overlong captions cannot be saved until corrected', { platforms: ['ios'] }, async ({ screen }) => {
+  await screen.getByTestId('guide-skip').tap()
   await screen.getByTestId('write').tap()
   const caption = screen.getByTestId('caption')
   const send = screen.getByTestId('send')
@@ -74,8 +89,11 @@ test('Cancel then delete the second answer without losing the first', { platform
   const remove = async (choice: string) => {
     const more = screen.getByTestId('more-record')
     await expect(more).toBeEnabled()
-    await more.tap()
     const deletion = screen.getByTestId('delete-record')
+    await expect.poll(async () => {
+      if (!await deletion.isVisible()) await more.tap()
+      return deletion.isVisible()
+    }).toBe(true)
     await expect(deletion).toHaveAccessibleName('ひとことを削除')
     await deletion.tap()
     await expect(screen.getByRole('button', '削除する')).toBeVisible()
@@ -83,6 +101,7 @@ test('Cancel then delete the second answer without losing the first', { platform
     await expect(screen.getByRole('button', '削除する')).toHaveCount(0)
     await expect(screen.getByRole('button', 'キャンセル')).toHaveCount(0)
   }
+  await screen.getByTestId('guide-skip').tap()
   await save('write', 'First answer')
   await save('write-again', 'Second answer')
   await remove('キャンセル')

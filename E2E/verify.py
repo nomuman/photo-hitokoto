@@ -40,7 +40,7 @@ def changed_paths(base):
 
 
 SWIFT = {
-    "ios": {"HitokotoApp", "Topic", "Compose", "TodayView", "Journal", "Notebook", "Participation"},
+    "ios": {"OnboardingView", "HitokotoApp", "Topic", "Compose", "TodayView", "Journal", "Notebook", "Participation"},
     "history": {"HistoryView", "HistoryCalendar", "HistoryMonth", "Journal", "Notebook"},
     "showcase": {"HistoryView", "Participation"},
     "publish": {"Compose", "Participation", "WorldAPI", "Notebook", "Timeline", "Journal", "WorldView", "CaptionModerator"},
@@ -82,6 +82,8 @@ def select(paths):
             if name in {"app-transaction", "world"}:
                 selected.add("moderation")
         elif path.startswith("Hitokoto/"):
+            if path.startswith("Hitokoto/Resources/Assets.xcassets/Guide"):
+                selected.add("ios")
             if ".lproj/" in path:
                 selected.add("languages")
             if path.endswith(".swift"):

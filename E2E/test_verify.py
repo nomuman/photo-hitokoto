@@ -13,6 +13,12 @@ class SelectionTests(unittest.TestCase):
                  "HitokotoTests/ParticipationTests.swift", "Hitokoto/Resources/Assets.xcassets/icon.png"]
         self.assertEqual(verify.select(paths), set())
 
+    def test_onboarding(self):
+        for path in ["Hitokoto/Views/OnboardingView.swift",
+                     "Hitokoto/Resources/Assets.xcassets/GuideMusic.dataset/Coast.m4a",
+                     "Hitokoto/Resources/Assets.xcassets/GuideDog.imageset/GuideDog.jpg"]:
+            self.assertEqual(verify.select([path]), {"ios"})
+
     def test_public_and_private_paths(self):
         self.assertEqual(verify.select(["Hitokoto/Views/Compose.swift"]), {"ios", "publish", "moderation"})
         self.assertEqual(verify.select(["Hitokoto/Domain/Journal.swift"]), {"ios", "history", "publish"})

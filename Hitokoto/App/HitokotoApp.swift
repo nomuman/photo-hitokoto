@@ -41,20 +41,33 @@ final class SnapshotCover: UIView {
 struct HitokotoApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
-    @State private var model = Notebook.startup()
+    @State private var model: Notebook
+    @State private var showingGuide: Bool
     @StateObject private var reminders = Reminders()
-    @State private var showingIntro = true
+    @State private var showingIntro: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     init() {
+        let notebook = Notebook.startup()
+        let firstLaunch = !notebook.readError && notebook.file.url == JournalFile().url
+            && !FileManager.default.fileExists(atPath: notebook.file.url.path)
+        _model = State(initialValue: notebook)
+        _showingGuide = State(initialValue: firstLaunch)
+        _showingIntro = State(initialValue: !firstLaunch)
         LineSeed.configureControls()
         SnapshotCover.observeScenes()
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                if showingGuide && !model.readError {
+                    OnboardingView { showingGuide = false }
+                } else {
+                    RootView()
+                }
+            }
                 .overlay {
                     if showingIntro && !model.readError && !reduceMotion && !voiceOver {
                         LaunchIntro { showingIntro = false }
@@ -72,12 +85,14 @@ struct HitokotoApp: App {
                 .onOpenURL { url in
                     if let topic = Topic(link: url) {
                         showingIntro = false
+                        showingGuide = false
                         model.receive(.prompt(topic))
                     }
                 }
                 .onChange(of: delegate.route, initial: true) { _, event in
                     if let event {
                         showingIntro = false
+                        showingGuide = false
                         model.receive(.notice(event.topic))
                         delegate.route = nil
                     }
