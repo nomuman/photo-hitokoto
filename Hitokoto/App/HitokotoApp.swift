@@ -81,11 +81,14 @@ struct HitokotoApp: App {
                         delegate.route = nil
                     }
                 }
+                .onChange(of: model.journal.records.count) {
+                    Task { await reminders.update(model.journal, titlesOnly: true) }
+                }
                 .task(id: phase) {
                     guard phase == .active, !model.readError else { return }
                     model.tick()
                     model.resumeEvent()
-                    await reminders.update(model.journal.notifications)
+                    await reminders.update(model.journal)
                 }
                 .task(id: phase) {
                     guard phase == .active else { return }
@@ -212,7 +215,7 @@ private struct RootView: View {
                             model.load()
                             if !model.readError {
                                 model.resumeEvent()
-                                Task { await reminders.update(model.journal.notifications) }
+                                Task { await reminders.update(model.journal) }
                             }
                         }.buttonStyle(ActionStyle(level: .main))
                     }
