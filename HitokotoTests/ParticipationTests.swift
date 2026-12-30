@@ -402,7 +402,7 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
         }
         let input = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
         let action = input?["action"] as? String ?? "unknown"
-        let proof = input?["appTransaction"] == nil ? "" : "+proof"
+        let proof = (input?["appTransaction"] as? String).map { $0 == "fresh" ? "+fresh" : "+proof" } ?? ""
         Self.lock.withLock { Self.requests[key, default: []].append(url.lastPathComponent + "/" + action + proof) }
     }
 
@@ -423,6 +423,10 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
         let response: String
         var headers = [String: String]()
         switch url.path {
+        case let path where path.hasPrefix("/store-stale-") && path.hasSuffix("/v4") &&
+            Self.lock.withLock({ Self.limited.insert(url).inserted }):
+            status = 403
+            response = #"{"error":"store"}"#
         case let path where path.hasPrefix("/store-deny-"):
             status = 403
             response = #"{"error":"suspended"}"#
@@ -479,13 +483,52 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
 
 extension ParticipationTests {
     private func localAPI(_ route: String, account: String = UUID().uuidString,
-                          proof: WorldAPI.DownloadProof? = nil) -> WorldAPI {
+                          proof: WorldAPI.DownloadProof? = nil, refresh: WorldAPI.DownloadProof? = nil) -> WorldAPI {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [CompatibilityServer.self]
         let api = WorldAPI(account: account, base: URL(string: "http://127.0.0.1:1/" + route)!, configuration: configuration,
-                           downloadProof: proof)
+                           downloadProof: proof, refreshProof: refresh)
         addTeardownBlock { try await api.clearIdentity() }
         return api
+    }
+
+    @MainActor
+    func testRetryPrivateCaptionWithRefreshedDownload() async throws {
+        let route = "store-" + UUID().uuidString
+        let api = localAPI(route, proof: { throw ServerFailure(error: "store") }, refresh: { "fresh" })
+        let book = Notebook(file: JournalFile(directory: try folder()), api: api, moderator: CaptionModerator { _ in .allow })
+        try await book.save("テスト", for: first, publish: false)
+        let saved = try XCTUnwrap(book.journal.answers(for: first).first)
+        try await book.publish(saved)
+        XCTAssertEqual(try book.file.load().answers(for: first).first?.publication?.state, .visible)
+        XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/publish+fresh"])
+    }
+
+    func testRejectedDownloadRefreshesOnlyOnTheNextExplicitWrite() async throws {
+        let route = "store-stale-" + UUID().uuidString
+        let api = localAPI(route, proof: { "old" }, refresh: { "fresh" })
+        do {
+            _ = try await api.send(Command(action: .publish), as: Receipt.self)
+            XCTFail("Expected a rejected proof")
+        } catch let failure as ServerFailure {
+            XCTAssertEqual(failure.error, "store")
+        }
+        _ = try await api.send(Command(action: .week), as: Receipt.self)
+        _ = try await api.send(Command(action: .choose), as: Receipt.self)
+        _ = try await api.send(Command(action: .publish), as: Receipt.self)
+        XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/publish+proof", "v3/week", "v4/choose+fresh", "v4/publish"])
+    }
+
+    func testCancelledVerificationNeverPublishes() async throws {
+        let route = "store-" + UUID().uuidString
+        let api = localAPI(route, proof: { throw CancellationError() }, refresh: { "fresh" })
+        do {
+            _ = try await api.send(Command(action: .publish), as: Receipt.self)
+            XCTFail("Expected cancellation")
+        } catch let failure as ServerFailure {
+            XCTAssertEqual(failure.error, "store")
+        }
+        XCTAssertEqual(CompatibilityServer.recorded(route), [])
     }
 
     func testDownloadIsCheckedOnlyOnFirstWriteIncludingAfterLocalCredentialDeletion() async throws {

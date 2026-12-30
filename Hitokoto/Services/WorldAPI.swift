@@ -189,11 +189,13 @@ actor WorldAPI {
     private let endpoint: URL
     typealias DownloadProof = @Sendable () async throws -> String
     private let downloadProof: DownloadProof?
+    private let refreshProof: DownloadProof?
+    private var refreshOnNextWrite = false
     private static let verified = Data("store-v1".utf8)
     private var usePrevious = false
 
     init(account: String = "world-installation", base: URL = service, configuration config: URLSessionConfiguration = .ephemeral,
-         downloadProof: DownloadProof? = nil) {
+         downloadProof: DownloadProof? = nil, refreshProof: DownloadProof? = nil) {
         config.timeoutIntervalForRequest = 18
         config.timeoutIntervalForResource = 30
         config.httpShouldSetCookies = false
@@ -205,16 +207,36 @@ actor WorldAPI {
         #if DEBUG && targetEnvironment(simulator)
         if base.host == "127.0.0.1" {
             self.downloadProof = downloadProof
+            self.refreshProof = refreshProof
             return
         }
         #endif
-        self.downloadProof = {
-            let result = try await AppTransaction.shared
-            guard case .verified(let transaction) = result,
-                  transaction.bundleID == Bundle.main.bundleIdentifier,
-                  !transaction.appTransactionID.isEmpty else { throw ServerFailure(error: "store") }
-            return result.jwsRepresentation
+        self.downloadProof = { try await Self.proof(AppTransaction.shared) }
+        self.refreshProof = { try await Self.proof(AppTransaction.refresh()) }
+    }
+
+    private static func proof(_ result: VerificationResult<AppTransaction>) throws -> String {
+        guard case .verified(let transaction) = result,
+              transaction.bundleID == Bundle.main.bundleIdentifier,
+              !transaction.appTransactionID.isEmpty else { throw ServerFailure(error: "store") }
+        return result.jwsRepresentation
+    }
+
+    private func proofForWrite(_ shared: DownloadProof) async throws -> String {
+        try Task.checkCancellation()
+        if !refreshOnNextWrite {
+            do {
+                return try await shared()
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch StoreKitError.userCancelled {
+                throw StoreKitError.userCancelled
+            } catch {
+                try Task.checkCancellation()
+            }
         }
+        guard let refreshProof else { throw ServerFailure(error: "store") }
+        return try await refreshProof()
     }
 
     private func identity(_ legacy: Bool) -> [String: Any] {
@@ -294,7 +316,7 @@ actor WorldAPI {
         body.appTransaction = nil
         if store, !access.verified, let downloadProof {
             do {
-                body.appTransaction = try await downloadProof()
+                body.appTransaction = try await proofForWrite(downloadProof)
                 try Task.checkCancellation()
             } catch {
                 throw ServerFailure(error: "store")
@@ -323,11 +345,17 @@ actor WorldAPI {
             }
             guard result.statusCode == 200 else {
                 let failure = (try? JSONDecoder().decode(ServerFailure.self, from: data)) ?? ServerFailure(error: "server")
+                if result.statusCode == 403, body.appTransaction != nil, failure.error == "store" {
+                    refreshOnNextWrite = true
+                }
                 if store, failure.error == "storeRequired" { setVerified(false, for: access) }
                 throw failure
             }
             let value = try JSONDecoder().decode(type, from: data)
-            if store, !access.verified { setVerified(true, for: access) }
+            if store, !access.verified {
+                refreshOnNextWrite = false
+                setVerified(true, for: access)
+            }
             return value
         } catch let error as ServerFailure {
             throw error
