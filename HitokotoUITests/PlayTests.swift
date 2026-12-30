@@ -427,7 +427,10 @@ final class PlayTests: XCTestCase {
             button("page-menu")
             button("柴犬のお題で練習")
         }
-        XCTAssertTrue(app.buttons["photo-0.18"].waitForExistence(timeout: waitTime))
+        let photo = app.buttons["photo-0.18"]
+        XCTAssertTrue(photo.waitForExistence(timeout: waitTime))
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "柴犬"), object: photo)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: waitTime), .completed, photo.description)
         XCTAssertFalse(app.buttons["practice-read"].exists)
         enterCaption("会議は散歩しながらにしよう。")
         button("send")
@@ -438,6 +441,7 @@ final class PlayTests: XCTestCase {
         let example = app.staticTexts["example"]
         show(example)
         XCTAssertEqual(example.label, "社長、しっぽは賛成してます。")
+        XCTAssertTrue(photo.label.contains("柴犬"))
         picture("39-PrivateExamples")
         button("next-example")
         XCTAssertTrue(example.label.contains("資料"))

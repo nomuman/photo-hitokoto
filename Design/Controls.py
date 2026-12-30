@@ -98,12 +98,32 @@ def verify_palette(filename, dark):
         raise ValueError(f"{filename} is missing base colors for {missing}")
 
 
-def save(name, angle=0, points=22, template=False, columns=1, rows=1):
+def last_frame(sheet, target, edge):
+    image = bpy.data.images.load(str(sheet.resolve()))
+    image.colorspace_settings.name = "Non-Color"
+    width = image.size[0]
+    source = image.pixels[:]
+    frame = bpy.data.images.new(target.stem, width=edge, height=edge, alpha=True)
+    frame.colorspace_settings.name = "Non-Color"
+    frame.pixels[:] = [c for y in range(1, edge + 1)
+                       for c in source[(y * width - edge) * 4:y * width * 4]]
+    frame.filepath_raw = str(target.resolve())
+    frame.file_format = 'PNG'
+    frame.save()
+    bpy.data.images.remove(frame)
+    bpy.data.images.remove(image)
+
+
+def save(name, angle=0, points=22, template=False, columns=1, rows=1, resting=None):
     camera.ortho_scale = 10 * max(columns, rows)
     root.rotation_euler.z = radians(angle)
     folder = output / f"Pin{name}.imageset"
     folder.mkdir(exist_ok=True)
+    if resting:
+        stills = output / f"Pin{resting}.imageset"
+        stills.mkdir(exist_ok=True)
     images = []
+    resting_images = []
     for dark in range(1 if template else 2):
         appearance(dark)
         for scale in [2, 3]:
@@ -119,9 +139,17 @@ def save(name, angle=0, points=22, template=False, columns=1, rows=1):
             if dark:
                 image["appearances"] = [{"appearance": "luminosity", "value": "dark"}]
             images.append(image)
+            if resting:
+                still = stills / f"{resting}{suffix}@{scale}x.png"
+                last_frame(folder / filename, still, points * scale)
+                verify_palette(str(still.resolve()), dark)
+                resting_images.append({**image, "filename": still.name})
     props = {"template-rendering-intent": "template" if template else "original"}
     catalog = {"images": images, "info": info, "properties": props}
     (folder / "Contents.json").write_text(json.dumps(catalog, indent=2) + "\n")
+    if resting:
+        catalog["images"] = resting_images
+        (stills / "Contents.json").write_text(json.dumps(catalog, indent=2) + "\n")
     for obj in list(root.children_recursive):
         bpy.data.objects.remove(obj, do_unlink=True)
 
@@ -235,8 +263,6 @@ def pulse(t):
 
 expression(False, 0, 0)
 save("Smile", points=30)
-expression(True, 1, 1, 1)
-save("Laugh", 9, 30)
 
 sheet = root
 for i in range(18):
@@ -255,7 +281,7 @@ for i in range(18):
     root.scale = (1 + squash, 1 - squash, 1)
     expression(True, ease(i / 2), ease((i - 2) / 4), ease((i - 2) / 5), grin)
 root = sheet
-save("LaughMotion", points=30, columns=6, rows=3)
+save("LaughMotion", points=30, columns=6, rows=3, resting="Laugh")
 
 line([(-2.11, .13), (-2.11, 1.38)] + arc((0, 1.38), 2.11, 180, 0) + [(2.11, .13)], .67)
 slab(0, -1.4, 7.5, 5.39, slate, .8, 1.2, depth=1.6)

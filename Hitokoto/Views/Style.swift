@@ -379,15 +379,17 @@ struct LaughFace: View {
             .keyframeAnimator(initialValue: end, trigger: active) { face, step in
                 if animate && step < end {
                     LaughMotion(index: Int(step), edge: edge)
+                        .transition(.identity)
                 } else {
-                    face
+                    face.transition(.identity)
                 }
             } keyframes: { _ in
                 MoveKeyframe(0)
                 LinearKeyframe(end, duration: LaughMotion.duration)
             }
-            .scaleEffect(pressed && !reduce ? 0.93 : 1, anchor: .bottom)
-            .animation(reduce ? nil : .easeOut(duration: 0.09), value: pressed)
+            .animation(reduce ? nil : .easeOut(duration: 0.09)) { face in
+                face.scaleEffect(pressed && !reduce ? 0.93 : 1, anchor: .bottom)
+            }
     }
 }
 
@@ -443,7 +445,7 @@ struct TopicImage: View {
     @State private var attempt = 0
 
     var body: some View {
-        Group {
+        ZStack {
             if let photo, photo.picture.id == topic.id {
                 Image(uiImage: photo.image)
                     .resizable()
