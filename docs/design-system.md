@@ -40,7 +40,7 @@ Blender 4.5.3 の bpy が使える Python 環境で、リポジトリのルー�
 ICON_OUTPUT=Hitokoto/Resources/Assets.xcassets/Controls python3 Design/Controls.py
 ```
 
-色定義を変えた場合は再度書き出す。色付きのPNGでは、各素材の基準色に完全一致する不透明な画素がない場合に書き出しを止める。Xcodeで画像がまとめられるとRGB各成分に1段階の丸め差が出ることがある。[WorldTests.swift](../HitokotoTests/WorldTests.swift) ではビルド後の色付きアイコン30点と笑顔のアニメーション用の画像をライト・ダークで読み、主な基準色との各成分の差が8ビットで1以内かを検査する。設定、練習、共有などの行き先は[画面フロー](screen-flow.md)を参照。
+色定義を変えた場合は再度書き出す。色付きのPNGでは、各素材の基準色に完全一致する不透明な画素がない場合に書き出しを止める。Xcodeで画像がまとめられるとRGB各成分に1段階の丸め差が出ることがある。[WorldTests.swift](../HitokotoTests/WorldTests.swift) ではビルド後の色付きアイコン30点と笑顔のアニメーション用の画像をライト・ダークで読み、主な基準色との各成分の差が8ビットで1以内かを検査する。設定、練習、共有などの行き先は[画面フロー](screen-flow.md)を参照。[実機で動きと触覚を試す手順](testflight-19.md)では、投稿を公開せずに3種類の触覚を比べられる。
 
 ## 操作の優先度
 
