@@ -50,6 +50,7 @@
 - [この版のデータの扱い](Backend/public/privacy.html)・[サーバー上の説明](https://photo-hitokoto-images.nomuman625.workers.dev/privacy.html)
 - [お題写真の配信と端末保存の検証（ビルド10）](docs/testflight-10.md)
 - [App Store 1.0（14）の審査提出と検証記録](docs/app-store-1.0.md)
+- [TestFlight 1.0（16）のカレンダーと更新手順](docs/testflight-16.md)
 - [TestFlight 1.0（15）の内部配信と追加修正](docs/testflight-15.md)
 - [TestFlight 0.3.0（12）の配信記録](docs/testflight-12.md)
 - [TestFlight 0.3.0（9）の配信記録](docs/testflight-9.md)・[ビルド8の記録](docs/testflight-8.md)・[ビルド7の記録](docs/testflight-7.md)・[ビルド6の記録](docs/testflight-6.md)・[ビルド4の記録](docs/testflight-4.md)・[ビルド3の記録](docs/testflight-3.md)・[ビルド2の記録](docs/testflight.md)
