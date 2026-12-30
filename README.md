@@ -51,6 +51,7 @@
 画面、通知、写真730枚の読み上げ用の説明、アプリ名、共有リンク先、プライバシー説明は日本語、英語、韓国語、簡体字中国語、繁体字中国語、スペイン語、フランス語、ドイツ語、イタリア語、ポルトガル語、アラビア語、インドネシア語、タイ語、ベトナム語の14言語に対応しています。投稿の翻訳で使える言語の組み合わせはiPhoneに依存します。
 
 - [14言語の確認方法と国旗のテスト](docs/localization.md)
+- [iPhoneとブラウザーのE2Eテスト](E2E/README.md)
 - [この版のデータの扱い](Backend/public/privacy.html)・[サーバー上の説明](https://photo-hitokoto-images.nomuman625.workers.dev/privacy.html)
 - [お題写真の配信と端末保存の検証（ビルド10）](docs/testflight-10.md)
 - [App Store 1.0（17）の審査再提出と検証記録](docs/app-store-1.0.md)

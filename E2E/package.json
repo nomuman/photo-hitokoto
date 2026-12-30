@@ -1,0 +1,17 @@
+{
+  "name": "photo-hitokoto-e2e",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.22.3 || >=24.8.0"
+  },
+  "scripts": {
+    "test": "../.build/testledger/bin/python verify.py",
+    "test:e2e": "e2e run"
+  },
+  "devDependencies": {
+    "@e2e-dev/mobile": "0.13.1",
+    "@e2e-dev/web": "0.17.2",
+    "e2e": "0.26.1"
+  }
+}

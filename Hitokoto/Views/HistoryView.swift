@@ -85,6 +85,7 @@ struct HistoryView: View {
                 }
             }
             .pageScroll(aboveTabs: true)
+            .accessibilityHidden(model.page != nil)
             .navigationDestination(for: HistoryEntry.self) { entry in
                 PlayView(topic: entry.topic, initialRecordID: entry.recordID).pageScroll()
                     .navigationTitle(entry.topic.title)

@@ -1285,6 +1285,8 @@ final class PlayTests: XCTestCase {
 
         open("pt", locale: "pt_BR", size: .accessibilityExtraExtraExtraLarge)
         tap(app.tabBars.buttons.element(boundBy: 2))
+        let search = field("search")
+        let hadSearch = search.exists
         button("page-menu")
         button("Editar portfólio")
         let work = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'select-work-'")).firstMatch
@@ -1300,6 +1302,7 @@ final class PlayTests: XCTestCase {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: waitTime))
         XCTAssertEqual(pen.label, "Nome público (opcional, até 16 caracteres)")
+        XCTAssertFalse(search.exists)
         verifySingleInput(pen)
         verifyWritingInsets(pen)
         let count = app.staticTexts["name-count"]
@@ -1324,6 +1327,9 @@ final class PlayTests: XCTestCase {
         XCTAssertEqual(pen.value as? String, "abcdefghijklmnop")
         verifyWritingInsets(pen)
         picture("PublicName-Corrected")
+        button("Fechar")
+        XCTAssertTrue(pen.waitForNonExistence(timeout: waitTime))
+        if hadSearch { show(search) }
 
         app.terminate()
         open()

@@ -443,6 +443,7 @@ struct TopicImage: View {
     @State private var photo: TopicPhoto?
     @State private var failed: String?
     @State private var attempt = 0
+    @State private var load: Task<Void, Never>?
 
     var body: some View {
         ZStack {
@@ -479,15 +480,18 @@ struct TopicImage: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: radius))
-        .task(id: "\(topic.id)-\(attempt)") {
+        .onChange(of: "\(topic.id)-\(attempt)", initial: true) {
+            load?.cancel()
             failed = nil
             photo = nil
-            do {
-                let result = try await TopicPhotos.shared.photo(for: topic)
-                guard !Task.isCancelled else { return }
-                photo = result
-            } catch {
-                if !Task.isCancelled { failed = topic.id }
+            load = Task {
+                do {
+                    let result = try await TopicPhotos.shared.photo(for: topic)
+                    guard !Task.isCancelled else { return }
+                    photo = result
+                } catch {
+                    if !Task.isCancelled { failed = topic.id }
+                }
             }
         }
         .onChange(of: phase) { _, state in
