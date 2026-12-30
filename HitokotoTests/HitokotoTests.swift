@@ -292,6 +292,71 @@ final class TopicTests: XCTestCase {
         }
     }
 
+    func testReminderUsesSavedDaysAndStopsPredictingAfterTomorrow() throws {
+        let seventh = Topic(day: 7, slot: .morning)
+        let now = seventh.release
+        var journal = Journal()
+        func title(_ topic: Topic) -> String {
+            ReminderStreak(journal: journal, now: now, timeZone: Topic.calendar.timeZone).title(for: topic)
+        }
+        journal.drafts[seventh.id] = "Not saved"
+        XCTAssertEqual(title(seventh), L("お題が届きました"))
+        for day in 1...6 {
+            _ = try journal.save("Private", for: morning, at: Topic(day: day, slot: .morning).release)
+        }
+        _ = try journal.save("Another", for: evening, at: Topic(day: 6, slot: .evening).release)
+        XCTAssertEqual(title(seventh), L("🔥 昨日まで%ld日連続！", 6))
+        XCTAssertEqual(title(seventh.other(.evening)), L("あとひとことで%ld日連続！", 7))
+        let tomorrow = Topic(day: 8, slot: .morning)
+        XCTAssertEqual(title(tomorrow), L("お題が届きました"))
+        let saved = try journal.save("Personal", for: morning, at: now)
+        XCTAssertEqual(title(seventh.other(.evening)), L("🎉 %ld日連続達成！", 7))
+        XCTAssertEqual(title(tomorrow), L("昨日まで%ld日連続。今日はどう書く？", 7))
+        XCTAssertEqual(title(Topic(day: 9, slot: .evening)), L("お題が届きました"))
+        try journal.delete(saved)
+        XCTAssertEqual(title(seventh.other(.evening)), L("あとひとことで%ld日連続！", 7))
+        XCTAssertEqual(title(tomorrow), L("お題が届きました"))
+    }
+
+    func testReminderRestartsAfterGapAndRotatesEachKindOfTitle() throws {
+        var journal = Journal()
+        _ = try journal.save("Before gap", for: morning, at: morning.release)
+        var variations = Set<String>()
+        for day in 3...6 {
+            let today = Topic(day: day, slot: .morning)
+            _ = try journal.save("Saved", for: morning, at: today.release)
+            let streak = ReminderStreak(journal: journal, now: today.release, timeZone: Topic.calendar.timeZone)
+            let tomorrow = Topic(day: day + 1, slot: .morning)
+            if day == 3 {
+                XCTAssertEqual(streak.title(for: today.other(.evening)), L("お題が届きました"))
+                XCTAssertEqual(streak.title(for: tomorrow.other(.evening)), L("今日も書けば%ld日連続！", 2))
+                continue
+            }
+            for topic in [today.other(.evening), tomorrow, tomorrow.other(.evening)] {
+                let title = streak.title(for: topic)
+                XCTAssertNotEqual(title, L("お題が届きました"))
+                variations.insert(title.filter { !$0.isNumber })
+                XCTAssertEqual(title, streak.title(for: topic))
+            }
+        }
+        XCTAssertEqual(variations.count, 9)
+    }
+
+    func testReminderFollowsLocalDaysAcrossDSTAndTokyoDateChange() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        for date in ["2027-03-14", "2027-11-07"] {
+            let today = try XCTUnwrap(Topic(dayKey: date, slot: .evening))
+            var journal = Journal()
+            for day in [today.day - 1, today.day] {
+                _ = try journal.save("Private", for: morning, at: Topic(day: day, slot: .evening).release)
+            }
+            let next = Topic(day: today.day + 1, slot: .morning)
+            let streak = ReminderStreak(journal: journal, now: today.release, timeZone: zone)
+            XCTAssertEqual(streak.title(for: next), L("今日も書いて%ld日連続！", 2))
+            XCTAssertEqual(streak.title(for: next.other(.evening)), L("昨日まで%ld日連続。今日の一枚は？", 2))
+        }
+    }
+
     @MainActor
     func testPhotoNotificationsDescribeThePhotoEvenWithoutAnAttachment() throws {
         let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".jpg")
@@ -315,6 +380,12 @@ final class TopicTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         let content = try Reminders.content(for: morning, photo: try PhotoFixtures.photo(morning), temporaryFile: url)
         XCTAssertTrue(Reminders.isCurrent(content, for: morning))
+        let title = L("あとひとことで%ld日連続！", 7)
+        XCTAssertFalse(Reminders.isCurrent(content, for: morning, title: title))
+        content.title = title
+        XCTAssertTrue(Reminders.isCurrent(content, for: morning, title: title))
+        XCTAssertFalse(Reminders.isCurrent(content, for: morning))
+        content.title = L("お題が届きました")
         content.body = "この写真に、ひとこと。"
         XCTAssertFalse(Reminders.isCurrent(content, for: morning))
         content.body = morning.photoDescription

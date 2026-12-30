@@ -57,7 +57,7 @@ struct SettingsView: View {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { launch(url) }
                         }
                     } else if reminders.status.warning != nil {
-                        Button(L("予約を確認し直す")) { Task { await reminders.update(selections, ask: true) } }
+                        Button(L("予約を確認し直す")) { Task { await reminders.update(model.journal, ask: true) } }
                             .disabled(reminders.busy)
                             .accessibilityIdentifier("retry-notifications")
                     }
@@ -182,7 +182,7 @@ struct SettingsView: View {
                 if active { $0.notifications.insert(slot) } else { $0.notifications.remove(slot) }
                 $0.askedForReminders = true
             }
-            Task { await reminders.update(selections, ask: active) }
+            Task { await reminders.update(model.journal, ask: active) }
         } catch { errorText = error.localizedDescription }
     }
 
@@ -191,7 +191,7 @@ struct SettingsView: View {
             do {
                 try await model.erase(mode)
                 if mode == .all {
-                    await reminders.update([])
+                    await reminders.update(model.journal)
                     UNUserNotificationCenter.current().removeAllDeliveredNotifications()
                     try await TopicPhotos.shared.clear()
                 }

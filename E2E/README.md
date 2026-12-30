@@ -64,6 +64,23 @@ rtk proxy npm --prefix E2E run test:e2e -- --target webkit,chromium
 
 リリース前は別途 `rtk proxy node --test Backend/*.test.mjs` と `rtk proxy node tools/check-photos.mjs` を実行します。通知の許可、予約・停止、通知からの起動は初期状態と順序に依存するため [通知専用の手順](../docs/testflight.md) で行います。実機での端末内翻訳、VoiceOverの読み上げ、App Storeの入手確認、プッシュ通知、パスキーは個別に確認します。
 
+### 連続記録の通知を確認する
+
+通常の `HitokotoTests/TopicTests` で保存日、日付の境界、見出しの切り替えを検査する。実際に予約を入れ替える検査には、上記のローカルWorkerと専用シミュレーターを使う。通知の許可を先に済ませるため、以下の順で実行する。
+
+```sh
+rtk proxy xcodebuild test -scheme Hitokoto -configuration Debug \
+  -destination 'platform=iOS Simulator,name=Hitokoto-Preview-E2E' -derivedDataPath .build/Notice \
+  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG HITOKOTO_LOCAL_WORLD HITOKOTO_LIVE_TESTS' \
+  -parallel-testing-enabled NO -only-testing:HitokotoUITests/PlayTests/testPhotoRemindersReconcileAndStop
+rtk proxy xcodebuild test-without-building -scheme Hitokoto -configuration Debug \
+  -destination 'platform=iOS Simulator,name=Hitokoto-Preview-E2E' -derivedDataPath .build/Notice \
+  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG HITOKOTO_LOCAL_WORLD HITOKOTO_LIVE_TESTS' \
+  -parallel-testing-enabled NO -only-testing:HitokotoTests/StreakReservationTests
+```
+
+2件目は昨日の記録だけの状態、今日の保存後、今日の記録を削除した後で56件の見出しと写真、説明、お題IDを照合する。通知の実際の到着とバナーの見え方は別に確認する。
+
 ## 件数と時間の見直し
 
 [testledger.json](../testledger.json) の上限は導入時の50件、固定待ちは0件です。XCUITest 42件（通知専用2件を含む）と、iOS 3件・Web 5件の定義を数えます。Webは2ブラウザーで動くので実行数は10件です。機能を追加するときは、重複や単体テストに移せる検証を見直し、必要なら上限と理由も同じ変更に含めます。

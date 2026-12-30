@@ -56,27 +56,79 @@ enum ReminderStatus: Equatable {
     }
 }
 
+struct ReminderStreak {
+    private let calendar: Calendar
+    private let last: Date?
+    private let following: Date?
+    private let count: Int
+
+    init(journal: Journal, now: Date = Date(), timeZone: TimeZone = .current) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        self.calendar = calendar
+        let days = Set(journal.records.values.compactMap { record in
+            record.saved <= now && record.topic.release <= now ? calendar.startOfDay(for: record.saved) : nil
+        })
+        let latest = days.max()
+        last = latest
+        following = latest.flatMap { calendar.dateInterval(of: .day, for: $0)?.end }
+        var day = latest
+        var length = 0
+        while let current = day, days.contains(current) {
+            length += 1
+            day = calendar.date(byAdding: .day, value: -1, to: current).map { calendar.startOfDay(for: $0) }
+        }
+        count = length
+    }
+
+    func title(for topic: Topic) -> String {
+        let day = calendar.startOfDay(for: topic.release)
+        if day == last, count >= 2 {
+            switch (count + (topic.slot == .morning ? 1 : 0)) % 3 {
+            case 1: return L("🎉 %ld日連続達成！", count)
+            case 2: return L("👏 %ld日連続で書けた！", count)
+            default: return L("今日も書いて%ld日連続！", count)
+            }
+        }
+        guard day == following else { return L("お題が届きました") }
+        if count >= 2, calendar.component(.hour, from: topic.release) < 12 {
+            switch count % 3 {
+            case 0: return L("🔥 昨日まで%ld日連続！", count)
+            case 1: return L("昨日まで%ld日連続。今日はどう書く？", count)
+            default: return L("昨日まで%ld日連続。今日の一枚は？", count)
+            }
+        }
+        switch (count + (topic.slot == .morning ? 1 : 0)) % 3 {
+        case 0: return L("あとひとことで%ld日連続！", count + 1)
+        case 1: return L("今日も書けば%ld日連続！", count + 1)
+        default: return L("この一枚で%ld日連続に挑戦！", count + 1)
+        }
+    }
+}
+
 @MainActor
 final class Reminders: ObservableObject {
     @Published private(set) var status: ReminderStatus = .off
     @Published private(set) var busy = false
     private let center = UNUserNotificationCenter.current()
     private static let prefix = "photo.topic."
-    private var requested: (Set<Slot>, Bool)?
+    private var requested: (slots: Set<Slot>, streak: ReminderStreak, ask: Bool, titlesOnly: Bool)?
 
-    func update(_ selection: Set<Slot>, ask: Bool = false) async {
-        requested = (selection, ask)
+    func update(_ journal: Journal, ask: Bool = false, titlesOnly: Bool = false) async {
+        let slots = journal.notifications
+        if slots.isEmpty && titlesOnly { return }
+        requested = (slots, ReminderStreak(journal: journal), ask || requested?.ask == true, titlesOnly && !busy)
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        while let (slots, prompt) = requested {
+        while let (slots, streak, prompt, localOnly) = requested {
             requested = nil
             status = .checking
-            status = await apply(slots, ask: prompt)
+            status = await apply(slots, streak: streak, ask: prompt, titlesOnly: localOnly)
         }
     }
 
-    private func apply(_ slots: Set<Slot>, ask: Bool) async -> ReminderStatus {
+    private func apply(_ slots: Set<Slot>, streak: ReminderStreak, ask: Bool, titlesOnly: Bool) async -> ReminderStatus {
         var desired = Topic.scheduled(at: Date(), count: 56, enabled: slots)
         var allowed = (await center.notificationSettings()).authorizationStatus
         if !slots.isEmpty && allowed == .notDetermined && ask {
@@ -99,15 +151,23 @@ final class Reminders: ObservableObject {
         var missing = [Topic]()
         for topic in desired {
             if requested != nil { break }
-            if let content = old[topic.id], Self.isCurrent(content, for: topic) { continue }
+            let title = streak.title(for: topic)
+            let previous = old[topic.id]
+            if titlesOnly && (previous == nil || previous?.title == title) { continue }
+            if let previous, Self.isCurrent(previous, for: topic, title: title) { continue }
             let photo = await TopicPhotos.shared.cached(topic)
-            if photo == nil { missing.append(topic) }
-            if photo == nil, old[topic.id]?.attachments.isEmpty == false, topic.photoYear == 1 { continue }
+            if photo == nil && !titlesOnly { missing.append(topic) }
+            if photo == nil, previous?.attachments.isEmpty == false, previous?.title == title,
+               topic.photoYear == 1 { continue }
             do {
-                try await register(topic, photo: photo)
+                try await register(topic, photo: photo, title: title)
             } catch {
-                if old[topic.id]?.attachments.isEmpty ?? true {
-                    try? await register(topic, photo: nil)
+                do {
+                    try await register(topic, photo: nil, title: title)
+                } catch {
+                    if let previous, previous.title != title {
+                        center.removePendingNotificationRequests(withIdentifiers: [Self.prefix + topic.id])
+                    }
                 }
             }
         }
@@ -126,7 +186,7 @@ final class Reminders: ObservableObject {
             }
             guard !downloaded.isEmpty else { break }
             for (topic, photo) in downloaded where requested == nil {
-                try? await register(topic, photo: photo)
+                try? await register(topic, photo: photo, title: streak.title(for: topic))
             }
         }
         var result = await pending()
@@ -134,13 +194,17 @@ final class Reminders: ObservableObject {
             try? await Task.sleep(for: .milliseconds(220))
             result = await pending()
         }
+        if desired.contains(where: { topic in
+            guard let content = result[topic.id] else { return false }
+            return content.title != streak.title(for: topic)
+        }) { return .unavailable }
         return .verify(desired, pending: result.mapValues { !$0.attachments.isEmpty })
     }
 
-    static func isCurrent(_ content: UNNotificationContent, for topic: Topic) -> Bool {
+    static func isCurrent(_ content: UNNotificationContent, for topic: Topic, title: String = L("お題が届きました")) -> Bool {
         !content.attachments.isEmpty &&
         content.userInfo["language"] as? String == (Bundle.main.preferredLocalizations.first ?? "en") &&
-        content.title == L("お題が届きました") &&
+        content.title == title &&
         content.userInfo["photoVersion"] as? Int == 1 &&
         (topic.photoYear != 1 || content.body == topic.photoDescription)
     }
@@ -176,10 +240,11 @@ final class Reminders: ObservableObject {
         return content
     }
 
-    private func register(_ topic: Topic, photo: TopicPhoto?) async throws {
+    private func register(_ topic: Topic, photo: TopicPhoto?, title: String) async throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
         defer { try? FileManager.default.removeItem(at: temp) }
         let content = try Self.content(for: topic, photo: photo, temporaryFile: temp)
+        content.title = title
         var when = Topic.calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: topic.release)
         when.calendar = Topic.calendar
         when.timeZone = Topic.calendar.timeZone
