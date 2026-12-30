@@ -1,4 +1,5 @@
 import fcntl
+import json
 import os
 import subprocess
 import tempfile
@@ -7,6 +8,7 @@ from pathlib import Path
 from unittest.mock import call, patch
 
 import simulator
+import simulator_status as status
 import verify
 
 
@@ -64,6 +66,39 @@ class SimulatorTests(unittest.TestCase):
             with simulator.simulator("Test"):
                 self.fail()
         subprocess.run.assert_not_called()
+
+    def test_status_tracks_phase_and_cleans_up(self):
+        directory = simulator.lock_directory()
+        directory.mkdir(parents=True)
+        path = directory / f"{os.getpid()}.json"
+        with patch.dict(os.environ, CODEX_THREAD_ID="sample"):
+            with simulator.session_status(directory, "Phone") as update:
+                self.assertEqual(json.loads(path.read_text())["phase"], "queued")
+                update("running")
+                row = json.loads(path.read_text())
+                self.assertEqual((row["phase"], row["thread"], row["target"]), ("running", "sample", "Phone"))
+                self.assertEqual(path.stat().st_mode & 0o077, 0)
+        self.assertFalse(path.exists())
+
+    def test_status_ignores_dead_processes_and_handles_missing_record(self):
+        (self.home / "session.lock").touch()
+        (self.home / "1.json").write_text('{"phase": "running"}')
+        subprocess.run.return_value = subprocess.CompletedProcess([], 0, "2\n", "")
+        rows = status.participants(self.home, [])
+        self.assertEqual([(r["pid"], r["phase"]) for r in rows], [("2", "unknown")])
+
+    def test_status_shows_usage_and_wait_time_in_request_order(self):
+        rows = [dict(pid="1", phase="running", target="A", thread="one", since=0, changed=60),
+                dict(pid="2", phase="queued", target="B", thread="two", since=40),
+                dict(pid="3", phase="waiting", target="C", thread="three", since=20)]
+        text = status.render(rows, [device("Booted")], {"one": "Example\nTitle"}, 70)
+        self.assertIn("使用中  1件", text)
+        self.assertIn("待機中  2件", text)
+        self.assertIn("Example Title", text)
+        self.assertIn("00:00:10  Test", text)
+        self.assertIn("端末の停止待ち  00:00:50", text)
+        self.assertLess(text.index("three"), text.index("two"))
+        self.assertIn("使用者を特定できません", status.render([], [device("Booted")], {}, 70))
 
     def test_only_ios_checks_acquire_the_lock(self):
         with patch.dict(os.environ, HITOKOTO_SIMULATOR="Hitokoto-Preview-E2E", HITOKOTO_BASE="http://127.0.0.1:8797"):

@@ -52,6 +52,12 @@ rtk proxy xcrun simctl create Hitokoto-Preview-E2E com.apple.CoreSimulator.SimDe
 
 Xcodeの画面や直接のコマンドからの起動は自動では制限されません。個別に操作する場合は `rtk proxy python3 E2E/simulator.py "$UDID" コマンド 引数...` で一連の処理をまとめ、Xcodeのテスト先は1台に固定し `-parallel-testing-enabled NO` を指定します。通常の `npm --prefix E2E test` はそのまま実行します。
 
+### 使用中・待機中のセッションを確認する
+
+`rtk proxy python3 E2E/simulator.py --status` で使用中と待機中のセッション、端末、経過時間、PIDを表示します。`--watch` なら5秒ごとに更新します。Ctrl+Cで表示だけを終了できます。待機中は開始時刻順で、実際にロックを取得する順番は保証されません。手動起動などで使用者が分からない端末も一覧に表示します。
+
+状態はMac内のロックと同じフォルダにプロセスごとに保存します。実行中のコマンドや会話本文は保存しません。Codexのセッション名は表示時にローカルの索引から取得し、名前が見つからなければIDを表示します。終了したプロセスの記録が残っても一覧から除外します。
+
 ## 実行
 
 ```sh
