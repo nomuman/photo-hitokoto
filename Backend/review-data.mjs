@@ -14,7 +14,7 @@ function pending(sql, post = null, cursor = null) {
     ' FROM reports WHERE resolved IS NULL' + restrict + ' GROUP BY post UNION ALL ' +
     'SELECT p.post,NULL,NULL,0,0,0,0,0 FROM pendingReviews p WHERE NOT EXISTS ' +
     '(SELECT 1 FROM reports WHERE post=p.post AND resolved IS NULL)' + restrict + ') ' +
-    'SELECT r.*,c.seq,c.sent,c.day,c.slot,c.message,s.pen,w.suspended FROM pending r ' +
+    'SELECT r.*,c.seq,c.sent,c.day,c.slot,c.message,s.pen,w.suspended,w.storeKey IS NOT NULL AS linked FROM pending r ' +
     'JOIN captions c ON c.id=r.post JOIN writers w ON w.id=c.writer LEFT JOIN showcase s ON s.post=c.id ' +
     'WHERE c.held=1' + page + ' ORDER BY COALESCE(r.latest,c.sent) DESC,c.seq DESC LIMIT ?',
     ...(post ? [post, post] : []), ...(cursor ?? []), post ? 1 : pageSize + 1
@@ -22,7 +22,7 @@ function pending(sql, post = null, cursor = null) {
 }
 
 function version(row) {
-  return [row.lastRow, row.total, row.suspended, row.pen !== null].join('.')
+  return [row.lastRow, row.total, row.suspended, row.pen !== null, row.linked].join('.')
 }
 
 export function listReviews(sql, now, cursor) {

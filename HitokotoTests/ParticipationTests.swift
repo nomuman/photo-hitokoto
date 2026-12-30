@@ -381,6 +381,31 @@ final class ParticipationTests: XCTestCase {
 private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     private static var limited = Set<URL>()
+    private static var requests: [String: [String]] = [:]
+    static func recorded(_ key: String) -> [String] {
+        lock.withLock { requests.removeValue(forKey: key) ?? [] }
+    }
+
+    private func record(_ url: URL) {
+        let key = url.deletingLastPathComponent().lastPathComponent
+        guard key.hasPrefix("store-") else { return }
+        var body = request.httpBody ?? Data()
+        if body.isEmpty, let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 1024)
+            while true {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count <= 0 { break }
+                body.append(buffer, count: count)
+            }
+        }
+        let input = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        let action = input?["action"] as? String ?? "unknown"
+        let proof = input?["appTransaction"] == nil ? "" : "+proof"
+        Self.lock.withLock { Self.requests[key, default: []].append(url.lastPathComponent + "/" + action + proof) }
+    }
+
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
@@ -393,10 +418,20 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
             return
         }
+        record(url)
         let status: Int
         let response: String
         var headers = [String: String]()
         switch url.path {
+        case let path where path.hasPrefix("/store-deny-"):
+            status = 403
+            response = #"{"error":"suspended"}"#
+        case let path where path.hasPrefix("/store-recheck-"):
+            status = 403
+            response = #"{"error":"storeRequired"}"#
+        case let path where path.hasPrefix("/store-absent-") || (path.hasPrefix("/store-legacy-") && path.hasSuffix("/v3")):
+            status = 404
+            response = #"{"error":"route"}"#
         case let path where (path.hasPrefix("/limited-") || path.hasPrefix("/noheader-")) &&
             Self.lock.withLock({ Self.limited.insert(url).inserted }):
             status = 429
@@ -443,12 +478,98 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
 }
 
 extension ParticipationTests {
-    private func localAPI(_ route: String, account: String = UUID().uuidString) -> WorldAPI {
+    private func localAPI(_ route: String, account: String = UUID().uuidString,
+                          proof: WorldAPI.DownloadProof? = nil) -> WorldAPI {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [CompatibilityServer.self]
-        let api = WorldAPI(account: account, base: URL(string: "http://127.0.0.1:1/" + route)!, configuration: configuration)
+        let api = WorldAPI(account: account, base: URL(string: "http://127.0.0.1:1/" + route)!, configuration: configuration,
+                           downloadProof: proof)
         addTeardownBlock { try await api.clearIdentity() }
         return api
+    }
+
+    func testDownloadIsCheckedOnlyOnFirstWriteIncludingAfterLocalCredentialDeletion() async throws {
+        for firstAction in [Command.Action.publish, .choose] {
+            let account = UUID().uuidString
+            let route = "store-" + account
+            let original = localAPI(route, account: account, proof: { "sample" })
+            let unavailable: WorldAPI.DownloadProof = { throw URLError(.notConnectedToInternet) }
+            let reader = localAPI(route, account: account, proof: unavailable)
+            _ = try await reader.send(Command(action: .week), as: Receipt.self)
+            let fresh = await reader.hasIdentity()
+            XCTAssertFalse(fresh)
+            _ = try await original.send(Command(action: firstAction), as: Receipt.self)
+            let reopened = localAPI(route, account: account, proof: unavailable)
+            let needsCheck = await reopened.needsStoreCheck()
+            XCTAssertFalse(needsCheck)
+            for action in [Command.Action.publish, .choose, .status, .erase] {
+                _ = try await reopened.send(Command(action: action), as: Receipt.self)
+            }
+            try await reopened.clearIdentity()
+            _ = try await original.send(Command(action: .publish), as: Receipt.self)
+            XCTAssertEqual(CompatibilityServer.recorded(route), [
+                "v3/week", "v4/" + firstAction.rawValue + "+proof", "v4/publish", "v4/choose",
+                "v3/status", "v3/erase", "v4/publish+proof"
+            ])
+        }
+    }
+
+    func testPreviousWriterMustBindOnceAndAStoreErrorNeverDowngradesTheRequest() async throws {
+        let account = UUID().uuidString
+        _ = try await localAPI("ready", account: account).send(Command(action: .publish), as: Receipt.self)
+        let route = "store-" + account
+        let api = localAPI(route, account: account, proof: { "sample" })
+        _ = try await api.send(Command(action: .choose), as: Receipt.self)
+        for (reason, expected) in [("recheck", "storeRequired"), ("absent", "unsupported"), ("deny", "suspended")] {
+            let path = "store-" + reason + "-" + account
+            let check = localAPI(path, account: account, proof: { "sample" })
+            do {
+                _ = try await check.send(Command(action: .publish), as: Receipt.self)
+                XCTFail("Expected a declined publication")
+            } catch let failure as ServerFailure {
+                XCTAssertEqual(failure.error, expected)
+            }
+            XCTAssertEqual(CompatibilityServer.recorded(path), [reason == "recheck" ? "v4/publish" : "v4/publish+proof"])
+        }
+        _ = try await api.send(Command(action: .publish), as: Receipt.self)
+        XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/choose+proof", "v4/publish+proof"])
+    }
+
+    func testOlderStatusEndpointCannotChangeTheStoreEndpoint() async throws {
+        let route = "store-legacy-" + UUID().uuidString
+        let api = localAPI(route, proof: { "sample" })
+        _ = try await api.send(Command(action: .publish), as: Receipt.self)
+        _ = try await api.send(Command(action: .status, ticket: UUID().uuidString), as: PublicStatus.self)
+        _ = try await api.send(Command(action: .choose), as: Receipt.self)
+        XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/publish+proof", "v3/status", "v2/status", "v4/choose"])
+    }
+
+    @MainActor
+    func testOfflineVerificationAndDeniedPostingLeavePrivateNotesAndErasureAvailable() async throws {
+        for denied in [false, true] {
+            let route = (denied ? "store-deny-" : "store-") + UUID().uuidString
+            let api = localAPI(route, proof: {
+                if denied { return "sample" }
+                throw URLError(.notConnectedToInternet)
+            })
+            let book = Notebook(file: JournalFile(directory: try folder()), api: api, moderator: CaptionModerator { _ in .allow })
+            try await book.save("自分のメモ", for: first, publish: false)
+            do {
+                try await book.save("ここに置きます", for: second, publish: true)
+                XCTFail("Expected a declined publication")
+            } catch let failure as ServerFailure {
+                XCTAssertEqual(failure.error, denied ? "suspended" : "store")
+            }
+            let saved = try XCTUnwrap(book.file.load().answers(for: second).first)
+            XCTAssertNil(saved.publication)
+            XCTAssertEqual(saved.text, "ここに置きます")
+            XCTAssertEqual(CompatibilityServer.recorded(route), denied ? ["v4/publish+proof"] : [])
+            if !denied {
+                try await book.erase(.world)
+                XCTAssertEqual(CompatibilityServer.recorded(route), ["v3/erase"])
+                XCTAssertEqual(book.journal.answers(for: first).first?.text, "自分のメモ")
+            }
+        }
     }
 
     private func localReader(_ route: String) async throws -> WorldAPI {

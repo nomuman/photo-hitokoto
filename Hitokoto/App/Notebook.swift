@@ -184,7 +184,7 @@ final class Notebook {
             let result: PublicStatus = try await api.send(.publish(record, ticket: link.ticket, showFlag: showFlag))
             guard result.state != .absent else { throw Problem.unknownPublication }
             try apply(result, to: record, link: link)
-        } catch let failure as ServerFailure where ["content","invalid","future","length","limit","suspended","conflict","retired","unsupported"].contains(failure.error) {
+        } catch let failure as ServerFailure where ["content","invalid","future","length","limit","suspended","conflict","retired","unsupported","store","storeRequired","storeMismatch"].contains(failure.error) {
             try change { try $0.setPublication(nil, for: record) }
             throw failure
         } catch Problem.credential {

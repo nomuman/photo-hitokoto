@@ -94,6 +94,12 @@ for (const lang of languages) {
   assert(policy.includes('<article data-preferred id="' + lang + '"'), lang + ' preferred language')
   const article = privacy.split('<article id="' + lang + '" lang="' + lang + '"')[1]?.split('</article>')[0]
   assert(article && (lang !== 'ar' || article.startsWith(' dir="rtl"')), lang + ' privacy section')
+  const storeNotice = [...article.matchAll(/<p data-store>([^<]+)<\/p>/g)]
+  assert.equal(storeNotice.length, 2, lang + ' download verification and suspension')
+  assert(storeNotice[0][1].includes('App Store') && storeNotice[1][1].includes('Apple'), lang + ' store purpose')
+  for (const action of ['suspendNote', 'suspendDeleteNote']) {
+    assert(review[action].includes('Apple'), lang + ' suspension scope ' + action)
+  }
   const contact = labels.get('投稿のルールとお問い合わせ')
   const help = support.split('<article id="' + lang + '" lang="' + lang + '"')[1]?.split('</article>')[0]
   assert(help && (lang !== 'ar' || help.startsWith(' dir="rtl"')), lang + ' support section')

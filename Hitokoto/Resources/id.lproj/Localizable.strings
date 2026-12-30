@@ -38,7 +38,10 @@
 "このひとことは公開されていません。" = "Unggahan ini sudah tidak tersedia.";
 "自分の投稿には使えません。" = "Kamu tidak bisa melaporkan unggahan sendiri atau menandainya sebagai “Lucu”.";
 "しばらく待ってからお試しください。" = "Coba lagi nanti.";
-"現在、公開を停止しています。" = "Saat ini kamu tidak bisa mengunggah tulisan, memberi reaksi, atau melapor.";
+"利用停止後の再投稿を防ぐため、App Storeがこのアプリ用に発行したIDを確認します。" = "Untuk mencegah pengguna yang ditangguhkan mengirim postingan lagi, kami memeriksa ID yang diterbitkan App Store untuk app ini.";
+"App Storeでアプリの入手を確認できません。通信とサインインを確認して、もう一度お試しください。" = "Unduhan dari App Store tidak dapat diverifikasi. Periksa koneksi dan pastikan Anda telah masuk, lalu coba lagi.";
+"投稿や記録を削除しても、利用停止は解除されません。" = "Menghapus postingan atau catatan tidak membatalkan penangguhan.";
+"現在、公開を停止しています。" = "Selama penangguhan, Anda tidak dapat memposting, memilih, melaporkan, atau memberi reaksi. Anda tetap bisa menyimpan catatan pribadi.";
 "この操作は取り消されました。" = "Tindakan dibatalkan.";
 "ひとこと" = "Satu kalimat";
 "%ld文字、上限%ld文字" = "%ld dari %ld karakter";

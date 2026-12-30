@@ -38,7 +38,10 @@
 "このひとことは公開されていません。" = "This caption is no longer available.";
 "自分の投稿には使えません。" = "You can’t laugh at or report your own post.";
 "しばらく待ってからお試しください。" = "Try again in a little while.";
-"現在、公開を停止しています。" = "You can’t post, react or report right now.";
+"利用停止後の再投稿を防ぐため、App Storeがこのアプリ用に発行したIDを確認します。" = "To prevent posting after a suspension, we check the ID the App Store issued for this app.";
+"App Storeでアプリの入手を確認できません。通信とサインインを確認して、もう一度お試しください。" = "We couldn’t verify your App Store download. Check your connection and make sure you’re signed in, then try again.";
+"投稿や記録を削除しても、利用停止は解除されません。" = "Deleting posts or saved entries won’t lift a suspension.";
+"現在、公開を停止しています。" = "Posting, voting, reporting and reacting are suspended. You can still save private captions.";
 "この操作は取り消されました。" = "This action was canceled.";
 "ひとこと" = "Caption";
 "%ld文字、上限%ld文字" = "%ld of %ld characters";

@@ -38,7 +38,10 @@
 "このひとことは公開されていません。" = "Questa didascalia non è più disponibile.";
 "自分の投稿には使えません。" = "Non puoi segnalare i tuoi post né aggiungere una reazione ai tuoi post.";
 "しばらく待ってからお試しください。" = "Riprova fra poco.";
-"現在、公開を停止しています。" = "Per ora non puoi pubblicare, reagire o inviare segnalazioni.";
+"利用停止後の再投稿を防ぐため、App Storeがこのアプリ用に発行したIDを確認します。" = "Per impedire nuove pubblicazioni dopo una sospensione, verifichiamo l’ID assegnato dall’App Store per questa app.";
+"App Storeでアプリの入手を確認できません。通信とサインインを確認して、もう一度お試しください。" = "Non è stato possibile verificare il download dall’App Store. Controlla la connessione e l’accesso all’App Store, poi riprova.";
+"投稿や記録を削除しても、利用停止は解除されません。" = "Eliminare i post o le note non annulla la sospensione.";
+"現在、公開を停止しています。" = "Durante la sospensione non puoi pubblicare, votare, segnalare o reagire. Puoi ancora salvare testi privati.";
 "この操作は取り消されました。" = "Operazione annullata.";
 "ひとこと" = "Didascalia";
 "%ld文字、上限%ld文字" = "Caratteri inseriti, %ld su %ld";

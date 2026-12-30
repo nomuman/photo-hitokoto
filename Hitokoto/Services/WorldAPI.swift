@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import StoreKit
 
 struct WorldPost: Identifiable, Decodable, Equatable, Sendable {
     let id: String
@@ -122,6 +123,7 @@ struct Command: Encodable {
     var pen: String?
     var works: [String]?
     var showFlag: Bool?
+    var appTransaction: String?
 
     static func publish(_ record: Record, ticket: String, showFlag: Bool = false) -> Self {
         Self(action: .publish, day: record.topic.dayKey, slot: record.topic.slot,
@@ -156,6 +158,7 @@ struct ServerFailure: Decodable, LocalizedError, Equatable {
         case "closed": L("今週の投票は終わりました。")
         case "limit": L("しばらく待ってからお試しください。")
         case "suspended": L("現在、公開を停止しています。")
+        case "store", "storeRequired", "storeMismatch": L("App Storeでアプリの入手を確認できません。通信とサインインを確認して、もう一度お試しください。")
         case "retired": L("この操作は取り消されました。")
         default: Problem.connection.localizedDescription
         }
@@ -184,9 +187,13 @@ actor WorldAPI {
     private let session: URLSession
     private let account: String
     private let endpoint: URL
+    typealias DownloadProof = @Sendable () async throws -> String
+    private let downloadProof: DownloadProof?
+    private static let verified = Data("store-v1".utf8)
     private var usePrevious = false
 
-    init(account: String = "world-installation", base: URL = service, configuration config: URLSessionConfiguration = .ephemeral) {
+    init(account: String = "world-installation", base: URL = service, configuration config: URLSessionConfiguration = .ephemeral,
+         downloadProof: DownloadProof? = nil) {
         config.timeoutIntervalForRequest = 18
         config.timeoutIntervalForResource = 30
         config.httpShouldSetCookies = false
@@ -195,6 +202,19 @@ actor WorldAPI {
         session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
         endpoint = base
         self.account = account
+        #if DEBUG && targetEnvironment(simulator)
+        if base.host == "127.0.0.1" {
+            self.downloadProof = downloadProof
+            return
+        }
+        #endif
+        self.downloadProof = {
+            let result = try await AppTransaction.shared
+            guard case .verified(let transaction) = result,
+                  transaction.bundleID == Bundle.main.bundleIdentifier,
+                  !transaction.appTransactionID.isEmpty else { throw ServerFailure(error: "store") }
+            return result.jwsRepresentation
+        }
     }
 
     private func identity(_ legacy: Bool) -> [String: Any] {
@@ -205,29 +225,48 @@ actor WorldAPI {
         ]
     }
 
-    private func token(for action: Command.Action, legacy: Bool) throws -> String {
+    private struct Access {
+        let data: Data
+        let verified: Bool
+        var token: String { data.map { String(format: "%02x", $0) }.joined() }
+    }
+
+    private func stored(_ legacy: Bool) throws -> Access? {
         var query = identity(legacy)
         query[kSecReturnData as String] = true
+        query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        let data: Data
-        if status == errSecSuccess, let value = result as? Data, value.count == 32 {
-            data = value
-        } else if status == errSecItemNotFound, !legacy, [.week, .publish, .choose].contains(action) {
-            var bytes = [UInt8](repeating: 0, count: 32)
-            guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { throw Problem.credential }
-            data = Data(bytes)
-            if action != .week {
-                var item = identity(legacy)
-                item[kSecValueData as String] = data
-                item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-                guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Problem.credential }
-            }
-        } else {
-            throw Problem.credential
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let item = result as? [String: Any],
+              let data = item[kSecValueData as String] as? Data, data.count == 32 else { throw Problem.credential }
+        return Access(data: data, verified: item[kSecAttrGeneric as String] as? Data == Self.verified)
+    }
+
+    func needsStoreCheck() -> Bool {
+        (try? stored(false))?.verified != true
+    }
+
+    private func setVerified(_ verified: Bool, for access: Access) {
+        guard let current = try? stored(false), current.data == access.data, current.verified != verified else { return }
+        let change = [kSecAttrGeneric as String: verified ? Self.verified : Data()]
+        SecItemUpdate(identity(false) as CFDictionary, change as CFDictionary)
+    }
+
+    private func access(for action: Command.Action, legacy: Bool) throws -> Access {
+        if let current = try stored(legacy) { return current }
+        guard !legacy, [.week, .publish, .choose].contains(action) else { throw Problem.credential }
+        var bytes = [UInt8](repeating: 0, count: 32)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { throw Problem.credential }
+        let data = Data(bytes)
+        if action != .week {
+            var item = identity(legacy)
+            item[kSecValueData as String] = data
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Problem.credential }
         }
-        return data.map { String(format: "%02x", $0) }.joined()
+        return Access(data: data, verified: false)
     }
 
     func hasIdentity(legacy: Bool = false) -> Bool {
@@ -247,13 +286,25 @@ actor WorldAPI {
         if !legacy, let deadline = retryAfter[.operation(command.action)], deadline > now {
             throw ServerFailure(error: "limit")
         }
-        let route = legacy ? "v1" : (usePrevious ? "v2" : "v3")
+        let store = !legacy && downloadProof != nil && [.publish, .choose].contains(command.action)
+        let route = legacy ? "v1" : (store ? "v4" : (usePrevious ? "v2" : "v3"))
         if route == "v2", !command.compatibleWithV2 { throw ServerFailure(error: "unsupported") }
+        let access = try access(for: command.action, legacy: legacy)
+        var body = command
+        body.appTransaction = nil
+        if store, !access.verified, let downloadProof {
+            do {
+                body.appTransaction = try await downloadProof()
+                try Task.checkCancellation()
+            } catch {
+                throw ServerFailure(error: "store")
+            }
+        }
         var request = URLRequest(url: endpoint.appending(path: route))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer " + (try token(for: command.action, legacy: legacy)), forHTTPHeaderField: "Authorization")
-        request.httpBody = try JSONEncoder().encode(command)
+        request.setValue("Bearer " + access.token, forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONEncoder().encode(body)
         do {
             let (data, response) = try await session.data(for: request)
             guard let result = response as? HTTPURLResponse else { throw Problem.connection }
@@ -264,15 +315,20 @@ actor WorldAPI {
                 retryAfter[limit] = max(retryAfter[limit] ?? deadline, deadline)
                 throw ServerFailure(error: "limit")
             }
+            if route == "v4", result.statusCode == 404 { throw ServerFailure(error: "unsupported") }
             if route == "v3", result.statusCode == 404,
                (try? JSONDecoder().decode(ServerFailure.self, from: data))?.error == "route" {
                 usePrevious = true
                 return try await send(command, as: type)
             }
             guard result.statusCode == 200 else {
-                throw (try? JSONDecoder().decode(ServerFailure.self, from: data)) ?? ServerFailure(error: "server")
+                let failure = (try? JSONDecoder().decode(ServerFailure.self, from: data)) ?? ServerFailure(error: "server")
+                if store, failure.error == "storeRequired" { setVerified(false, for: access) }
+                throw failure
             }
-            return try JSONDecoder().decode(type, from: data)
+            let value = try JSONDecoder().decode(type, from: data)
+            if store, !access.verified { setVerified(true, for: access) }
+            return value
         } catch let error as ServerFailure {
             throw error
         } catch {

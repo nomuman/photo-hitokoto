@@ -7,6 +7,9 @@ private extension Error {
 }
 
 private struct PublicationInfo: View {
+    @Environment(Notebook.self) private var model
+    @State private var needsCheck = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。"))
@@ -14,12 +17,20 @@ private struct PublicationInfo: View {
                 .lineSpacing(2)
                 .foregroundStyle(Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
+            if needsCheck {
+                Text(L("利用停止後の再投稿を防ぐため、App Storeがこのアプリ用に発行したIDを確認します。"))
+                    .font(.seedFootnote).foregroundStyle(Color.softInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 5)
+                    .accessibilityIdentifier("store-use")
+            }
             Link(L("投稿のルールとお問い合わせ"), destination: PhotoClient.supportURL)
                 .font(.seedFootnote)
                 .frame(minHeight: LayoutScale.control)
                 .accessibilityIdentifier("publication-rules")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .task { needsCheck = await model.api.needsStoreCheck() }
     }
 }
 

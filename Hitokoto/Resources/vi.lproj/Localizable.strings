@@ -38,7 +38,10 @@
 "このひとことは公開されていません。" = "Bài viết này không còn hiển thị.";
 "自分の投稿には使えません。" = "Bạn không thể nhấn “Cười” hoặc báo cáo bài viết của chính mình.";
 "しばらく待ってからお試しください。" = "Hãy đợi một lát rồi thử lại.";
-"現在、公開を停止しています。" = "Hiện bạn không thể đăng bài, thả cảm xúc hay gửi báo cáo.";
+"利用停止後の再投稿を防ぐため、App Storeがこのアプリ用に発行したIDを確認します。" = "Để ngăn việc đăng bài sau khi bị đình chỉ, chúng tôi kiểm tra ID do App Store cấp riêng cho ứng dụng này.";
+"App Storeでアプリの入手を確認できません。通信とサインインを確認して、もう一度お試しください。" = "Không thể xác minh lượt tải từ App Store. Hãy kiểm tra kết nối và trạng thái đăng nhập rồi thử lại.";
+"投稿や記録を削除しても、利用停止は解除されません。" = "Xóa bài đăng hoặc ghi chép không hủy quyết định đình chỉ.";
+"現在、公開を停止しています。" = "Khi bị đình chỉ, bạn không thể đăng bài, bỏ phiếu, báo cáo hay bày tỏ cảm xúc. Bạn vẫn có thể lưu ghi chép riêng tư.";
 "この操作は取り消されました。" = "Thao tác này đã bị hủy.";
 "ひとこと" = "Chú thích";
 "%ld文字、上限%ld文字" = "%ld trên %ld ký tự";
