@@ -57,7 +57,6 @@ struct WorldView: View {
             }
             .onChange(of: timeline.refreshID) { _, _ in proxy.scrollTo("top", anchor: .top) }
             .refreshable { await model.loadWorld(force: true) }
-            .padding(.bottom, LayoutScale.tabGap)
             .canvas()
         }
         .task(id: readID) {
