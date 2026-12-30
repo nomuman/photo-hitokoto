@@ -244,9 +244,11 @@ private struct RootView: View {
             switch page {
             case .share(let post): ShareSheet(post: post)
             case .settings: SettingsView()
-            case .compose(let topic): Composer(topic: topic, draft: model.journal.drafts[topic.id])
+            case .compose(let topic):
+                Composer(topic: topic, draft: model.journal.drafts[topic.id])
+                    .presentationSizing(.page)
             case .visibility(let id): VisibilitySheet(recordID: id)
-            case .photo(let topic): BigPhoto(topic: topic)
+            case .photo(let topic): BigPhoto(topic: topic).presentationSizing(.page)
             case .weekly: WeeklyView()
             case .showcase: ShowcaseView()
             }

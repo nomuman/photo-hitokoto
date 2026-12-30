@@ -10,6 +10,7 @@ struct HistoryView: View {
     private enum Mode { case all, saved, calendar }
 
     @Environment(Notebook.self) private var model
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var phase
     @State private var mode = Mode.all
     @State private var selection: Date?
@@ -84,12 +85,17 @@ struct HistoryView: View {
                     list
                 }
             }
-            .pageScroll()
+            .pageScroll(width: mode == .calendar ? 1060 : 720)
             .accessibilityHidden(model.page != nil)
             .navigationDestination(for: HistoryEntry.self) { entry in
-                PlayView(topic: entry.topic, initialRecordID: entry.recordID).pageScroll()
-                    .navigationTitle(entry.topic.title)
-                    .navigationBarTitleDisplayMode(.inline)
+                GeometryReader { area in
+                    let layout = PromptLayout(width: area.size.width, type: type, height: area.size.height)
+                    PlayView(topic: entry.topic, layout: layout, availableHeight: area.size.height,
+                             initialRecordID: entry.recordID)
+                        .pageScroll(width: layout.pageWidth, centered: layout.paired)
+                }
+                .navigationTitle(entry.topic.title)
+                .navigationBarTitleDisplayMode(.inline)
             }
         }
         .task(id: feedbackID) {

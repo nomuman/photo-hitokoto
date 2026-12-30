@@ -47,6 +47,29 @@ enum LayoutScale {
     static let thumbnail: CGFloat = 10
 }
 
+struct PromptLayout {
+    let width: CGFloat
+    let type: DynamicTypeSize
+
+    var height: CGFloat = 0
+
+    var paired: Bool {
+        width >= (type > .xLarge ? 820 : 660) && width >= height * 0.82 && !type.isAccessibilitySize
+    }
+    var pageWidth: CGFloat { paired ? 1160 : 720 }
+    var gap: CGFloat { width >= 900 ? 44 : 24 }
+    var pictureWidth: CGFloat? {
+        guard paired else { return nil }
+        let usable = min(width, pageWidth) - LayoutScale.margin * 2 - gap
+        return min(usable * 0.56, usable - 290)
+    }
+
+    func stack(spacing: CGFloat = 0) -> AnyLayout {
+        paired ? AnyLayout(HStackLayout(spacing: gap))
+               : AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+    }
+}
+
 struct ActionStyle: ButtonStyle {
     enum Level { case main, secondary, tertiary, withdrawal }
     let level: Level
@@ -654,15 +677,17 @@ extension View {
         foregroundStyle(Color.ink).background(Color.paper.ignoresSafeArea())
     }
 
-    func columns(bottom: CGFloat = LayoutScale.pageBottom) -> some View {
+    func columns(bottom: CGFloat = LayoutScale.pageBottom, width: CGFloat = LayoutScale.column) -> some View {
         padding(.horizontal, LayoutScale.margin)
             .padding(.top, LayoutScale.pageTop)
             .padding(.bottom, bottom)
-            .frame(maxWidth: LayoutScale.column).frame(maxWidth: .infinity)
+            .frame(maxWidth: width).frame(maxWidth: .infinity)
     }
 
-    func pageScroll(bottom: CGFloat = LayoutScale.pageBottom, aboveTabs: Bool = false) -> some View {
-        ScrollView { self.columns(bottom: bottom) }
+    func pageScroll(bottom: CGFloat = LayoutScale.pageBottom, aboveTabs: Bool = false,
+                    width: CGFloat = LayoutScale.column, centered: Bool = false) -> some View {
+        ScrollView { self.columns(bottom: bottom, width: width) }
+            .defaultScrollAnchor(centered ? .center : .top, for: .alignment)
             .scrollDismissesKeyboard(.interactively)
             .padding(.bottom, aboveTabs ? LayoutScale.tabGap : 0)
             .canvas()

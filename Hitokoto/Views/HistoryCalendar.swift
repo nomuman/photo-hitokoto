@@ -5,14 +5,27 @@ struct HistoryCalendar: View {
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
     @Binding var selection: Date?
+    @Environment(\.dynamicTypeSize) private var type
+    @State private var wide = false
 
     var body: some View {
         let month = HistoryMonth(journal: model.journal, selection: selection, now: model.current,
                                  timeZone: timeZone, locale: locale)
-        header(month)
-        grid(month)
-        Divider().padding(.top, 16)
-        entries(month)
+        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 36))
+                          : AnyLayout(VStackLayout(spacing: 0))
+        layout {
+            VStack(spacing: 0) {
+                header(month)
+                grid(month)
+            }
+            .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 0) {
+                if !wide { Divider().padding(.top, 16) }
+                entries(month)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 740 && !type.isAccessibilitySize } action: { wide = $0 }
     }
 
     private func header(_ month: HistoryMonth) -> some View {

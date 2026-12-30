@@ -53,7 +53,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("notify-\(slot.rawValue)")
                     }
                     if reminders.status == .denied {
-                        Button(L("iPhoneの通知設定へ")) {
+                        Button(L("端末の通知設定へ")) {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { launch(url) }
                         }
                     } else if reminders.status.warning != nil {
@@ -288,7 +288,7 @@ private struct AboutView: View {
                 .buttonStyle(ActionStyle(level: .secondary))
                 Text(L("自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。"))
                 Text(L("国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。"))
-                Text(L("「公開する」を選んだときだけ、このiPhoneで内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
+                Text(L("「公開する」を選んだときだけ、この端末で内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
                 Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
                 Text(L("同票の場合と主催者について"))
             }

@@ -59,9 +59,9 @@ private struct FlagChoice: View {
 }
 
 private extension View {
-    func publicationPage(showFlag: Bool, bottom: CGFloat = LayoutScale.pageBottom) -> some View {
+    func publicationPage(showFlag: Bool, width: CGFloat = LayoutScale.column, bottom: CGFloat = LayoutScale.pageBottom) -> some View {
         ScrollViewReader { proxy in
-            self.pageScroll(bottom: bottom)
+            self.pageScroll(bottom: bottom, width: width)
                 .onChange(of: showFlag) { _, enabled in
                     if enabled { proxy.scrollTo(FlagChoice.scrollID, anchor: .top) }
                 }
@@ -151,41 +151,24 @@ struct Composer: View {
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
-                let inlineActions = needsInlineActions(in: geo.size.height)
+                let layout = PromptLayout(width: geo.size.width, type: type)
+                let inlineActions = layout.paired || needsInlineActions(in: geo.size.height)
                 let editorSpace = inlineActions ? geo.size.height : max(0, geo.size.height - actionHeight)
-                VStack(alignment: .leading, spacing: gap) {
-                    if let photoHeight = photoHeight(in: editorSpace) {
+                let stack = layout.stack(spacing: gap)
+                stack {
+                    if layout.paired {
+                        TopicImage(topic: topic)
+                            .frame(maxWidth: .infinity, maxHeight: max(100, editorSpace - 32))
+                            .frame(width: layout.pictureWidth)
+                    } else if let photoHeight = photoHeight(in: editorSpace) {
                         TopicImage(topic: topic)
                             .frame(maxWidth: .infinity, maxHeight: photoHeight)
                     }
-                    WritingField(focus: $focused) {
-                        NotebookTextField(label: L("ひとこと"), identifier: "caption", text: $text, focus: $focused)
-                            .font(.seedTitle3)
-                            .lineSpacing(lineGap)
-                            .lineLimit(1...lineLimit(in: editorSpace))
-                            .frame(minHeight: LayoutScale.control)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { editorHeight = $0 }
-                            .tint(Color.mainInk)
-                            .onChange(of: text) { _, _ in
-                                saveDraft()
-                                rejection = nil
-                                if !saved { errorText = nil }
-                            }
-                    }
-                    .disabled(submitting || saved)
-                    if let errorText { ErrorNote(text: errorText) }
-                    if draftFailed { ErrorNote(text: L("下書きを保存できません。閉じる前に文章をコピーしてください。")) }
-                    if publish && rejection == nil && !saved {
-                        PublicationInfo()
-                            .padding(.top, type.isAccessibilitySize ? 0 : 4)
-                        FlagChoice(showFlag: $showFlag)
-                            .disabled(submitting)
-                    }
-                    if inlineActions {
-                        actions.padding(.top, type.isAccessibilitySize ? 0 : 4)
-                    }
+                    editor(editorSpace: editorSpace, inlineActions: inlineActions)
+                        .frame(maxWidth: .infinity)
                 }
-                .publicationPage(showFlag: showFlag, bottom: focused && !inlineActions ? LayoutScale.fieldGap : LayoutScale.pageBottom)
+                .publicationPage(showFlag: showFlag, width: layout.pageWidth,
+                                 bottom: focused && !inlineActions ? LayoutScale.fieldGap : LayoutScale.pageBottom)
                 .clipped()
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if !inlineActions {
@@ -237,6 +220,37 @@ struct Composer: View {
             .interactiveDismissDisabled(submitting || draftFailed)
             .onAppear { focused = true }
             .onChange(of: phase) { _, state in if state != .active { saveDraft() } }
+        }
+    }
+
+    private func editor(editorSpace: CGFloat, inlineActions: Bool) -> some View {
+        VStack(alignment: .leading, spacing: gap) {
+            WritingField(focus: $focused) {
+                NotebookTextField(label: L("ひとこと"), identifier: "caption", text: $text, focus: $focused)
+                    .font(.seedTitle3)
+                    .lineSpacing(lineGap)
+                    .lineLimit(1...lineLimit(in: editorSpace))
+                    .frame(minHeight: LayoutScale.control)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { editorHeight = $0 }
+                    .tint(Color.mainInk)
+                    .onChange(of: text) { _, _ in
+                        saveDraft()
+                        rejection = nil
+                        if !saved { errorText = nil }
+                    }
+            }
+            .disabled(submitting || saved)
+            if let errorText { ErrorNote(text: errorText) }
+            if draftFailed { ErrorNote(text: L("下書きを保存できません。閉じる前に文章をコピーしてください。")) }
+            if publish && rejection == nil && !saved {
+                PublicationInfo()
+                    .padding(.top, type.isAccessibilitySize ? 0 : 4)
+                FlagChoice(showFlag: $showFlag)
+                    .disabled(submitting)
+            }
+            if inlineActions {
+                actions.padding(.top, type.isAccessibilitySize ? 0 : 4)
+            }
         }
     }
 
@@ -362,7 +376,7 @@ struct Composer: View {
 
     private var submitButton: some View {
         Button { submit() } label: {
-            if submitting && model.reviewing { Text(L("このiPhoneで確認中…")) }
+            if submitting && model.reviewing { Text(L("この端末で確認中…")) }
             else if submitting { ProgressView().tint(Color.paper) }
             else if publish { PublishTitle(title: L("公開する")) }
             else { Text(L("保存")).frame(minWidth: type.isAccessibilitySize ? 72 : 118).accessibilityLabel(L("自分だけに保存")) }
@@ -433,7 +447,7 @@ struct VisibilitySheet: View {
                     if let errorText { ErrorNote(text: errorText) }
                     if busy {
                         if model.reviewing {
-                            ProgressView(L("このiPhoneで確認中…")).frame(minHeight: LayoutScale.action)
+                            ProgressView(L("この端末で確認中…")).frame(minHeight: LayoutScale.action)
                         } else {
                             ProgressView().frame(minHeight: LayoutScale.action)
                         }
@@ -515,8 +529,8 @@ extension View {
             Button(L("公開を取り消す"), role: .destructive, action: action)
             Button(L("キャンセル"), role: .cancel) {}
         } message: {
-            Text(published ? L("この投稿と、もらった「笑った」を削除します。このお題の投稿は読めなくなります。このiPhoneに保存したひとことは残ります。") :
-                 L("この投稿と、もらった「笑った」を削除します。このiPhoneに保存したひとことは残ります。"))
+            Text(published ? L("この投稿と、もらった「笑った」を削除します。このお題の投稿は読めなくなります。この端末に保存したひとことは残ります。") :
+                 L("この投稿と、もらった「笑った」を削除します。この端末に保存したひとことは残ります。"))
         }
     }
 }

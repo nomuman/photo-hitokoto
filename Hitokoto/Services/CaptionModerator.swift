@@ -7,7 +7,7 @@ struct CaptionModerator: Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .unsupported: L("公開にはApple Intelligence対応のiPhoneが必要です。")
+            case .unsupported: L("公開にはApple Intelligence対応の端末が必要です。")
             case .personal: L("住所や連絡先などの個人情報は公開できません。")
             case .spam: L("宣伝や勧誘を含むひとことは公開できません。")
             case .inappropriate: L("このひとことは公開できません。")

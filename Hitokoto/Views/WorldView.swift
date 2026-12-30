@@ -4,6 +4,8 @@ struct WorldView: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.scenePhase) private var phase
+    @State private var viewport = CGSize.zero
+    private var layout: PromptLayout { PromptLayout(width: viewport.width, type: type, height: viewport.height) }
     private var timeline: Timeline { model.timeline }
     private var picks: Bool { timeline.shelf == .picks }
 
@@ -53,8 +55,10 @@ struct WorldView: View {
                         reading
                     }
                 }
-                .columns()
+                .columns(width: locked == nil ? LayoutScale.column : layout.pageWidth)
             }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
+            .defaultScrollAnchor(locked != nil && layout.paired ? .center : .top, for: .alignment)
             .onChange(of: timeline.refreshID) { _, _ in proxy.scrollTo("top", anchor: .top) }
             .refreshable { await model.loadWorld(force: true) }
             .canvas()
@@ -249,29 +253,33 @@ struct WorldView: View {
             .accessibilityIdentifier("world-locked")
     }
 
-    @ViewBuilder private func publishFirst(_ topic: Topic) -> some View {
-        if let record = promptRecord(topic) {
+    private func publishFirst(_ topic: Topic) -> some View {
+        let record = promptRecord(topic)
+        let limit: CGFloat? = type.isAccessibilitySize ? 155 : (record == nil ? nil : 235)
+        let stack = layout.stack()
+        return stack {
             CaptionPhoto(topic: topic)
-                .frame(maxHeight: type.isAccessibilitySize ? 155 : 235)
-                .frame(maxWidth: .infinity)
-            AnswerText(value: record.text)
-                .padding(.top, 16)
-                .accessibilityIdentifier("locked-answer")
-            Label(model.timeline.visibilityLabel(for: record), image: .pinLock)
-                .font(.seedFootnote).foregroundStyle(Color.softInk)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-            Divider()
-        } else {
-            CaptionPhoto(topic: topic)
-                .frame(maxHeight: type.isAccessibilitySize ? 164 : nil)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: layout.paired ? max(156, viewport.height - 136) : limit)
+                .frame(width: layout.pictureWidth)
+            VStack(alignment: .leading, spacing: 0) {
+                if let record {
+                    AnswerText(value: record.text)
+                        .padding(.top, layout.paired ? 0 : 16)
+                        .accessibilityIdentifier("locked-answer")
+                    Label(model.timeline.visibilityLabel(for: record), image: .pinLock)
+                        .font(.seedFootnote).foregroundStyle(Color.softInk)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                    Divider()
+                }
+                lockedHint
+                Button(actionTitle(topic)) { openPrompt(topic) }
+                    .buttonStyle(ActionStyle(level: .main))
+                    .disabled(model.working)
+                    .accessibilityIdentifier("answer-world-\(topic.id)")
+            }
+            .frame(maxWidth: .infinity)
         }
-        lockedHint
-        Button(actionTitle(topic)) { openPrompt(topic) }
-            .buttonStyle(ActionStyle(level: .main))
-            .disabled(model.working)
-            .accessibilityIdentifier("answer-world-\(topic.id)")
     }
 
     private func actionTitle(_ topic: Topic) -> String {
@@ -768,7 +776,7 @@ struct SampleViewContent: View {
                 TopicImage(topic: Topic(day: 0, slot: .evening))
                     .frame(maxHeight: 182)
                     .frame(maxWidth: .infinity)
-                Text(L("翻訳はこのiPhoneで行います。言語の追加は「翻訳」から。"))
+                Text(L("翻訳はこの端末で行います。言語の追加は「翻訳」から。"))
                     .font(.seedSubheadline)
                     .lineSpacing(2)
                     .foregroundStyle(Color.softInk)

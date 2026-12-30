@@ -307,6 +307,14 @@ final class PlayTests: XCTestCase {
         let photo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'photo-'")).firstMatch
         let historyID = photo.identifier.replacingOccurrences(of: "photo-", with: "history-")
         enterCaption("Tomorrow")
+        let device = XCUIDevice.shared
+        defer { device.orientation = .portrait }
+        device.orientation = .landscapeLeft
+        XCTAssertEqual(field("caption").value as? String, "Tomorrow")
+        XCTAssertEqual(app.buttons["send"].label, "自分だけに保存")
+        picture("Landscape-Draft")
+        device.orientation = .portrait
+        XCTAssertEqual(field("caption").value as? String, "Tomorrow")
         button("閉じる")
         XCTAssertEqual(app.buttons["write"].label, "下書きの続きを書く")
         XCTAssertEqual(app.buttons["write"].value as? String, "Tomorrow")
@@ -517,7 +525,7 @@ final class PlayTests: XCTestCase {
         picture("Copy-Reading")
         let moderation = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "「公開する」を選んだときだけ")).firstMatch
         show(moderation)
-        XCTAssertTrue(moderation.label.contains("このiPhoneで内容を確認します"))
+        XCTAssertTrue(moderation.label.contains("この端末で内容を確認します"))
         let rules = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "賞品はありません")).firstMatch
         show(rules)
         XCTAssertTrue(rules.label.contains("OUR ENGINEERING"))
@@ -1475,7 +1483,7 @@ final class PlayTests: XCTestCase {
     private func verifyWithdrawal() {
         let notice = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "もらった「笑った」")).firstMatch
         XCTAssertTrue(notice.waitForExistence(timeout: waitTime))
-        XCTAssertTrue(notice.label.contains("このiPhoneに保存したひとことは残ります"))
+        XCTAssertTrue(notice.label.contains("この端末に保存したひとことは残ります"))
         XCTAssertTrue(notice.label.contains("このお題の投稿は読めなくなります"))
         XCTAssertTrue(app.alerts.buttons["キャンセル"].exists)
     }

@@ -28,7 +28,7 @@ export default {
       app: { url }
     },
     {
-      engine: mobile({ platform: 'ios', device, transition: 1800 }),
+      engine: mobile({ platform: 'ios', device, transition: 3600 }),
       app: {
         bundleId: 'jp.nomuman.photo-hitokoto',
         launchArguments: ['-AppleLanguages', '(ja)', '-AppleLocale', 'ja_JP']

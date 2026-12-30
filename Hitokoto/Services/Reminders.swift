@@ -39,7 +39,7 @@ enum ReminderStatus: Equatable {
     var warning: String? {
         switch self {
         case .off, .checking, .scheduled: return nil
-        case .denied: return L("iPhoneの設定で通知を許可してください。")
+        case .denied: return L("端末の設定で通知を許可してください。")
         case .unavailable: return L("予約を確認できませんでした。")
         case .missingPhotos: return L("一部は写真なしで届きます。")
         case .incomplete(let actual, let desired):

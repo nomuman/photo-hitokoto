@@ -3,15 +3,16 @@ import SwiftUI
 struct TodayView: View {
     @Environment(Notebook.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.dynamicTypeSize) private var type
     @State private var headerHeight: CGFloat = 0
 
     var body: some View {
         GeometryReader { area in
-            content(height: area.size.height)
+            content(height: area.size.height, layout: PromptLayout(width: area.size.width, type: type, height: area.size.height))
         }
     }
 
-    private func content(height: CGFloat) -> some View {
+    private func content(height: CGFloat, layout: PromptLayout) -> some View {
         let compact = height < 690
         let gap: CGFloat = compact ? LayoutScale.rowGap : 16
         let space = height - LayoutScale.pageTop - LayoutScale.tabGap - headerHeight - gap
@@ -27,7 +28,7 @@ struct TodayView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
             if available {
-                PlayView(topic: model.topic, compact: compact, availableHeight: space)
+                PlayView(topic: model.topic, layout: layout, compact: compact, availableHeight: space)
                     .id(model.topic)
                     .transition(reduce ? .identity : .opacity)
             } else {
@@ -43,7 +44,7 @@ struct TodayView: View {
                 .padding(.top, 72)
             }
         }
-        .pageScroll(aboveTabs: true)
+        .pageScroll(aboveTabs: true, width: layout.pageWidth, centered: layout.paired)
         .onChange(of: model.tab) { _, tab in
             if tab == .today { model.appeared(model.topic) }
         }
@@ -54,6 +55,7 @@ struct PlayView: View {
     @Environment(Notebook.self) private var model
     let topic: Topic
     @Environment(\.dynamicTypeSize) private var type
+    let layout: PromptLayout
     var compact = false
     var availableHeight: CGFloat?
     var initialRecordID: String?
@@ -71,10 +73,48 @@ struct PlayView: View {
     var body: some View {
         let answers = model.journal.answers(for: topic)
         let record = answers.first { $0.id == (selectedID ?? initialRecordID) } ?? answers.first
-        VStack(alignment: .leading, spacing: 0) {
-            CaptionPhoto(topic: topic, edgeToEdge: true)
+        let stack = layout.stack()
+        stack {
+            CaptionPhoto(topic: topic, edgeToEdge: !layout.paired)
                 .frame(maxWidth: .infinity, maxHeight: photoHeight(hasAnswer: record != nil))
-                .padding(.horizontal, -LayoutScale.margin)
+                .padding(.horizontal, layout.paired ? 0 : -LayoutScale.margin)
+                .frame(width: layout.pictureWidth)
+            responses(record, answers: answers)
+                .frame(maxWidth: .infinity)
+        }
+        .onAppear { model.appeared(topic) }
+        .onChange(of: answers.first?.id) { _, id in selectedID = id }
+        .onChange(of: record?.id, initial: true) { _, id in
+            readingExamples = false
+            copied = false
+            if let id, let ticket = model.journal.records[id]?.publication?.ticket,
+               let post = model.feedback.posts.first(where: { $0.ticket == ticket }) {
+                model.markSeen(post)
+            }
+        }
+        .alert(L("このひとことを削除しますか？"), isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
+        ), presenting: deleting) { record in
+            Button(L("削除する"), role: .destructive) {
+                Task {
+                    do { try await model.delete(record); errorText = nil }
+                    catch { errorText = error.localizedDescription }
+                }
+            }
+            Button(L("キャンセル"), role: .cancel) {}
+        } message: { record in
+            if record.publication == nil && record.deliveries.isEmpty {
+                Text(L("この端末から削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。"))
+            } else if model.timeline.showsPublished(record) && model.journal.isLastPublished(record) {
+                Text(L("この端末のひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。"))
+            } else {
+                Text(L("この端末のひとことと、アプリ内の投稿を削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。"))
+            }
+        }
+    }
+
+    private func responses(_ record: Record?, answers: [Record]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             if let record {
                 AnswerText(value: record.text, large: true)
                     .accessibilityIdentifier("answer")
@@ -104,7 +144,7 @@ struct PlayView: View {
                 .accessibilityLabel(Text(verbatim: writeLabel))
                 .accessibilityValue(Text(verbatim: hasDraft ? (draft ?? "") : ""))
                 .accessibilityIdentifier("write")
-                .padding(.top, compact ? 20 : 32)
+                .padding(.top, layout.paired ? 0 : (compact ? 20 : 32))
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { writeHeight = $0 }
             }
             if let record {
@@ -156,38 +196,10 @@ struct PlayView: View {
                 if readingExamples { CaptionExamples(inJournal: true) }
             }
         }
-        .onAppear { model.appeared(topic) }
-        .onChange(of: answers.first?.id) { _, id in selectedID = id }
-        .onChange(of: record?.id, initial: true) { _, id in
-            readingExamples = false
-            copied = false
-            if let id, let ticket = model.journal.records[id]?.publication?.ticket,
-               let post = model.feedback.posts.first(where: { $0.ticket == ticket }) {
-                model.markSeen(post)
-            }
-        }
-        .alert(L("このひとことを削除しますか？"), isPresented: Binding(
-            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
-        ), presenting: deleting) { record in
-            Button(L("削除する"), role: .destructive) {
-                Task {
-                    do { try await model.delete(record); errorText = nil }
-                    catch { errorText = error.localizedDescription }
-                }
-            }
-            Button(L("キャンセル"), role: .cancel) {}
-        } message: { record in
-            if record.publication == nil && record.deliveries.isEmpty {
-                Text(L("このiPhoneから削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。"))
-            } else if model.timeline.showsPublished(record) && model.journal.isLastPublished(record) {
-                Text(L("このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。"))
-            } else {
-                Text(L("このiPhoneのひとことと、アプリ内の投稿を削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。"))
-            }
-        }
     }
 
     private func photoHeight(hasAnswer: Bool) -> CGFloat? {
+        if layout.paired, let availableHeight { return max(156, availableHeight - 16) }
         guard type.isAccessibilitySize else { return nil }
         if hasAnswer { return compact ? 132 : 224 }
         let preferred: CGFloat = compact ? (type >= .accessibility4 ? 160 : 172) : 276
@@ -333,8 +345,8 @@ struct BigPhoto: View {
                 Color.black.ignoresSafeArea()
                 ScrollView([.horizontal, .vertical]) {
                     TopicImage(topic: topic, radius: 0)
-                        .frame(width: frame.size.width * (zoomed ? 2 : 1))
-                        .frame(minHeight: frame.size.height)
+                        .frame(width: frame.size.width * (zoomed ? 2 : 1),
+                               height: frame.size.height * (zoomed ? 2 : 1))
                         .onTapGesture(count: 2) { zoomed.toggle() }
                 }.defaultScrollAnchor(.center).scrollDisabled(!zoomed)
                 HStack {

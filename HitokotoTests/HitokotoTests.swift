@@ -4,6 +4,22 @@ import UserNotifications
 @testable import Hitokoto
 
 final class TopicTests: XCTestCase {
+    func testPromptLayoutAdaptsToWindowAndTextSize() {
+        for width in [320, 390, 600, 659] {
+            XCTAssertNil(PromptLayout(width: CGFloat(width), type: .large).pictureWidth)
+        }
+        for width: CGFloat in [660, 744, 834, 1024, 1366] {
+            let layout = PromptLayout(width: width, type: .large)
+            XCTAssertTrue(layout.paired)
+            let textWidth = min(width, layout.pageWidth) - 2 * LayoutScale.margin - layout.gap - (layout.pictureWidth ?? width)
+            XCTAssertGreaterThanOrEqual(textWidth, 290)
+        }
+        XCTAssertFalse(PromptLayout(width: 834, type: .large, height: 1194).paired)
+        XCTAssertTrue(PromptLayout(width: 1194, type: .large, height: 834).paired)
+        XCTAssertFalse(PromptLayout(width: 744, type: .xxxLarge).paired)
+        XCTAssertFalse(PromptLayout(width: 1366, type: .accessibility5).paired)
+    }
+
     let morning = Topic(day: 1, slot: .morning)
     let evening = Topic(day: 1, slot: .evening)
 
@@ -314,7 +330,7 @@ final class TopicTests: XCTestCase {
     }
 
     func testReminderWarningsDistinguishFailures() {
-        XCTAssertEqual(ReminderStatus.denied.warning, L("iPhoneの設定で通知を許可してください。"))
+        XCTAssertEqual(ReminderStatus.denied.warning, L("端末の設定で通知を許可してください。"))
         XCTAssertEqual(ReminderStatus.unavailable.warning, L("予約を確認できませんでした。"))
         XCTAssertEqual(ReminderStatus.missingPhotos.warning, L("一部は写真なしで届きます。"))
         let pending = [morning.id: true, evening.id: true, "0.9": true]
