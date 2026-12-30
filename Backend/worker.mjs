@@ -109,8 +109,9 @@ export class HitokotoWorld extends LimitedObject {
     const job = storage.transactionSync(() => this.alerts.take(Date.now(), () =>
       reviewWorld(storage.sql, { action: 'status' }, Date.now()).pending))
     if (job) {
-      const { status, retryAfter } = await this.alerts.send(job, this.env.REPORT_VAPID).catch(() => ({ status: 0 }))
-      storage.transactionSync(() => this.alerts.finish(job, status, Date.now(), retryAfter))
+      const { status, retryAfter, reason } = await this.alerts.send(job, this.env.REPORT_VAPID)
+        .catch(() => ({ status: 0, reason: 'preparation' }))
+      storage.transactionSync(() => this.alerts.finish(job, status, Date.now(), retryAfter, reason))
     }
     await this.scheduleAlerts()
   }

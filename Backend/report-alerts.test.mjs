@@ -203,8 +203,8 @@ test('all alert screens and notification types have text in the 14 app languages
   }
 })
 
-test('the sender uses encrypted Web Push, never follows redirects and reuses Apple authorization', async t => {
-  const { alerts, invite, activate } = prepare(t)
+async function prepareSender(t) {
+  const { alerts, status, invite, activate } = prepare(t)
   const signing = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const device = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])
   const raw = async key => Buffer.from(await crypto.subtle.exportKey('raw', key)).toString('base64url')
@@ -216,6 +216,11 @@ test('the sender uses encrypted Web Push, never follows redirects and reuses App
   const target = phone()
   target.keys.p256dh = await raw(device.publicKey)
   assert.ok(activate(invite().candidate, target).ok)
+  return { alerts, keys, target, status }
+}
+
+test('the sender uses encrypted Web Push, never follows redirects and reuses Apple authorization', async t => {
+  const { alerts, keys, target } = await prepareSender(t)
   const job = alerts.take(now, () => true)
   const sent = []
   const request = async (url, options) => {
@@ -223,7 +228,11 @@ test('the sender uses encrypted Web Push, never follows redirects and reuses App
     assert.equal(options.redirect, 'manual')
     assert.equal(options.method, 'POST')
     assert.equal(options.headers['Content-Encoding'], 'aes128gcm')
-    assert.equal(options.headers.Topic, 'hitokoto-' + (sent.length ? 'report' : 'test'))
+    const topic = options.headers.Topic
+    assert.match(topic, /^[a-zA-Z0-9_-]{1,32}$/)
+    const decoded = Buffer.from(topic, 'base64url')
+    assert.equal(decoded.toString('base64url'), topic)
+    assert.equal(decoded.toString(), sent.length ? 'post-reports' : 'test-message')
     assert.match(options.headers.Authorization, /^vapid t=.+, k=.+/)
     assert(!Buffer.from(options.body).includes(job.check))
     sent.push(options.headers.Authorization)
@@ -241,6 +250,23 @@ test('the sender uses encrypted Web Push, never follows redirects and reuses App
   assert.deepEqual(busy, { status: 429, retryAfter: 600_000 })
   alerts.finish(report, busy.status, now, busy.retryAfter)
   assert.equal(alerts.due(), now + 600_000)
+})
+
+test('only a delivery status and a known error code reach the operator, then clear on success', async t => {
+  const { alerts, keys, target, status } = await prepareSender(t)
+  const job = alerts.take(now, () => false)
+  const error = reason => async () => Response.json({ reason, endpoint: target.endpoint }, { status: 403 })
+  const unknown = await alerts.send(job, keys, error(target.endpoint))
+  assert.deepEqual(unknown, { status: 403, retryAfter: 0 })
+  const rejected = await alerts.send(job, keys, error('BadJwtToken'))
+  assert.deepEqual(rejected, { status: 403, reason: 'BadJwtToken', retryAfter: 0 })
+  const offline = await alerts.send(job, keys, async () => { throw new Error(target.endpoint) })
+  assert.deepEqual(offline, { status: 0, reason: 'connection' })
+  alerts.finish(job, rejected.status, now, rejected.retryAfter, rejected.reason)
+  assert.deepEqual(status().problem, { status: 403, reason: 'BadJwtToken' })
+  assert.equal(JSON.stringify(status()).includes(target.endpoint), false)
+  alerts.finish(alerts.take(now + minute, () => false), 201, now + minute)
+  assert.equal(status().problem, null)
 })
 
 test('a report during a failed send shares the retry deadline, old responses cannot revoke a replacement', t => {

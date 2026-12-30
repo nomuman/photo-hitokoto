@@ -7,6 +7,12 @@ const validHash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(va
 const secret = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('')
 const ok = { ok: true }
 const denied = { error: 'denied' }
+const failureReasons = new Set([
+  'BadTtl', 'BadUrgency', 'BadWebPushRequest', 'BadWebPushTopic', 'VapidPkHashMismatch',
+  'IdleTimeout', 'BadAuthorizationHeader', 'BadJwtToken', 'BadVapidPublicKey', 'BadPath',
+  'MethodNotAllowed', 'PayloadTooLarge', 'TooManyRequests', 'InternalServerError',
+  'ServiceUnavailable', 'Shutdown', 'PayloadEmpty'
+])
 
 export function appleSubscription(value) {
   const { endpoint, keys } = value || {}
@@ -53,6 +59,7 @@ export class ReportAlerts {
       const test = this.get('test')
       return {
         paired: !!device, invitation, linked: invitation && !!invite.candidate,
+        problem: test?.problem ?? report?.problem ?? null,
         confirmed: !!delivery?.confirmed, lastAccepted: delivery?.accepted ?? null,
         queued: !!report, retryAt: this.due() ?? null, failed: !!(report?.failed || test?.failed)
       }
@@ -147,7 +154,7 @@ export class ReportAlerts {
     return { device, kind, item, check }
   }
 
-  finish(job, status, now, retryAfter = 0) {
+  finish(job, status, now, retryAfter = 0, reason) {
     if (this.get('device')?.hash !== job.device.hash) return
     const { kind, item } = job
     if (status === 404 || status === 410) {
@@ -167,7 +174,7 @@ export class ReportAlerts {
     const attempts = item.attempts + 1
     const wait = retry[item.attempts]
     this.set(kind, {
-      id: current.id, attempts, failed: !wait,
+      id: current.id, attempts, failed: !wait, problem: { status, reason: reason ?? null },
       due: now + Math.max(wait ?? 0, Math.min(24 * hour, retryAfter))
     })
   }
@@ -190,12 +197,19 @@ export class ReportAlerts {
       headers: {
         'Content-Type': 'application/octet-stream', 'Content-Encoding': 'aes128gcm',
         Authorization: auth.value, TTL: job.kind === 'test' ? '600' : '43200',
-        Urgency: 'high', Topic: 'hitokoto-' + job.kind
+        Urgency: 'high', Topic: btoa(job.kind === 'test' ? 'test-message' : 'post-reports')
       }
-    })
+    }).catch(error => error?.name === 'TimeoutError' ? 'timeout' : 'connection')
+    if (typeof response === 'string') return { status: 0, reason: response }
     const value = response.headers.get('Retry-After')
     const retryAfter = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now()
-    await response.body?.cancel()
-    return { status: response.status, retryAfter: retryAfter > 0 ? retryAfter : 0 }
+    const result = { status: response.status, retryAfter: retryAfter > 0 ? retryAfter : 0 }
+    if (response.status >= 400) {
+      const message = await response.json().catch(() => null)
+      if (failureReasons.has(message?.reason)) result.reason = message.reason
+    } else {
+      await response.body?.cancel().catch(() => {})
+    }
+    return result
   }
 }
