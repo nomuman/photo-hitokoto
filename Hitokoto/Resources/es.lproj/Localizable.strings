@@ -38,7 +38,10 @@
 "このひとことは公開されていません。" = "Esta publicación ya no está disponible.";
 "自分の投稿には使えません。" = "No puedes denunciar tus propias publicaciones ni marcarlas con «Me hizo reír».";
 "しばらく待ってからお試しください。" = "Inténtalo en unos minutos.";
-"現在、公開を停止しています。" = "Por ahora no puedes publicar, reaccionar ni denunciar.";
+"利用停止後の再投稿を防ぐため、App Storeがこのアプリ用に発行したIDを確認します。" = "Para impedir que se vuelva a publicar tras una suspensión, comprobamos el ID que el App Store asignó a esta app.";
+"App Storeでアプリの入手を確認できません。通信とサインインを確認して、もう一度お試しください。" = "No se pudo verificar la descarga del App Store. Comprueba tu conexión y que hayas iniciado sesión e inténtalo de nuevo.";
+"投稿や記録を削除しても、利用停止は解除されません。" = "Borrar publicaciones o entradas no anula la suspensión.";
+"現在、公開を停止しています。" = "Durante la suspensión no puedes publicar, votar, denunciar ni reaccionar. Puedes seguir guardando textos privados.";
 "この操作は取り消されました。" = "Operación cancelada.";
 "ひとこと" = "Pie de foto";
 "%ld文字、上限%ld文字" = "%ld de %ld caracteres";

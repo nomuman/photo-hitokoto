@@ -2,6 +2,7 @@ import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
 import { ClubError, initialize, operate } from './club.mjs'
 import { setupWorld, worldAction, reviewWorld } from './world.mjs'
 import { allowedAtEdge } from './rate-limit.mjs'
+import { verifyDownload } from './app-transaction.mjs'
 import { ReviewAccess } from './review-access.mjs'
 import { ReportAlerts } from './report-alerts.mjs'
 import { alertRoute } from './alert-route.mjs'
@@ -87,13 +88,29 @@ export class HitokotoWorld extends LimitedObject {
     if (env.REPORT_VAPID) ctx.waitUntil(this.scheduleAlerts())
   }
 
-  run(credential, network, input, version, country) {
+  async storeWrite(credential, network, input, country, proof) {
+    let key
+    if (proof !== undefined) {
+      const now = Date.now()
+      if (!this.allow('store:' + network, 30, now) || !this.allow('proof:' + credential, 8, now)) {
+        return { status: 429, body: { error: 'limit' } }
+      }
+      try {
+        key = await verifyDownload(proof, this.env.STORE_SUSPENSION_KEY)
+      } catch {
+        return { status: 403, body: { error: 'store' } }
+      }
+    }
+    return this.run(credential, network, input, 4, country, key)
+  }
+
+  run(credential, network, input, version, country, verifiedKey) {
     let wake = false
     const result = this.execute(credential, network, input, (sql, now) =>
       worldAction(sql, credential, input, now, version, country, time => {
         this.reviews.invalidatePost(input.post, time)
         wake = this.alerts.report(time)
-      }))
+      }, verifiedKey))
     if (wake && result.status === 200) this.ctx.waitUntil(this.scheduleAlerts())
     return result
   }
@@ -160,7 +177,7 @@ export class Moderation extends WorkerEntrypoint {
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url)
+    const { hostname, pathname } = new URL(request.url)
     if (pathname.startsWith('/alerts/')) {
       return alertRoute(request, env, digest).catch(() => json({ error: 'unavailable' }, 503))
     }
@@ -178,15 +195,26 @@ export default {
         return json({ applinks: { details: [{ appIDs: ['W7WQFW7K74.jp.nomuman.photo-hitokoto'], components: [{ '/': '/invite' }] }] } })
       }
     }
-    if (!['/v1', '/v2', '/v3'].includes(pathname) || request.method !== 'POST') return json({ error: 'route' }, 404)
+    if (!['/v1', '/v2', '/v3', '/v4'].includes(pathname) || request.method !== 'POST') return json({ error: 'route' }, 404)
     const auth = request.headers.get('Authorization')
     if (!/^Bearer [0-9a-f]{64}$/.test(auth || '')) return json({ error: 'auth' }, 401)
     if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json' ||
         !['identity', null].includes(request.headers.get('Content-Encoding'))) return json({ error: 'format' }, 415)
-    if (!request.headers.has('Content-Length') || Number(request.headers.get('Content-Length')) > 4096) return json({ error: 'size' }, 413)
+    const store = pathname === '/v4'
+    if (!request.headers.has('Content-Length') || Number(request.headers.get('Content-Length')) > (store ? 20_480 : 4096)) return json({ error: 'size' }, 413)
     const input = await request.json().catch(() => null)
     if (!input || typeof input.action !== 'string') return json({ error: 'invalid' }, 400)
     const world = pathname !== '/v1'
+    const registration = input.action === 'publish' || input.action === 'choose'
+    if (store && !registration) return json({ error: 'invalid' }, 400)
+    const proof = input.appTransaction
+    delete input.appTransaction
+    if (proof !== undefined && (!store || typeof proof !== 'string' || proof.length > 16_384)) return json({ error: 'store' }, 403)
+    const legacyWrite = world ? !store && registration : input.action === 'post'
+    if (legacyWrite && (hostname !== '127.0.0.1' || env.ALLOW_LEGACY_POSTS !== 'true')) {
+      return json({ error: 'unsupported' }, 409)
+    }
+    if (store && new TextEncoder().encode(JSON.stringify(input)).length > 4096) return json({ error: 'size' }, 413)
     const invite = !world && input.action === 'invite' ? hex(crypto.getRandomValues(new Uint8Array(24))) : input.invite
     if (invite !== undefined && (typeof invite !== 'string' || !/^[a-f0-9]{48}$/.test(invite))) {
       return json({ error: 'expired' }, 410)
@@ -202,11 +230,13 @@ export default {
       return response
     }
     try {
-      const country = pathname === '/v3' && input.action === 'publish' && input.showFlag === true
+      const country = (store || pathname === '/v3') && input.action === 'publish' && input.showFlag === true
         ? request.cf?.country : null
-      const { status, body } = world
-        ? await env.WORLD.getByName('captions-v2').run(credential, network, input, pathname === '/v3' ? 3 : 2, country)
-        : await env.CLUB.getByName('testflight-v1').run(credential, network, input, inviteHash)
+      const object = world ? env.WORLD.getByName('captions-v2') : env.CLUB.getByName('testflight-v1')
+      const { status, body } = store
+        ? await object.storeWrite(credential, network, input, country, proof)
+        : world ? await object.run(credential, network, input, pathname === '/v3' ? 3 : 2, country)
+          : await object.run(credential, network, input, inviteHash)
       if (status === 200 && input.action === 'invite') body.invite = invite
       const response = json(body, status)
       if (status === 429) response.headers.set('Retry-After', '60')

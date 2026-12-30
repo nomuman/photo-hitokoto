@@ -414,8 +414,9 @@ final class PlayTests: XCTestCase {
         button("データの削除")
         app.swipeUp()
         let action = app.buttons[identifier].firstMatch
+        if !action.waitForExistence(timeout: 2) || !action.isHittable { app.swipeUp() }
+        XCTAssertTrue(action.waitForExistence(timeout: waitTime))
         XCTAssertTrue(action.wait(for: \.isEnabled, toEqual: true, timeout: waitTime))
-        if !action.isHittable { app.swipeUp() }
         tap(action)
     }
 
@@ -692,6 +693,9 @@ final class PlayTests: XCTestCase {
             open(language, locale: locale, size: language == "de" ? .accessibilityLarge : nil)
             button("write")
             selectAudience(audience)
+            let notice = app.staticTexts["store-use"].firstMatch
+            XCTAssertTrue(notice.waitForExistence(timeout: waitTime), language)
+            XCTAssertTrue(notice.label.contains("App Store"), language)
             let explanation = enableFlag()
             XCTAssertEqual(app.switches["show-flag"].firstMatch.label, flag, language)
             XCTAssertTrue(explanation.label.contains("VPN"), language)

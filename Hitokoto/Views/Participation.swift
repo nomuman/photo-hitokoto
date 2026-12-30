@@ -247,6 +247,7 @@ struct WeeklyView: View {
     @State private var ballot: WeeklyBallot?
     @State private var errorText: String?
     @State private var candidate: Topic?
+    @State private var needsCheck = false
     @State private var sharing: SocialPost?
     @State private var zoomed: Topic?
     @Environment(\.dynamicTypeSize) private var size
@@ -279,7 +280,10 @@ struct WeeklyView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { CloseButton(disabled: model.working) }
             .interactiveDismissDisabled(model.working)
-            .task { await load() }
+            .task {
+                needsCheck = await model.api.needsStoreCheck()
+                await load()
+            }
             .sheet(item: $sharing) { ShareSheet(post: $0) }
             .sheet(item: $zoomed) { BigPhoto(topic: $0) }
             .alert(L("今週はこの写真にしますか？"), isPresented: Binding(
@@ -294,7 +298,7 @@ struct WeeklyView: View {
                 .accessibilityIdentifier("confirm-weekly")
                 Button(L("キャンセル"), role: .cancel) {}
             } message: { topic in
-                Text(verbatim: topic.title)
+                Text(verbatim: needsCheck ? [topic.title, L("利用停止後の再投稿を防ぐため、App Storeがこのアプリ用に発行したIDを確認します。")].joined(separator: "\n\n") : topic.title)
             }
         }
     }

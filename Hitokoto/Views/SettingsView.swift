@@ -90,6 +90,9 @@ struct SettingsView: View {
                         Text(L("アプリを削除すると端末の記録は消えます。公開した投稿は先にここで削除してください。"))
                             .font(.seedFootnote).foregroundStyle(Color.softInk)
                             .fixedSize(horizontal: false, vertical: true)
+                        Text(L("投稿や記録を削除しても、利用停止は解除されません。"))
+                            .font(.seedFootnote).foregroundStyle(Color.softInk)
+                            .fixedSize(horizontal: false, vertical: true)
                         Button(role: .destructive) { confirmPhotos = true } label: {
                             Label {
                                 Text(L("保存したお題写真を削除"))

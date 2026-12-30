@@ -7,6 +7,29 @@ const root = process.env.HITOKOTO_BASE ?? 'http://127.0.0.1:8797'
 assert.match(root, /^http:\/\/127\.0\.0\.1:\d+$/)
 const day = '2026-12-27'
 const slot = 9
+
+test('store-gated publishing and voting do not accept client identifiers or unsigned data', async () => {
+  const headers = { Authorization: 'Bearer ' + randomBytes(32).toString('hex'), 'Content-Type': 'application/json' }
+  const post = { action: 'publish', day, slot, ticket: randomUUID(), message: '窓際の席' }
+  const send = async (input, status, error, path = '/v4') => {
+    const response = await fetch(root + path, { method: 'POST', headers, body: JSON.stringify(input) })
+    assert.equal(response.status, status)
+    assert.equal(response.headers.get('Cache-Control'), 'no-store')
+    const body = await response.json()
+    if (error) assert.deepEqual(body, { error })
+    return body
+  }
+  await send(post, 403, 'storeRequired')
+  await send({ action: 'choose', day, slot }, 403, 'storeRequired')
+  await send({ ...post, storeKey: randomBytes(32).toString('base64url'), appTransactionId: 'example' }, 403, 'storeRequired')
+  await send({ ...post, appTransaction: 'unverified' }, 403, 'store')
+  await send({ ...post, appTransaction: 'unverified' }, 403, 'store', '/v3')
+  await send({ action: 'erase' }, 400, 'invalid')
+  await send({ ...post, excess: 'a'.repeat(4100) }, 413, 'size')
+  const status = await send({ action: 'status', ticket: post.ticket }, 200, null, '/v3')
+  assert.equal(status.state, 'absent')
+})
+
 function client() {
   const auth = randomBytes(32).toString('hex')
   return async (action, data = {}, status = 200) => {

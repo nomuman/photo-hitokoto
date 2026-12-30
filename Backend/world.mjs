@@ -1,7 +1,9 @@
 import { ClubError, schedule, validated, counter } from './club.mjs'
 
 const schema = [
-  'CREATE TABLE IF NOT EXISTS writers (id TEXT PRIMARY KEY, credential TEXT NOT NULL UNIQUE, suspended INTEGER NOT NULL DEFAULT 0)',
+  'CREATE TABLE IF NOT EXISTS writers (id TEXT PRIMARY KEY, credential TEXT NOT NULL UNIQUE, suspended INTEGER NOT NULL DEFAULT 0, storeKey TEXT)',
+  'CREATE INDEX IF NOT EXISTS byStore ON writers(storeKey) WHERE storeKey IS NOT NULL',
+  'CREATE TABLE IF NOT EXISTS storeStops (storeKey TEXT PRIMARY KEY) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS captions (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE, ticket TEXT NOT NULL, day TEXT NOT NULL, slot INTEGER NOT NULL, message TEXT NOT NULL, sent INTEGER NOT NULL, held INTEGER NOT NULL DEFAULT 0, laughs INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, country TEXT, UNIQUE(writer, ticket))',
   'CREATE INDEX IF NOT EXISTS byWriterPhoto ON captions(writer,day,slot,held)',
   'CREATE INDEX IF NOT EXISTS timeline ON captions(held, seq DESC)',
@@ -33,6 +35,8 @@ function createTables(sql) {
 
 export function setupWorld(sql) {
   createTables(sql)
+  const [writers] = sql.exec("SELECT sql FROM sqlite_master WHERE type='table' AND name='writers'").toArray()
+  if (!/\bstoreKey\b/i.test(writers.sql)) sql.exec('ALTER TABLE writers ADD COLUMN storeKey TEXT')
   const [existing] = sql.exec("SELECT sql FROM sqlite_master WHERE type='table' AND name='captions'").toArray()
   if (!/\bcountry\b/i.test(existing.sql)) sql.exec('ALTER TABLE captions ADD COLUMN country TEXT')
   const migrate = /UNIQUE\(writer,day,slot\)/i.test(existing?.sql.replace(/\s/g, '') ?? '')
@@ -286,13 +290,15 @@ const countries = new Set((
   'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'
 ).split(' '))
 
-export function worldAction(sql, credential, input, now, version = 2, networkCountry = null, onReport) {
-  const modern = version === 3
+export function worldAction(sql, credential, input, now, version = 2, networkCountry = null, onReport, verifiedKey) {
+  const modern = version === 3 || version === 4
   const exec = (query, ...params) => sql.exec(query, ...params)
   const all = (query, ...params) => exec(query, ...params).toArray()
   const one = (query, ...params) => all(query, ...params)[0]
   const { action } = input
-  const account = one('SELECT id,suspended FROM writers WHERE credential=?', credential)
+  const account = one(version === 4
+    ? 'SELECT id,suspended,storeKey FROM writers WHERE credential=?'
+    : 'SELECT id,suspended FROM writers WHERE credential=?', credential)
   const reader = account?.id ?? ''
   if (action === 'feed') return readPage(all, account?.suspended ? '' : reader, input, now, modern)
   if (modern && action === 'week') return thisWeek(all, reader, now)
@@ -325,9 +331,18 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
   check(!account?.suspended, 'suspended', 403)
   check(!one("SELECT 1 FROM retired WHERE credential=? AND ticket='*' AND until>?", credential, now), 'retired', 409)
   const writer = () => {
+    if (version === 4) {
+      if (account?.storeKey) {
+        check(!verifiedKey || account.storeKey === verifiedKey, 'storeMismatch', 403)
+      } else {
+        check(typeof verifiedKey === 'string' && /^[A-Za-z0-9_-]{43}$/.test(verifiedKey), 'storeRequired', 403)
+        check(!one('SELECT 1 FROM storeStops WHERE storeKey=?', verifiedKey), 'suspended', 403)
+        if (account) exec('UPDATE writers SET storeKey=? WHERE id=?', verifiedKey, account.id)
+      }
+    }
     if (account) return account.id
     const id = crypto.randomUUID()
-    exec('INSERT INTO writers(id,credential) VALUES(?,?)', id, credential)
+    exec('INSERT INTO writers(id,credential,storeKey) VALUES(?,?,?)', id, credential, version === 4 ? verifiedKey : null)
     return id
   }
   if (modern && action === 'choose') return choose(all, exec, writer(), input, now)
@@ -375,6 +390,20 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
   return { ok: true, laughs: item.laughs + (added ? 1 : 0) }
 }
 
+function suspend(sql, writer, storeKey) {
+  if (storeKey) sql.exec('INSERT OR IGNORE INTO storeStops(storeKey) VALUES(?)', storeKey)
+  const members = storeKey ? 'SELECT id FROM writers WHERE storeKey=?' : 'SELECT ?'
+  const where = ' WHERE writer IN (' + members + ')'
+  const key = storeKey ?? writer
+  sql.exec('UPDATE weeklyTotals SET total=total-votes.n FROM (' +
+    'SELECT week,day,slot,COUNT(*) AS n FROM selections' + where + ' GROUP BY week,day,slot) AS votes ' +
+    'WHERE weeklyTotals.week=votes.week AND weeklyTotals.day=votes.day AND weeklyTotals.slot=votes.slot', key)
+  sql.exec('DELETE FROM selections' + where, key)
+  sql.exec('DELETE FROM showcase' + where, key)
+  sql.exec('UPDATE captions INDEXED BY byWriterPhoto SET held=1' + where + ' AND held=0', key)
+  sql.exec('UPDATE writers SET suspended=1 WHERE id IN (' + members + ')', key)
+}
+
 export function reviewWorld(sql, decision, now) {
   if (decision.action === 'status') {
     const [row] = sql.exec('SELECT EXISTS(SELECT 1 FROM pendingReviews) OR EXISTS(SELECT 1 FROM reports WHERE resolved IS NULL) AS pending').toArray()
@@ -391,13 +420,10 @@ export function reviewWorld(sql, decision, now) {
   }
   const post = uuid(decision.post)
   check(['restore', 'remove', 'suspend'].includes(decision.action))
-  const [caption] = sql.exec('SELECT writer FROM captions WHERE id=? AND held=1', post).toArray()
+  const [caption] = sql.exec('SELECT c.writer,w.storeKey FROM captions c JOIN writers w ON c.writer=w.id WHERE c.id=? AND c.held=1', post).toArray()
   check(caption, 'gone', 404)
   if (decision.action === 'suspend') {
-    forgetSelection((query, ...params) => sql.exec(query, ...params), caption.writer)
-    sql.exec('DELETE FROM showcase WHERE writer=?', caption.writer)
-    sql.exec('UPDATE writers SET suspended=1 WHERE id=?', caption.writer)
-    sql.exec('UPDATE captions SET held=1 WHERE writer=?', caption.writer)
+    suspend(sql, caption.writer, caption.storeKey)
   } else {
     sql.exec('DELETE FROM showcase WHERE post=?', post)
     if (decision.action === 'restore') {
