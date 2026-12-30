@@ -4,6 +4,7 @@ struct HistoryCalendar: View {
     @Environment(Notebook.self) private var model
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selection: Date?
     @Environment(\.dynamicTypeSize) private var type
     @State private var wide = false
@@ -15,16 +16,23 @@ struct HistoryCalendar: View {
                           : AnyLayout(VStackLayout(spacing: 0))
         layout {
             VStack(spacing: 0) {
-                header(month)
+                header(month).contentTransition(.opacity)
                 grid(month)
+                    .id(month.days.first)
+                    .transition(.opacity)
             }
             .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 0) {
-                if !wide { Divider().padding(.top, 16) }
-                entries(month)
+                if !wide { Divider().frame(height: 1).padding(.top, 16) }
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    entries(month)
+                }
+                .id(month.selected)
+                .transition(.opacity)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: month.selected)
         .onGeometryChange(for: Bool.self) { $0.size.width >= 740 && !type.isAccessibilitySize } action: { wide = $0 }
     }
 
@@ -161,7 +169,7 @@ private struct CalendarTile: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10)
         let written = topic != nil
-        let image = photo?.picture.id == topic?.id ? photo?.image : nil
+        let image = photo?.picture.id == topic?.id ? photo?.image : topic.flatMap { TopicPhotos.shared.prepared($0, .tile)?.image }
         let ink = written ? Color.paper : enabled ? Color.ink : Color.softInk.opacity(0.65)
         Color.clear
             .aspectRatio(1, contentMode: .fit)

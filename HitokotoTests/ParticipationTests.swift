@@ -382,6 +382,18 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     private static var limited = Set<URL>()
     private static var requests: [String: [String]] = [:]
+    private static var delays = [String: (XCTestExpectation, DispatchGroup)]()
+
+    static func pause(_ route: String, until expectation: XCTestExpectation) -> () -> Void {
+        let group = DispatchGroup()
+        group.enter()
+        lock.withLock { delays[route] = (expectation, group) }
+        return {
+            _ = lock.withLock { delays.removeValue(forKey: route) }
+            group.leave()
+        }
+    }
+
     static func recorded(_ key: String) -> [String] {
         lock.withLock { requests.removeValue(forKey: key) ?? [] }
     }
@@ -447,7 +459,7 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
         case "/gone/v3":
             status = 404
             response = #"{"error":"gone"}"#
-        case "/unavailable/v3":
+        case let path where path == "/unavailable/v3" || path.hasPrefix("/store-offline-"):
             status = 503
             response = #"{"error":"unavailable"}"#
         case "/malformed/v3":
@@ -459,6 +471,18 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
         case "/revoked/v3":
             status = 200
             response = #"{"items":[],"locked":[{"day":"2026-12-27","slot":9}],"next":null}"#
+        case let path where path.hasPrefix("/reactions-"):
+            status = 200
+            response = #"{"ok":true,"laughs":2}"#
+        case let path where path.hasPrefix("/feed-delay-"):
+            status = 200
+            response = """
+            {"items":[
+            {"id":"example","author":"a","day":"2026-12-27","slot":9,"message":"朝","laughs":1,"reacted":false,"best":false},
+            {"id":"hidden","author":"b","day":"2026-12-27","slot":9,"message":"別","laughs":0,"reacted":false,"best":false},
+            {"id":"own","author":"me","day":"2026-12-27","slot":9,"message":"自分","ticket":"mine","country":"JP","laughs":0,"reacted":false,"best":false}
+            ],"locked":[],"next":null}
+            """
         case "/same/v3":
             status = 200
             response = #"{"items":[{"id":"example","author":"demo","day":"2026-12-27","slot":9,"message":"朝の答え","laughs":1,"reacted":false,"best":false}],"locked":[],"next":7}"#
@@ -473,9 +497,18 @@ private final class CompatibilityServer: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
-        client?.urlProtocol(self, didReceive: result, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(response.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        let reply: @Sendable () -> Void = { [self] in
+            client?.urlProtocol(self, didReceive: result, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(response.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        let route = url.deletingLastPathComponent().lastPathComponent
+        if let (started, group) = Self.lock.withLock({ Self.delays[route] }) {
+            started.fulfill()
+            group.notify(queue: .global(), execute: reply)
+        } else {
+            reply()
+        }
     }
 
     override func stopLoading() {}
@@ -585,6 +618,37 @@ extension ParticipationTests {
         _ = try await api.send(Command(action: .status, ticket: UUID().uuidString), as: PublicStatus.self)
         _ = try await api.send(Command(action: .choose), as: Receipt.self)
         XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/publish+proof", "v3/status", "v2/status", "v4/choose"])
+    }
+
+    @MainActor
+    func testErasingAllResetsTheReadingPathAndPendingDraft() async throws {
+        let route = UUID().uuidString
+        let book = Notebook(file: JournalFile(directory: try folder()), api: localAPI(route))
+        book.showShelf(.latest)
+        book.showWorld(first)
+        try book.saveDraft("書きかけ", for: first)
+        try book.saveDraft("書きかけの文", for: first)
+        let interrupted = try Data(contentsOf: book.file.draftURL)
+        let previous = book.resetID
+        try await book.erase(.all)
+        XCTAssertTrue(book.readerPath.isEmpty)
+        XCTAssertEqual(book.timeline.shelf, .picks)
+        XCTAssertEqual(book.tab, .today)
+        XCTAssertNotEqual(book.resetID, previous)
+        XCTAssertTrue(try book.file.load().drafts.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: book.file.draftURL.path))
+        try interrupted.write(to: book.file.draftURL)
+        XCTAssertTrue(try book.file.load().drafts.isEmpty)
+        try await book.erase(.all)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: book.file.draftURL.path))
+        try FileManager.default.createDirectory(at: book.file.draftURL, withIntermediateDirectories: false)
+        do {
+            try await book.erase(.all)
+            XCTFail("Reported successful erasure despite an inaccessible draft")
+        } catch Problem.draftDeletion {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: book.file.draftURL.path))
+        }
+        XCTAssertEqual(CompatibilityServer.recorded(route), [])
     }
 
     @MainActor
@@ -710,6 +774,273 @@ extension ParticipationTests {
         let pending = try XCTUnwrap(book.file.load().answers(for: second).first)
         XCTAssertEqual(pending.text, "送信中の原文")
         XCTAssertEqual(pending.publication?.state, .pending)
+    }
+
+    @MainActor
+    func testGoingBackPreservesReadingButChoosingTheShelfAgainChecksForWithdrawals() async throws {
+        let api = try await localReader("same")
+        let book = Notebook(file: JournalFile(directory: try folder()), api: api)
+        try book.change {
+            let record = try $0.save("朝の文", for: first, at: first.release)
+            try $0.setPublication(Publication(state: .visible, post: UUID().uuidString), for: record)
+        }
+        book.showShelf(.latest)
+        await book.loadWorld()
+        let list = book.timeline
+        let ids = list.posts.map(\.id)
+        XCTAssertFalse(ids.isEmpty)
+        book.showShelf(.portfolio, author: "demo")
+        book.returnToReading()
+        XCTAssertTrue(book.timeline === list)
+        XCTAssertEqual(book.timeline.posts.map(\.id), ids)
+        book.showShelf(.portfolio, author: "demo")
+        book.showShelf(.latest)
+        XCTAssertTrue(book.readerPath.isEmpty)
+        XCTAssertFalse(book.timeline.hasLoadedPage)
+        XCTAssertTrue(book.timeline.posts.isEmpty)
+    }
+
+    @MainActor
+    func testReaderRemovesInaccessibleCaptionsFromEachReturnDestination() async throws {
+        let api = try await localReader("revoked")
+        let model = Notebook(file: JournalFile(directory: try folder()), api: api)
+        try model.change {
+            let record = try $0.save("朝の文", for: first, at: first.release)
+            try $0.setPublication(Publication(state: .visible, post: UUID().uuidString), for: record)
+        }
+        model.showShelf(.latest)
+        let previous = model.timeline
+        await previous.load(try await localReader("same"))
+        XCTAssertEqual(previous.posts.count, 1)
+        model.showWorld(first)
+        XCTAssertTrue(previous !== model.timeline)
+        await model.loadWorld()
+        XCTAssertEqual(model.timeline.lockedTopics, [first])
+        model.returnToReading()
+        XCTAssertTrue(previous === model.timeline)
+        XCTAssertTrue(previous.posts.isEmpty)
+        XCTAssertEqual(previous.lockedTopics, [first])
+        model.showWorld(first)
+        model.showShelf(.portfolio, author: "demo")
+        model.showWorld(first)
+        XCTAssertEqual(model.readerPath.count, 1)
+        model.returnToReading()
+        XCTAssertTrue(model.readerPath.isEmpty)
+    }
+
+    @MainActor
+    func testReactionsRunIndependentlyAndDoNotResubmitTheSameRow() async throws {
+        let route = "reactions-" + UUID().uuidString
+        let api = try await localReader(route)
+        let model = Notebook(file: JournalFile(directory: try folder()), api: api)
+        try model.change {
+            let record = try $0.save("投稿", for: first, at: first.release)
+            try $0.setPublication(Publication(state: .visible, post: UUID().uuidString), for: record)
+        }
+        model.showWorld(first)
+        await model.timeline.load(try await localReader("same"))
+        let one = try XCTUnwrap(model.timeline.posts.first)
+        let two = WorldPost(id: "other", author: "second", ticket: nil, day: first.dayKey,
+                            slot: first.slot, message: "二つ目", laughs: 0, reacted: false, best: false)
+        let received = expectation(description: "Both posts reached the server")
+        received.expectedFulfillmentCount = 2
+        let release = CompatibilityServer.pause(route, until: received)
+        let a = Task { try await model.laugh(one) }
+        let b = Task { try await model.laugh(two) }
+        await fulfillment(of: [received], timeout: 10)
+        XCTAssertEqual(model.pendingLaughs, [one.id, two.id])
+        XCTAssertFalse(model.working)
+        do {
+            try await model.laugh(one)
+            XCTFail("Duplicate reaction")
+        } catch Problem.busy {}
+        release()
+        try await a.value
+        try await b.value
+        XCTAssertTrue(model.pendingLaughs.isEmpty)
+        XCTAssertEqual(model.reactionCount, 2)
+        XCTAssertEqual(model.timeline.posts.first?.laughs, 2)
+        XCTAssertTrue(model.timeline.posts.first?.reacted == true)
+        do {
+            try await model.laugh(one)
+            XCTFail("A stale button must not repeat a completed reaction")
+        } catch Problem.changed {}
+        let failed = Notebook(file: model.file, api: try await localReader("unavailable"))
+        do {
+            try await failed.laugh(one)
+            XCTFail("An unsuccessful request is not a reaction")
+        } catch {}
+        XCTAssertTrue(failed.pendingLaughs.isEmpty)
+        XCTAssertEqual(failed.reactionCount, 0)
+    }
+
+    @MainActor
+    func testWithdrawnPostDisappearsFromTheDetailAndReturnListDuringReactionOrReport() async throws {
+        let sample = try await localReader("same")
+        for reporting in [false, true] {
+            let book = Notebook(file: JournalFile(directory: try folder()), api: try await localReader("gone"))
+            try book.change {
+                let record = try $0.save("朝の文", for: first, at: first.release)
+                try $0.setPublication(Publication(state: .visible, post: UUID().uuidString), for: record)
+            }
+            book.showShelf(.latest)
+            await book.timeline.load(sample)
+            XCTAssertEqual(book.timeline.posts.count, 1)
+            book.showWorld(first)
+            await book.timeline.load(sample)
+            let post = try XCTUnwrap(book.timeline.posts.first)
+            do {
+                if reporting { try await book.report(post, reason: .other) }
+                else { try await book.laugh(post) }
+                XCTFail("The post is no longer public")
+            } catch let failure as ServerFailure {
+                XCTAssertEqual(failure.error, "gone")
+                XCTAssertEqual(book.confirmation?.text, failure.localizedDescription)
+            }
+            XCTAssertTrue(book.timeline.posts.isEmpty)
+            XCTAssertTrue(book.pendingLaughs.isEmpty)
+            XCTAssertEqual(book.reactionCount, 0)
+            XCTAssertTrue(book.journal.hidden.isEmpty)
+            book.returnToReading()
+            XCTAssertTrue(book.timeline.posts.isEmpty)
+        }
+    }
+
+    @MainActor
+    func testRefusedNextPageHidesPostsInEveryReadingDestination() async throws {
+        let denied = "store-deny-" + UUID().uuidString
+        let model = Notebook(file: JournalFile(directory: try folder()), api: try await localReader(denied))
+        try model.change {
+            let record = try $0.save("朝の文", for: first, at: first.release)
+            try $0.setPublication(Publication(state: .visible, post: UUID().uuidString), for: record)
+        }
+        let page = try await localReader("same")
+        model.showShelf(.latest)
+        let previous = model.timeline
+        await previous.load(page)
+        model.showWorld(first)
+        await model.timeline.load(page)
+        XCTAssertEqual(previous.posts.count, 1)
+        XCTAssertEqual(model.timeline.posts.count, 1)
+        XCTAssertNotNil(model.timeline.next)
+        await model.loadWorld(more: true)
+        XCTAssertTrue(model.timeline.posts.isEmpty)
+        XCTAssertNil(model.timeline.next)
+        XCTAssertNotNil(model.timeline.error)
+        model.returnToReading()
+        XCTAssertTrue(model.timeline === previous)
+        XCTAssertTrue(previous.posts.isEmpty)
+        XCTAssertEqual(previous.lockedTopics, [first])
+    }
+
+    @MainActor
+    func testBallotAndShowcaseIgnoreDoubleTapsAndRecoverFromFailure() async throws {
+        let route = "store-offline-" + UUID().uuidString
+        let model = Notebook(file: JournalFile(directory: try folder()), api: try await localReader(route))
+        let post = UUID().uuidString
+        try model.change {
+            let record = try $0.save("朝の文", for: first, at: first.release)
+            try $0.setPublication(Publication(state: .visible, post: post), for: record)
+        }
+        let next = Topic.next(at: Date().addingTimeInterval(3600))
+        for action in ["choose", "showcase"] {
+            let started = expectation(description: action)
+            let release = CompatibilityServer.pause(route, until: started)
+            let submit: @MainActor () async throws -> Void = {
+                if action == "choose" {
+                    _ = try await model.choose(next)
+                } else {
+                    try await model.saveShowcase(works: [post], pen: "")
+                }
+            }
+            let firstTap = Task { try await submit() }
+            await fulfillment(of: [started], timeout: 10)
+            XCTAssertTrue(model.working)
+            do {
+                try await submit()
+                XCTFail("A second tap must not submit again")
+            } catch Problem.busy {}
+            release()
+            do {
+                try await firstTap.value
+                XCTFail("The server is offline")
+            } catch {}
+            XCTAssertEqual(CompatibilityServer.recorded(route), ["v3/" + action])
+            XCTAssertFalse(model.working)
+            XCTAssertNil(model.journal.weeklyTopic)
+            XCTAssertEqual(model.successCount, 0)
+            XCTAssertEqual(model.journal.published.first?.publication?.post, post)
+        }
+    }
+
+    @MainActor
+    func testLateFeedResponseCannotUndoRowActions() async throws {
+        let route = "feed-delay-" + UUID().uuidString
+        let api = try await localReader(route)
+        let timeline = Timeline()
+        timeline.setPublications([first])
+        let received = expectation(description: "Reading")
+        let release = CompatibilityServer.pause(route, until: received)
+        let reading = Task { await timeline.load(api) }
+        await fulfillment(of: [received], timeout: 10)
+        timeline.reacted("example", count: 2)
+        timeline.remove(id: "hidden")
+        timeline.removeFlag(ticket: "mine")
+        release()
+        await reading.value
+        XCTAssertEqual(timeline.posts.map(\.id), ["example", "own"])
+        XCTAssertTrue(timeline.posts.first?.reacted == true)
+        XCTAssertEqual(timeline.posts.first?.laughs, 2)
+        XCTAssertNil(timeline.posts.last?.country)
+        XCTAssertFalse(timeline.loading)
+    }
+
+    @MainActor
+    func testMovingAwayCancelsSharingEvenWhenRenderingFinishesLate() async throws {
+        let model = Notebook(file: JournalFile(directory: try folder()))
+        let photos = try PhotoFixtures.store(self)
+        let result = try await SocialPost(prompt: second, now: second.release, photos: photos)
+        let ready = expectation(description: "Rendering")
+        var continuation: CheckedContinuation<SocialPost, Never>?
+        model.prepareShare(.prompt(first)) {
+            await withCheckedContinuation {
+                continuation = $0
+                ready.fulfill()
+            }
+        }
+        await fulfillment(of: [ready], timeout: 10)
+        XCTAssertEqual(model.preparingShare, .prompt(first))
+        model.prepareShare(.prompt(first)) { XCTFail("Already preparing"); return result }
+        model.tab = .history
+        XCTAssertNil(model.preparingShare)
+        let presented = expectation(description: "Only the current share sheet opens")
+        model.prepareShare(.prompt(second), present: { _ in presented.fulfill() }) { result }
+        continuation?.resume(returning: result)
+        await fulfillment(of: [presented], timeout: 10)
+        XCTAssertNil(model.page)
+        XCTAssertNil(model.preparingShare)
+    }
+
+    @MainActor
+    func testSharingReportsFailureAtTheOpenPhotoAndAllowsRetry() async throws {
+        let model = Notebook(file: JournalFile(directory: try folder()))
+        let photos = try PhotoFixtures.store(self)
+        let result = try await SocialPost(prompt: first, now: first.release, photos: photos)
+        let failed = expectation(description: "Photo reports its error")
+        model.prepareShare(.prompt(first), present: { _ in XCTFail("Failed to prepare") }, onFailure: { message in
+            XCTAssertEqual(message, Problem.connection.localizedDescription)
+            failed.fulfill()
+        }) { throw Problem.connection }
+        await fulfillment(of: [failed], timeout: 10)
+        XCTAssertNil(model.preparingShare)
+        XCTAssertNil(model.message)
+        XCTAssertNil(model.page)
+        let retry = expectation(description: "Retry succeeds")
+        model.prepareShare(.prompt(first), present: { _ in retry.fulfill() }) { result }
+        await fulfillment(of: [retry], timeout: 10)
+        XCTAssertNil(model.preparingShare)
+        XCTAssertNil(model.message)
+        XCTAssertNil(model.page)
     }
 
     @MainActor

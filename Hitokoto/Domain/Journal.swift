@@ -39,7 +39,7 @@ struct Publication: Codable, Equatable, Sendable {
 
 enum Problem: Error, LocalizedError {
     case empty, length, invalid, future, storage, read, changed, busy, privateData, credential, artwork, unknownPublication
-    case connection, unsupported
+    case connection, unsupported, draftDeletion
 
     var errorDescription: String? {
         switch self {
@@ -49,6 +49,7 @@ enum Problem: Error, LocalizedError {
         case .invalid: L("改行や特殊な制御文字は使えません。")
         case .future: L("まだ開けないお題です。")
         case .storage: L("保存できません。空き容量を確認してください。")
+        case .draftDeletion: L("下書きを削除できませんでした。もう一度お試しください。")
         case .read: L("記録を保護しています。アプリを削除せず、ロックを解除して読み直してください。")
         case .changed: L("記録が変わりました。もう一度開いてください。")
         case .busy: L("処理が終わるまでお待ちください。")
@@ -207,18 +208,7 @@ struct Journal: Codable, Equatable {
 
     var fastest: Record? { _records.index.fastest }
 
-    fileprivate func fileData() throws -> Data {
-        let encoder = JSONEncoder()
-        guard !records.isEmpty else { return try encoder.encode(self) }
-        var metadata = self
-        metadata.records = [:]
-        var data = try encoder.encode(metadata)
-        let empty = Data(#""records":{}"#.utf8)
-        guard let field = data.range(of: empty),
-              data.range(of: empty, options: .backwards) == field else { return try encoder.encode(self) }
-        data.replaceSubrange((field.upperBound - 2)..<field.upperBound, with: try _records.encoded())
-        return data
-    }
+    fileprivate func encodedRecords() throws -> Data { try _records.encoded() }
 
     mutating func open(_ topic: Topic, at now: Date) {
         guard topic.release <= now else { return }
@@ -275,22 +265,74 @@ struct Journal: Codable, Equatable {
 }
 
 struct JournalFile {
+    struct Revision: Sendable {
+        let id: UUID
+        var editing: Topic?
+    }
+
+    private struct Draft: Codable {
+        let revision: UUID
+        let topic: Topic
+        let text: String
+    }
+
+    private struct Snapshot: Codable {
+        private enum CodingKeys: String, CodingKey { case draftRevision }
+        var journal: Journal
+        let draftRevision: UUID?
+
+        init(_ journal: Journal, revision: UUID) {
+            self.journal = journal
+            draftRevision = revision
+        }
+
+        init(from decoder: Decoder) throws {
+            journal = try Journal(from: decoder)
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            draftRevision = try values.decodeIfPresent(UUID.self, forKey: .draftRevision)
+        }
+
+        func encode(to encoder: Encoder) throws {
+            try journal.encode(to: encoder)
+            var values = encoder.container(keyedBy: CodingKeys.self)
+            try values.encodeIfPresent(draftRevision, forKey: .draftRevision)
+        }
+
+        func data() throws -> Data {
+            let encoder = JSONEncoder()
+            guard !journal.records.isEmpty else { return try encoder.encode(self) }
+            var metadata = self
+            metadata.journal.records = [:]
+            var data = try encoder.encode(metadata)
+            let empty = Data(#""records":{}"#.utf8)
+            guard let field = data.range(of: empty),
+                  data.range(of: empty, options: .backwards) == field else { return try encoder.encode(self) }
+            data.replaceSubrange((field.upperBound - 2)..<field.upperBound, with: try journal.encodedRecords())
+            return data
+        }
+    }
+
     let url: URL
+    var draftURL: URL { url.deletingLastPathComponent().appending(path: "hitokoto-draft.json") }
 
     init(directory: URL = .applicationSupportDirectory) {
         url = directory.appending(path: "hitokoto-v1.json")
     }
 
-    func load() throws -> Journal {
+    func load() throws -> Journal { try read().journal }
+
+    func read() throws -> (journal: Journal, revision: Revision?) {
         let data: Data
         do {
             data = try Data(contentsOf: url)
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            return Journal()
+            return (Journal(), nil)
         } catch {
             throw Problem.read
         }
-        guard var result = try? JSONDecoder().decode(Journal.self, from: data), [1, 2].contains(result.version),
+        guard let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { throw Problem.read }
+        var result = snapshot.journal
+        guard [1, 2].contains(result.version),
               result.weeklyTopic.map({ (0..<365000).contains($0.day) }) ?? true,
               result.records.allSatisfy({ key, value in
                   value.topic.day >= 0 && value.topic.day < 365000 &&
@@ -306,15 +348,53 @@ struct JournalFile {
             result.records = migrated
             result.version = 2
         }
-        return result
+        guard let id = snapshot.draftRevision else { return (result, nil) }
+        var revision = Revision(id: id)
+        do {
+            let draft = try JSONDecoder().decode(Draft.self, from: Data(contentsOf: draftURL))
+            if draft.revision == id {
+                guard (0..<365000).contains(draft.topic.day) else { throw Problem.read }
+                result.drafts[draft.topic.id] = draft.text
+                revision.editing = draft.topic
+            }
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+        } catch {
+            throw Problem.read
+        }
+        return (result, revision)
     }
 
-    func write(_ journal: Journal) throws {
+    func writeDraft(_ text: String, for topic: Topic, revision: Revision) throws {
+        guard revision.editing == nil || revision.editing == topic else { throw Problem.changed }
+        do {
+            let data = try JSONEncoder().encode(Draft(revision: revision.id, topic: topic, text: text))
+            try data.write(to: draftURL, options: [.atomic, .completeFileProtection])
+        } catch {
+            throw Problem.storage
+        }
+    }
+
+    func removeDraft() throws {
+        do {
+            let attributes = try FileManager.default.attributesOfItem(atPath: draftURL.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular else { throw Problem.draftDeletion }
+            try FileManager.default.removeItem(at: draftURL)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+        } catch {
+            throw Problem.draftDeletion
+        }
+    }
+
+    @discardableResult
+    func write(_ snapshot: Journal) throws -> Revision {
+        let revision = Revision(id: UUID())
         do {
             let directory = url.deletingLastPathComponent()
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let data = try journal.fileData()
+            let data = try Snapshot(snapshot, revision: revision.id).data()
             try data.write(to: url, options: [.atomic, .completeFileProtection])
+            try? removeDraft()
+            return revision
         } catch {
             throw Problem.storage
         }

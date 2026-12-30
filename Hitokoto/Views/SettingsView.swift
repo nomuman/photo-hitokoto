@@ -64,8 +64,16 @@ struct SettingsView: View {
                 } header: {
                     Text(L("お題の通知")).font(.seedSubheadlineBold).foregroundStyle(Color.softInk)
                 } footer: {
-                    if let warning = reminders.status.warning {
-                        Text(verbatim: warning).font(.seedFootnote).foregroundStyle(Color.warningInk).accessibilityIdentifier("notification-status")
+                    if let detail = reminders.status.detail {
+                        HStack(spacing: 8) {
+                            if reminders.busy { ProgressView().controlSize(.small) }
+                            else if reminders.status == .scheduled { Pin(.pinCheck, size: 16) }
+                            Text(verbatim: detail)
+                                .font(.seedFootnote)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .foregroundStyle(reminders.status.warning == nil ? Color.softInk : Color.warningInk)
+                                .accessibilityIdentifier(reminders.status.warning == nil ? "notification-progress" : "notification-status")
+                        }
                     }
                 }
                 Section {
@@ -153,6 +161,9 @@ struct SettingsView: View {
                 Button(L("キャンセル"), role: .cancel) {}
             } message: { mode in Text(mode.details(hasLegacy: hasLegacy)) }
         }
+        .overlay(alignment: .bottom) {
+            ConfirmationNotice(result: model.confirmation).padding(.bottom, 16)
+        }
     }
 
     private func eraseButton(_ mode: Notebook.Erasure) -> some View {
@@ -167,7 +178,7 @@ struct SettingsView: View {
                 .font(mode == .all ? .seedHeadline : .seedBody)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .disabled(model.working)
+        .disabled(model.working || !model.pendingLaughs.isEmpty)
         .accessibilityIdentifier("erase-" + mode.rawValue)
     }
 
@@ -196,6 +207,7 @@ struct SettingsView: View {
                     try await TopicPhotos.shared.clear()
                 }
                 dismiss()
+                model.confirm(L("削除しました"))
             } catch { errorText = error.localizedDescription }
         }
     }
@@ -232,7 +244,9 @@ private struct BlockedList: View {
                         HStack {
                             Text(verbatim: model.journal.blocked[key] ?? "")
                             Spacer()
-                            Button(L("解除")) { model.note { $0.blocked[key] = nil } }
+                            Button(L("解除")) {
+                                model.note(L("ブロックを解除しました")) { $0.blocked[key] = nil }
+                            }
                                 .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
                                 .buttonStyle(.borderless)
                         }
@@ -242,7 +256,9 @@ private struct BlockedList: View {
                 }
             }
             if !model.journal.hidden.isEmpty {
-                Button(L("隠した投稿を再表示")) { model.note { $0.hidden.removeAll() } }
+                Button(L("隠した投稿を再表示")) {
+                    model.note(L("非表示の投稿を戻しました")) { $0.hidden.removeAll() }
+                }
             }
         }
         .font(.seedBody)

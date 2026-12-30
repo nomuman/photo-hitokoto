@@ -35,42 +35,40 @@ private struct PublicationInfo: View {
 }
 
 private struct FlagChoice: View {
-    static let scrollID = "flag-choice"
     @Binding var showFlag: Bool
+    var explainFirst = true
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    private var explanation: some View {
+        Text(L("国旗を付けると、接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際と異なることがあります。"))
+            .font(.seedFootnote).lineSpacing(2).foregroundStyle(Color.softInk)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("flag-explanation")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            if explainFirst { explanation }
             Toggle(L("この投稿に国旗を付ける"), isOn: $showFlag)
                 .font(.seedBody)
                 .toggleStyle(ReadingToggleStyle())
                 .tint(.secondaryInk)
                 .frame(minHeight: LayoutScale.control)
                 .accessibilityIdentifier("show-flag")
-            if showFlag {
-                Text(L("接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際の場所と異なることがあります。"))
-                    .font(.seedFootnote).lineSpacing(2).foregroundStyle(Color.softInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 8)
-                    .accessibilityIdentifier("flag-explanation")
+            if !explainFirst {
+                explanation
+                    .opacity(showFlag ? 1 : 0)
+                    .accessibilityHidden(!showFlag)
+                    .animation(reduce ? nil : .easeOut(duration: 0.18), value: showFlag)
             }
-        }
-        .id(Self.scrollID)
-    }
-}
-
-private extension View {
-    func publicationPage(showFlag: Bool, width: CGFloat = LayoutScale.column, bottom: CGFloat = LayoutScale.pageBottom) -> some View {
-        ScrollViewReader { proxy in
-            self.pageScroll(bottom: bottom, width: width)
-                .onChange(of: showFlag) { _, enabled in
-                    if enabled { proxy.scrollTo(FlagChoice.scrollID, anchor: .top) }
-                }
         }
     }
 }
 
 struct PublishTitle: View {
     let title: String
+    var narrow = false
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
@@ -84,7 +82,7 @@ struct PublishTitle: View {
                 label.fixedSize(horizontal: false, vertical: true)
             }
         } else {
-            label.frame(minWidth: type.isAccessibilitySize ? 72 : 118)
+            label.frame(minWidth: type.isAccessibilitySize || narrow ? 72 : 118)
         }
     }
 }
@@ -99,7 +97,7 @@ struct Composer: View {
     @State private var text: String
     @ScaledMetric(relativeTo: .title3) private var lineHeight: CGFloat = 33
     @State private var warningHeight: CGFloat = 0
-    @State private var actionHeight: CGFloat = 0
+    @State private var actionHeight: CGFloat = LayoutScale.action + 16
     @State private var editorHeight: CGFloat = LayoutScale.control
     @State private var publish = false
     @State private var showFlag = false
@@ -119,10 +117,20 @@ struct Composer: View {
     private var overLimit: Bool { text.clean.count > CaptionLimit.characters }
     private var countInTitle: Bool { type.isAccessibilitySize && focused && showsCount && !overLimit }
 
+    private var disclosureHeight: CGFloat { 16 * lineHeight }
+
     private func needsInlineActions(in height: CGFloat) -> Bool {
         if saved { return true }
-        if !type.isAccessibilitySize { return publish && !focused }
-        if !focused || publish || overLimit { return true }
+        if !focused {
+            if publish && rejection != nil { return true }
+            if publish && !type.isAccessibilitySize {
+                let room = height - editorHeight - (showsCount ? lineHeight : 0)
+                return room < disclosureHeight
+            }
+            return type.isAccessibilitySize && (type >= .accessibility3 || showsCount || height < 7 * lineHeight)
+        }
+        if !type.isAccessibilitySize { return false }
+        if publish || overLimit { return true }
         let minimum = text.isEmpty ? max(lineHeight, editorHeight) : lineHeight
         return writingHeight(in: height - actionHeight) < minimum
     }
@@ -154,21 +162,29 @@ struct Composer: View {
                 let layout = PromptLayout(width: geo.size.width, type: type)
                 let inlineActions = layout.paired || needsInlineActions(in: geo.size.height)
                 let editorSpace = inlineActions ? geo.size.height : max(0, geo.size.height - actionHeight)
-                let stack = layout.stack(spacing: gap)
+                let photoSpace = publish && !focused ? geo.size.height : editorSpace
+                let fitDetails = publish && !focused && !inlineActions && !type.isAccessibilitySize
+                let compact = fitDetails && editorSpace - editorHeight < disclosureHeight
+                let bottom = inlineActions ? LayoutScale.pageBottom : (focused || compact ? LayoutScale.fieldGap : LayoutScale.rowGap)
+                let stack = layout.stack(spacing: compact ? LayoutScale.fieldGap : gap, alignment: .top)
+                let usableHeight = max(0, editorSpace - LayoutScale.pageTop - bottom)
                 stack {
                     if layout.paired {
                         TopicImage(topic: topic)
                             .frame(maxWidth: .infinity, maxHeight: max(100, editorSpace - 32))
                             .frame(width: layout.pictureWidth)
-                    } else if let photoHeight = photoHeight(in: editorSpace) {
+                    } else if let photoHeight = photoHeight(in: photoSpace, width: geo.size.width) {
                         TopicImage(topic: topic)
-                            .frame(maxWidth: .infinity, maxHeight: photoHeight)
+                            .frame(maxWidth: .infinity, minHeight: fitDetails ? minimumPhotoHeight : nil,
+                                   maxHeight: photoHeight)
                     }
-                    editor(editorSpace: editorSpace, inlineActions: inlineActions)
+                    editor(editorSpace: editorSpace, inlineActions: inlineActions, compact: compact)
                         .frame(maxWidth: .infinity)
+                        .fixedSize(horizontal: false, vertical: fitDetails)
+                        .layoutPriority(fitDetails ? 1 : 0)
                 }
-                .publicationPage(showFlag: showFlag, width: layout.pageWidth,
-                                 bottom: focused && !inlineActions ? LayoutScale.fieldGap : LayoutScale.pageBottom)
+                .frame(idealHeight: fitDetails ? usableHeight : nil, alignment: .top)
+                .pageScroll(bottom: bottom, width: layout.pageWidth)
                 .clipped()
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if !inlineActions {
@@ -219,12 +235,17 @@ struct Composer: View {
             }
             .interactiveDismissDisabled(submitting || draftFailed)
             .onAppear { focused = true }
-            .onChange(of: phase) { _, state in if state != .active { saveDraft() } }
+            .onChange(of: phase) { _, state in
+                guard state != .active else { return }
+                saveDraft()
+                if !draftFailed { finishDraft() }
+            }
+            .onDisappear { finishDraft() }
         }
     }
 
-    private func editor(editorSpace: CGFloat, inlineActions: Bool) -> some View {
-        VStack(alignment: .leading, spacing: gap) {
+    private func editor(editorSpace: CGFloat, inlineActions: Bool, compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: compact ? LayoutScale.fieldGap : gap) {
             WritingField(focus: $focused) {
                 NotebookTextField(label: L("ひとこと"), identifier: "caption", text: $text, focus: $focused)
                     .font(.seedTitle3)
@@ -244,8 +265,8 @@ struct Composer: View {
             if draftFailed { ErrorNote(text: L("下書きを保存できません。閉じる前に文章をコピーしてください。")) }
             if publish && rejection == nil && !saved {
                 PublicationInfo()
-                    .padding(.top, type.isAccessibilitySize ? 0 : 4)
-                FlagChoice(showFlag: $showFlag)
+                    .padding(.top, type.isAccessibilitySize || compact ? 0 : 4)
+                FlagChoice(showFlag: $showFlag, explainFirst: compact || focused || inlineActions || type.isAccessibilitySize)
                     .disabled(submitting)
             }
             if inlineActions {
@@ -254,21 +275,17 @@ struct Composer: View {
         }
     }
 
-    private func photoHeight(in height: CGFloat) -> CGFloat? {
-        let standard = max(76, min(295, height - editorHeight - 64))
-        if focused {
+    private func photoHeight(in height: CGFloat, width: CGFloat) -> CGFloat? {
+        if focused || !publish {
             let room = writingHeight(in: height) - editorHeight - gap
             guard height >= 180, room >= minimumPhotoHeight else { return nil }
-            let preferred = type.isAccessibilitySize ? max(minimumPhotoHeight, min(130, height * 0.14)) : standard
+            let preferred = type.isAccessibilitySize ? 76 : min(192, width * 0.45)
             return min(room, preferred)
         }
         if type.isAccessibilitySize {
-            return max(minimumPhotoHeight, min(publish ? 76 : 240, height * (publish ? 0.095 : 0.25)))
+            return max(minimumPhotoHeight, min(76, height * 0.095))
         }
-        if publish {
-            return max(98, min(showFlag ? 192 : LayoutScale.photoHeight, height * (showFlag ? 0.28 : 0.39)))
-        }
-        return standard
+        return max(98, min(192, height * 0.28))
     }
 
     private var actions: some View {
@@ -289,18 +306,15 @@ struct Composer: View {
                         .padding(.bottom, focused && type >= .accessibility4 && overLimit ? 24 : 0)
                 }
                 if type.isAccessibilitySize && (!focused || publish) {
-                    audience
-                    submitButton
+                    audience()
+                    submitButton()
                 } else {
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) {
-                            audience.fixedSize(horizontal: true, vertical: false)
-                            Spacer(minLength: 0)
-                            submitButton.fixedSize(horizontal: true, vertical: false)
-                        }
+                        actionRow(narrow: false)
+                        if publish { actionRow(narrow: true) }
                         VStack(spacing: 8) {
-                            audience
-                            submitButton
+                            audience()
+                            submitButton()
                         }
                     }
                 }
@@ -330,7 +344,15 @@ struct Composer: View {
         .foregroundStyle(overLimit ? Color.warningInk : Color.softInk)
     }
 
-    private var audience: some View {
+    private func actionRow(narrow: Bool) -> some View {
+        HStack(spacing: 8) {
+            audience(narrow: narrow).fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 0)
+            submitButton(narrow: narrow).fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    private func audience(narrow: Bool = false) -> some View {
         Menu {
             Button(L("自分だけ")) {
                 publish = false
@@ -342,7 +364,7 @@ struct Composer: View {
             }
         } label: {
             ViewThatFits(in: .horizontal) {
-                if !publish || !type.isAccessibilitySize {
+                if !narrow && (!publish || !type.isAccessibilitySize) {
                     audienceLabel(withIcon: true)
                         .fixedSize(horizontal: true, vertical: false)
                 } else if type >= .accessibility4 {
@@ -374,29 +396,34 @@ struct Composer: View {
         }
     }
 
-    private var submitButton: some View {
+    private func submitButton(narrow: Bool = false) -> some View {
         Button { submit() } label: {
-            if submitting && model.reviewing { Text(L("この端末で確認中…")) }
-            else if submitting { ProgressView().tint(Color.paper) }
-            else if publish { PublishTitle(title: L("公開する")) }
-            else { Text(L("保存")).frame(minWidth: type.isAccessibilitySize ? 72 : 118).accessibilityLabel(L("自分だけに保存")) }
+            PendingLabel(pending: submitting && publish, checking: model.reviewing) {
+                if publish { PublishTitle(title: L("公開する"), narrow: narrow) }
+                else { Text(L("保存")).frame(minWidth: type.isAccessibilitySize ? 72 : 118).accessibilityLabel(L("自分だけに保存")) }
+            }
+            .tint(Color.paper)
         }
         .disabled(disabled)
-        .buttonStyle(ActionStyle(level: .main))
+        .buttonStyle(ActionStyle(level: .main, pending: submitting))
         .accessibilityIdentifier("send")
     }
 
     private func saveDraft() {
         guard !saved, !submitting else { return }
         do {
-            try model.change { $0.drafts[topic.id] = text.isEmpty ? nil : text }
+            try model.saveDraft(text, for: topic)
             draftFailed = false
         } catch { draftFailed = true }
     }
 
+    private func finishDraft() {
+        do { try model.finishDraft() }
+        catch { model.message = error.localizedDescription }
+    }
+
     private func submit() {
         guard !disabled else { return }
-        focused = false
         errorText = nil
         submitting = true
         let line = text
@@ -406,11 +433,13 @@ struct Composer: View {
         Task {
             do {
                 try await model.save(line, for: topic, publish: share, showFlag: includeFlag, id: id)
-                saved = true
                 dismiss()
+                return
             } catch where error.blocksPublication {
+                focused = false
                 rejection = error.localizedDescription
             } catch {
+                focused = false
                 saved = model.journal.records[id] != nil
                 let privateOnly = saved && model.journal.records[id]?.publication == nil
                 errorText = (privateOnly ? L("自分だけに保存しました。") + " " : "") + error.localizedDescription
@@ -423,18 +452,24 @@ struct Composer: View {
 struct VisibilitySheet: View {
     @Environment(Notebook.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.verticalSizeClass) private var height
     let recordID: String
     @State private var errorText: String?
     @State private var rejection: String?
-    @State private var busy = false
+    private enum Action { case check, publish, withdraw }
+    @State private var pending: (action: Action, record: Record)?
+    private var busy: Bool { pending != nil }
     @State private var confirmingWithdrawal = false
     @State private var showFlag = false
 
     var body: some View {
         NavigationStack {
-            if let record = model.journal.records[recordID] {
+            if let record = pending?.record ?? model.journal.records[recordID] {
+                let canPublish = record.publication == nil && record.deliveries.isEmpty && rejection == nil
+                let pinAction = canPublish && !type.isAccessibilitySize && height != .compact
                 VStack(spacing: 16) {
-                    TopicImage(topic: record.topic).frame(maxHeight: LayoutScale.photoHeight)
+                    TopicImage(topic: record.topic).frame(maxHeight: canPublish ? 192 : LayoutScale.photoHeight)
                     AnswerText(value: record.text)
                         .padding(.vertical, 4)
                     if record.publication == nil && record.deliveries.isEmpty {
@@ -445,13 +480,7 @@ struct VisibilitySheet: View {
                     }
                     Divider()
                     if let errorText { ErrorNote(text: errorText) }
-                    if busy {
-                        if model.reviewing {
-                            ProgressView(L("この端末で確認中…")).frame(minHeight: LayoutScale.action)
-                        } else {
-                            ProgressView().frame(minHeight: LayoutScale.action)
-                        }
-                    } else if let link = record.publication {
+                    if let link = record.publication {
                         let needsCheck = link.state == .visible && !model.timeline.showsPublished(record)
                         let visible = link.state == .visible && !needsCheck
                         Label(status(needsCheck ? .pending : link.state), image: visible ? .pinPeople : .pinAlert)
@@ -461,37 +490,62 @@ struct VisibilitySheet: View {
                             .foregroundStyle(visible ? Color.secondaryInk : Color.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if link.state != .visible || needsCheck {
-                            Button(L("公開状態を確認")) { run(close: false) { try await model.check(record) } }
-                                .buttonStyle(ActionStyle(level: .main))
+                            Button { run(.check) { try await model.check(record) } } label: {
+                                PendingLabel(pending: pending?.action == .check) { Text(L("公開状態を確認")) }.tint(Color.paper)
+                            }
+                                .buttonStyle(ActionStyle(level: .main, pending: pending?.action == .check))
                                 .accessibilityIdentifier("check-status")
                         }
-                        Button(L("公開を取り消す")) { confirmingWithdrawal = true }
-                            .buttonStyle(ActionStyle(level: .withdrawal)).accessibilityIdentifier("withdraw")
+                        Button { confirmingWithdrawal = true } label: {
+                            PendingLabel(pending: pending?.action == .withdraw) { Text(L("公開を取り消す")) }
+                        }
+                            .buttonStyle(ActionStyle(level: .withdrawal, pending: pending?.action == .withdraw))
+                            .accessibilityIdentifier("withdraw")
                     } else {
                         if !record.deliveries.isEmpty {
                             Text(L("以前の「輪」のメンバーには、今も見える場合があります。「みんなの投稿」には載りません。"))
-                            Button(L("以前の共有を取り消す")) { run { try await model.makePrivate(record) } }
-                                .buttonStyle(ActionStyle(level: .withdrawal)).accessibilityIdentifier("withdraw-legacy")
+                            Button { withdraw(record) } label: {
+                                PendingLabel(pending: pending?.action == .withdraw) { Text(L("以前の共有を取り消す")) }
+                            }
+                                .buttonStyle(ActionStyle(level: .withdrawal, pending: pending?.action == .withdraw))
+                                .accessibilityIdentifier("withdraw-legacy")
                         } else if let rejection {
                             ErrorNote(text: rejection)
                         } else {
                             PublicationInfo()
                             FlagChoice(showFlag: $showFlag)
-                            Button(L("公開する")) { run { try await model.publish(record, showFlag: showFlag) } }
-                                .buttonStyle(ActionStyle(level: .main)).accessibilityIdentifier("publish")
+                            if !pinAction { publishButton(record) }
                         }
                     }
                 }
-                .publicationPage(showFlag: showFlag)
+                .pageScroll(bottom: pinAction ? LayoutScale.rowGap : LayoutScale.pageBottom)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if pinAction {
+                        publishButton(record)
+                            .columns(top: 8, bottom: 8)
+                            .background(Color.paper)
+                    }
+                }
+                .disabled(busy)
                 .navigationTitle(L("公開範囲"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { CloseButton(disabled: busy) }
                 .interactiveDismissDisabled(busy)
                 .confirmWithdrawal(isPresented: $confirmingWithdrawal, published: model.timeline.showsPublished(record) && model.journal.isLastPublished(record)) {
-                    run { try await model.makePrivate(record) }
+                    withdraw(record)
                 }
             }
         }
+    }
+
+    private func publishButton(_ record: Record) -> some View {
+        Button { run(.publish) { try await model.publish(record, showFlag: showFlag) } } label: {
+            PendingLabel(pending: pending?.action == .publish, checking: model.reviewing) {
+                Text(L("公開する"))
+            }.tint(Color.paper)
+        }
+            .buttonStyle(ActionStyle(level: .main, pending: pending?.action == .publish))
+            .accessibilityIdentifier("publish")
     }
 
     private func status(_ state: Publication.State) -> String {
@@ -503,22 +557,32 @@ struct VisibilitySheet: View {
         }
     }
 
-    private func run(close: Bool = true, _ action: @escaping @MainActor () async throws -> Void) {
-        guard !busy else { return }
+    private func withdraw(_ record: Record) {
+        run(.withdraw) {
+            try await model.makePrivate(record)
+            model.confirm(L("公開を取り消しました"))
+        }
+    }
+
+    private func run(_ kind: Action, _ action: @escaping @MainActor () async throws -> Void) {
+        guard !busy, let record = model.journal.records[recordID] else { return }
         errorText = nil
-        busy = true
+        pending = (kind, record)
         Task {
-            defer { busy = false }
             do {
                 try await action()
-                if close { dismiss() }
+                if kind != .check { dismiss(); return }
             } catch where error.blocksPublication {
                 rejection = error.localizedDescription
             } catch {
                 if model.journal.records[recordID]?.publication?.state == .pending,
-                   case Problem.unknownPublication = error { return }
+                   case Problem.unknownPublication = error {
+                    pending = nil
+                    return
+                }
                 errorText = error.localizedDescription
             }
+            pending = nil
         }
     }
 }

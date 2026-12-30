@@ -32,13 +32,23 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 }
 
 enum ReminderStatus: Equatable {
-    case off, checking, denied, unavailable
+    case off, checking, scheduling, preparingPhotos, denied, unavailable
     case scheduled, missingPhotos
     case incomplete(Int, Int)
 
+    var detail: String? {
+        switch self {
+        case .checking: return L("通知の許可を確認中…")
+        case .scheduling: return L("通知の予約を更新中…")
+        case .preparingPhotos: return L("通知の写真を準備中…")
+        case .scheduled: return L("通知を予約しました")
+        default: return warning
+        }
+    }
+
     var warning: String? {
         switch self {
-        case .off, .checking, .scheduled: return nil
+        case .off, .checking, .scheduling, .preparingPhotos, .scheduled: return nil
         case .denied: return L("端末の設定で通知を許可してください。")
         case .unavailable: return L("予約を確認できませんでした。")
         case .missingPhotos: return L("一部は写真なしで届きます。")
@@ -147,6 +157,7 @@ final class Reminders: ObservableObject {
             }
         }
         if allowed == .denied || allowed == .notDetermined { desired = [] }
+        status = .scheduling
         let old = await pending()
         let ids = Set(desired.map(\.id))
         let obsolete = old.keys.filter { !ids.contains($0) }
@@ -178,6 +189,7 @@ final class Reminders: ObservableObject {
                 }
             }
         }
+        if !missing.isEmpty { status = .preparingPhotos }
         for start in stride(from: 0, to: missing.count, by: 4) {
             guard requested == nil, !Task.isCancelled else { break }
             let batch = missing[start..<min(start + 4, missing.count)]

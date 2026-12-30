@@ -61,11 +61,17 @@ struct HitokotoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Group {
+            ZStack {
                 if showingGuide && !model.readError {
-                    OnboardingView { showingGuide = false }
+                    OnboardingView {
+                        withAnimation(reduceMotion || voiceOver ? nil : .easeOut(duration: 0.2)) {
+                            showingGuide = false
+                        }
+                    }
+                    .transition(.opacity)
+                    .zIndex(1)
                 } else {
-                    RootView()
+                    RootView().transition(.identity)
                 }
             }
                 .overlay {
@@ -97,17 +103,19 @@ struct HitokotoApp: App {
                         delegate.route = nil
                     }
                 }
-                .onChange(of: model.journal.records.count) {
+                .onChange(of: model.opening || model.readError ? nil : model.journal.records.count) { previous, count in
+                    guard previous != nil, count != nil else { return }
                     Task { await reminders.update(model.journal, titlesOnly: true) }
                 }
-                .task(id: phase) {
-                    guard phase == .active, !model.readError else { return }
+                .task { await model.finishOpening() }
+                .task(id: model.opening || model.readError ? nil : phase) {
+                    guard phase == .active, !model.opening, !model.readError else { return }
                     model.tick()
                     model.resumeEvent()
                     await reminders.update(model.journal)
                 }
-                .task(id: phase) {
-                    guard phase == .active else { return }
+                .task(id: model.opening ? nil : phase) {
+                    guard phase == .active, !model.opening else { return }
                     while !Task.isCancelled {
                         model.tick()
                         let next = Topic.next(at: model.current).release
@@ -145,6 +153,7 @@ final class LaunchFrames: Sendable {
 
     static let store = Store()
     static let count = 30
+    static let duration = 0.68
     private static let columns = 6
     private static let size = 384
     let sheet: CGImage
@@ -205,7 +214,8 @@ private struct LaunchIntro: View {
         .accessibilityHidden(true)
         .onTapGesture(perform: finish)
         .compositingGroup()
-        .opacity(min(1, Double(LaunchFrames.count - index) / 6))
+        .opacity(min(1, Double(LaunchFrames.count - index - 1) / 9))
+        .allowsHitTesting(index < LaunchFrames.count - 6)
         .task(id: phase) {
             guard phase == .active else { return }
             defer { finish() }
@@ -213,22 +223,41 @@ private struct LaunchIntro: View {
             let start = clock.now
             guard let frames = await LaunchFrames.store.load(), !Task.isCancelled else { return }
             artwork = frames
+            let interval = LaunchFrames.duration / Double(LaunchFrames.count)
             do {
                 for next in 1..<LaunchFrames.count {
-                    try await clock.sleep(until: start + .seconds(Double(next) / 30))
-                    guard clock.now < start + .seconds(Double(next + 1) / 30) else { continue }
+                    try await clock.sleep(until: start + .seconds(Double(next) * interval))
+                    guard clock.now < start + .seconds(Double(next + 1) * interval) else { continue }
                     index = next
                 }
-                try await clock.sleep(until: start + .seconds(1))
             } catch { return }
         }
+    }
+}
+
+private struct TabEntry: ViewModifier {
+    @Environment(Notebook.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var appeared = false
+    let screen: Screen
+
+    func body(content: Content) -> some View {
+        let animate = !reduce && !voiceOver && contrast == .standard
+        let active = appeared && model.tab == screen
+        content
+            .animation(animate && active ? .easeOut(duration: 0.16) : nil) {
+                $0.opacity(animate && !active ? 0.70 : 1)
+            }
+            .background(Color.paper)
+            .onAppear { appeared = true }
     }
 }
 
 private struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(Notebook.self) private var model
-    @EnvironmentObject private var reminders: Reminders
 
     private var windowControlInset: CGFloat {
         UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .compact ? 32 : 0
@@ -237,7 +266,9 @@ private struct RootView: View {
     var body: some View {
         @Bindable var model = model
         Group {
-            if model.readError {
+            if model.opening && !model.readError {
+                Color.paper.ignoresSafeArea().overlay { DelayedProgress() }
+            } else if model.readError {
                 ScrollView {
                     VStack(spacing: 24) {
                         Pin(.pinPhoneLock, size: 40)
@@ -246,13 +277,13 @@ private struct RootView: View {
                             .lineSpacing(4)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("error")
-                        Button(L("読み直す")) {
-                            model.load()
-                            if !model.readError {
-                                model.resumeEvent()
-                                Task { await reminders.update(model.journal) }
-                            }
-                        }.buttonStyle(ActionStyle(level: .main))
+                        Button {
+                            Task { await model.retryOpening() }
+                        } label: {
+                            PendingLabel(pending: model.opening) { Text(L("読み直す")) }
+                        }
+                        .disabled(model.opening)
+                        .buttonStyle(ActionStyle(level: .main, pending: model.opening))
                     }
                     .padding(.horizontal, LayoutScale.margin)
                     .padding(.vertical, 24)
@@ -265,15 +296,30 @@ private struct RootView: View {
             } else {
                 TabView(selection: $model.tab) {
                     TodayView()
+                        .modifier(TabEntry(screen: .today))
                         .tabItem { Label(L("お題"), image: model.tab == .today ? .pinPhoto : .pinPhotoIdle) }.tag(Screen.today)
                     WorldView()
+                        .modifier(TabEntry(screen: .world))
                         .tabItem { Label(L("みんなの投稿"), image: model.tab == .world ? .pinTalk : .pinTalkIdle) }.tag(Screen.world)
                     HistoryView()
+                        .modifier(TabEntry(screen: .history))
                         .tabItem { Label(L("お題一覧"), image: model.tab == .history ? .pinAlbum : .pinAlbumIdle) }.tag(Screen.history)
                 }
                 .tint(Color.secondaryInk)
                 .padding(.top, windowControlInset)
+                .id(model.resetID)
             }
+        }
+        .overlay(alignment: .bottom) {
+            ConfirmationNotice(result: model.page == nil && model.preview == nil ? model.confirmation : nil)
+                .padding(.bottom, 78)
+        }
+        .task(id: model.confirmation?.id) {
+            guard let result = model.confirmation else { return }
+            AccessibilityNotification.Announcement(result.text).post()
+            do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
+            guard model.confirmation?.id == result.id else { return }
+            model.confirmation = nil
         }
         .sensoryFeedback(.pencilTouch, trigger: model.isWriting) { wasWriting, writing in
             !wasWriting && writing
@@ -288,10 +334,12 @@ private struct RootView: View {
                 Composer(topic: topic, draft: model.journal.drafts[topic.id])
                     .presentationSizing(.page)
             case .visibility(let id): VisibilitySheet(recordID: id)
-            case .photo(let topic): BigPhoto(topic: topic).presentationSizing(.page)
             case .weekly: WeeklyView()
             case .showcase: ShowcaseView()
             }
+        }
+        .fullScreenCover(item: $model.preview, onDismiss: model.resumeEvent) { preview in
+            PhotoViewer(presentation: preview)
         }
         .onChange(of: model.working) { _, busy in if !busy { model.resumeEvent() } }
         .alert(L("お知らせ"), isPresented: Binding(
@@ -313,9 +361,9 @@ private extension Notebook {
             }
             #endif
             return Notebook(file: JournalFile(directory: directory), api: WorldAPI(account: "test-" + id.uuidString),
-                            moderator: moderator)
+                            moderator: moderator, deferred: true)
         }
         #endif
-        return Notebook()
+        return Notebook(deferred: true)
     }
 }

@@ -37,6 +37,18 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(verify.select([path]), {"photos"})
         self.assertEqual(verify.select(["Backend/review-access.mjs"]), {"web"})
 
+    def test_motion_coverage_uses_existing_flows(self):
+        for file, case in [
+            ("Compose", "testFlagChoiceBelongsToOnePostAndCanBeRemoved"),
+            ("TodayView", "testPhotoZoomSettingsAndTranslationExamples"),
+            ("Style", "testLocalExamplesCanBeComparedWithoutUnlockingWorld"),
+            ("HistoryView", "testMaximumTypeCanCorrectAndSaveCaption"),
+            ("Participation", "testPickAndReturnToWeeklyPrompt"),
+            ("WorldView", "testOptInShowcaseAndFirstReaction"),
+        ]:
+            groups = verify.select([f"Hitokoto/Views/{file}.swift"])
+            self.assertIn(case, {test for group in groups for test in verify.NATIVE.get(group, [])})
+
     def test_staged_untracked_and_renamed_files(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(verify, "ROOT", Path(folder)):
             verify.run("git", "init", "-q")

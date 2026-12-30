@@ -7,6 +7,87 @@ final class WorldTests: XCTestCase {
     private let photo = Topic(day: 0, slot: .evening)
 
     @MainActor
+    func testReadingAnchorCompensatesOnlyForChangesAboveTheReaderWhileAtRest() {
+        func row(_ height: CGFloat, top: CGFloat = 70, width: CGFloat = 335,
+                 type: DynamicTypeSize = .large, origin: CGFloat = 0) -> ReadingRow {
+            ReadingRow(size: CGSize(width: width, height: height), type: type,
+                       viewport: CGRect(x: 0, y: -top, width: 375, height: 680), top: origin)
+        }
+        let anchor = ReadingAnchor()
+        XCTAssertNil(anchor.adjust(from: row(90), to: row(140)))
+        anchor.offset = 620
+        XCTAssertNil(anchor.adjust(from: row(90, top: 300), to: row(140)))
+        XCTAssertNil(anchor.adjust(from: row(90, top: -140), to: row(140)))
+        XCTAssertNil(anchor.adjust(from: row(90), to: row(140, width: 320)))
+        XCTAssertNil(anchor.adjust(from: row(90), to: row(140, type: .accessibility1)))
+        anchor.scrolling = true
+        XCTAssertNil(anchor.adjust(from: row(90), to: row(140)))
+        anchor.scrolling = false
+        XCTAssertEqual(anchor.adjust(from: row(90), to: row(250)), 780)
+        XCTAssertEqual(anchor.adjust(from: row(90), to: row(135)), 825)
+        XCTAssertEqual(anchor.adjust(from: row(135), to: row(90)), 780)
+        anchor.offset = 12
+        XCTAssertEqual(anchor.adjust(from: row(175), to: row(90)), 0)
+
+        anchor.offset = 620
+        XCTAssertNil(anchor.update("translated", row: row(90)))
+        XCTAssertNil(anchor.update("reading", row: row(90, top: 300)))
+        XCTAssertEqual(anchor.update("translated", row: row(250)), 780)
+        XCTAssertNil(anchor.update("above", row: row(112)))
+        XCTAssertNil(anchor.keep(["reading", "translated", "above"]))
+        XCTAssertEqual(anchor.keep(["reading"]), 418)
+        XCTAssertNil(anchor.keep(["reading"]))
+        XCTAssertNil(anchor.update("gone", row: row(90)))
+        XCTAssertNil(anchor.update("gone", row: row(90, top: -110)))
+        XCTAssertNil(anchor.keep(["reading"]))
+        XCTAssertNil(anchor.update("dragging", row: row(90)))
+        anchor.scrolling = true
+        XCTAssertNil(anchor.keep(["reading"]))
+        XCTAssertEqual(anchor.offset, 418)
+
+        anchor.scrolling = false
+        XCTAssertNil(anchor.update("author", row: row(90, origin: 513)))
+        anchor.preserve(from: ["author", "later"], to: ["first", "second", "author"])
+        XCTAssertNil(anchor.keep(["first", "second", "author"]))
+        XCTAssertEqual(anchor.update("author", row: row(90, origin: 775)), 680)
+        XCTAssertNil(anchor.update("author", row: row(90, origin: 776)))
+        anchor.preserve(from: ["first", "second", "author"], to: ["first", "author"])
+        XCTAssertEqual(anchor.update("author", row: row(90, origin: 620)), 524)
+        anchor.preserve(from: ["first", "author"], to: ["new", "first", "author"])
+        anchor.scrolling = true
+        XCTAssertNil(anchor.update("author", row: row(90, origin: 820)))
+        XCTAssertEqual(anchor.offset, 524)
+    }
+
+    @MainActor
+    func testSavedCaptionCanWrapAtEveryTextSize() {
+        for width in [CGFloat(280), 335] {
+            for size in DynamicTypeSize.allCases {
+                func measure<Content: View>(_ view: Content) -> CGSize {
+                    UIHostingController(rootView: view.dynamicTypeSize(size))
+                        .sizeThatFits(in: CGSize(width: width, height: 10_000))
+                }
+                for value in ["散歩は経費で落ちますか", "Did you say\nthat every meeting could have been a walk?"] {
+                    let full = measure(Text(verbatim: value).font(.seedTitle3).fixedSize(horizontal: false, vertical: true))
+                    let answer = measure(AnswerText(value: value))
+                    XCTAssertLessThanOrEqual(answer.width, width + 0.5, "\(width) \(size)")
+                    XCTAssertGreaterThanOrEqual(answer.height, full.height - 0.5, "\(width) \(size)")
+                    let language = Bundle.main.preferredLocalizations.first ?? "en"
+                    let writing = !size.isAccessibilitySize && BoardMarker.supports(value, language: language)
+                    for compact in [true, false] {
+                        let font: Font = writing ? .custom(BoardMarker.name, size: compact ? 28 : 32, relativeTo: .title) : .title2.bold()
+                        let text = measure(Text(verbatim: value).font(font).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 24))
+                        let board = measure(Whiteboard(text: value, compact: compact))
+                        XCTAssertLessThanOrEqual(board.width, width + 0.5, "Board \(width) \(size)")
+                        XCTAssertGreaterThanOrEqual(board.height, text.height + 82 - 0.5, "Board \(width) \(size) \(compact)")
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
     func testDesignContrastInBothAppearances() throws {
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)

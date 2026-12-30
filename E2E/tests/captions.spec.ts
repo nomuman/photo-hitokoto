@@ -22,8 +22,11 @@ test('Shared draft reopens privately after relaunch', { platforms: ['ios'] }, as
     if (step === 4) {
       const example = screen.getByTestId('guide-caption')
       await expect(example).toHaveText('人手不足にもほどがある。')
-      await screen.getByTestId('guide-example').tap()
-      await expect(example).toHaveText('散歩って言ったよね？')
+      const another = screen.getByTestId('guide-example')
+      for (const caption of ['散歩って言ったよね？', 'うちの犬、定期持ってた。', '人手不足にもほどがある。']) {
+        await another.tap()
+        await expect(example).toHaveText(caption)
+      }
     }
     await next.tap()
   }

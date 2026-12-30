@@ -39,6 +39,13 @@ struct SocialPost: Identifiable {
         do { photo = try await photos.photo(for: topic).image }
         catch { throw Problem.connection }
         try Task.checkCancellation()
+        image = try await Task.detached(priority: .userInitiated) {
+            try Self.render(photo, topic: topic, line: line, exampleLabel: exampleLabel)
+        }.value
+        try Task.checkCancellation()
+    }
+
+    private static func render(_ photo: UIImage, topic: Topic, line: String?, exampleLabel: String?) throws -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -47,7 +54,7 @@ struct SocialPost: Identifiable {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: canvasHeight), format: format)
         let ink = UIColor(white: 0.095, alpha: 1)
         let caption = try line.map { try Self.typeset($0, color: ink) }
-        image = renderer.image { context in
+        return renderer.image { context in
             UIColor(red: 1, green: 0.994, blue: 0.978, alpha: 1).setFill()
             context.fill(CGRect(x: 0, y: 0, width: 1200, height: canvasHeight))
             let ratio = min(1120 / photo.size.width, 840 / photo.size.height)

@@ -1,5 +1,6 @@
 import XCTest
 import Translation
+import SwiftUI
 @testable import Hitokoto
 
 final class CaptionTranslationTests: XCTestCase {
@@ -55,6 +56,33 @@ final class CaptionTranslationTests: XCTestCase {
         XCTAssertEqual(reading.original, raw)
     }
 
+    @MainActor
+    func testTranslationAndOriginalKeepTheSameSpaceAtReadingSizes() {
+        func height(_ reading: CaptionReading, width: CGFloat, size: DynamicTypeSize) -> CGFloat {
+            let view = DeviceCaption(reading: reading, source: nil, target: nil)
+                .font(.seedHeadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .dynamicTypeSize(size)
+            return UIHostingController(rootView: view)
+                .sizeThatFits(in: CGSize(width: width, height: 10_000)).height
+        }
+        let short = "散歩？"
+        let long = "Do you mean that even if it rains all afternoon, we can still go for our long walk together?"
+        for (original, translation) in [(short, long), (long, short)] {
+            var reading = CaptionReading(original)
+            reading.receive(translation)
+            for size in [DynamicTypeSize.large, .accessibility5] {
+                for width in [CGFloat(280), 353] {
+                    let expected = height(reading, width: width, size: size)
+                    XCTAssertGreaterThan(expected, LayoutScale.control)
+                    reading.toggle()
+                    XCTAssertEqual(height(reading, width: width, size: size), expected, accuracy: 0.5)
+                    reading.toggle()
+                }
+            }
+        }
+    }
+
     func testNoResultDoesNotHideOriginal() {
         var reading = CaptionReading("bonjour")
         for result in ["", "  \n", "bonjour"] {
@@ -77,12 +105,18 @@ final class CaptionTranslationTests: XCTestCase {
         XCTAssertNotNil(CaptionLanguages("Xin chào", sourceLanguage: "vi", targetLanguage: "th-TH"))
     }
 
-    func testLanguageDetectionAndOverride() {
+    @MainActor
+    func testLanguageDetectionAndOverride() async {
         let text = "Do you really think this is a good idea?"
-        let detected = CaptionLanguages(text, sourceLanguage: nil, targetLanguage: "ja-JP")
+        let detector = CaptionLanguageDetector()
+        let cancelled = Task { await detector.languages(for: text, source: nil, target: "ja-JP") }
+        cancelled.cancel()
+        let skipped = await cancelled.value
+        XCTAssertNil(skipped)
+        let detected = await detector.languages(for: text, source: nil, target: "ja-JP")
         XCTAssertEqual(detected?.source.languageCode?.identifier, "en")
         XCTAssertEqual(detected?.target.languageCode?.identifier, "ja")
-        let explicit = CaptionLanguages("Chat", sourceLanguage: "fr", targetLanguage: "en")
+        let explicit = await detector.languages(for: "Chat", source: "fr", target: "en")
         XCTAssertEqual(explicit?.source.languageCode?.identifier, "fr")
     }
 }

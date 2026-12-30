@@ -2,7 +2,7 @@ import NaturalLanguage
 import SwiftUI
 import Translation
 
-struct CaptionLanguages: Equatable {
+struct CaptionLanguages: Equatable, Sendable {
     let source: Locale.Language
     let target: Locale.Language
 
@@ -15,6 +15,15 @@ struct CaptionLanguages: Equatable {
         guard let from = source.languageCode, let to = target.languageCode,
               from.identifier != "und", to.identifier != "und",
               from != to || source.script != target.script else { return nil }
+    }
+}
+
+actor CaptionLanguageDetector {
+    static let shared = CaptionLanguageDetector()
+
+    func languages(for text: String, source: String?, target: String?) -> CaptionLanguages? {
+        guard !Task.isCancelled else { return nil }
+        return CaptionLanguages(text, sourceLanguage: source, targetLanguage: target)
     }
 }
 
@@ -80,7 +89,8 @@ struct TranslatedCaption: View {
 }
 
 @available(iOS 18, *)
-private struct DeviceCaption: View {
+struct DeviceCaption: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @State var reading: CaptionReading
     let source: String?
     let target: String?
@@ -89,18 +99,27 @@ private struct DeviceCaption: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: reading.text)
+            ZStack(alignment: .topLeading) {
+                if let translation = reading.translation {
+                    Text(verbatim: reading.original).hidden().accessibilityHidden(true)
+                    Text(verbatim: translation).hidden().accessibilityHidden(true)
+                }
+                Text(verbatim: reading.text)
+                    .contentTransition(.opacity)
+                    .animation(reduce ? nil : .easeOut(duration: 0.14), value: reading.text)
+            }
             if reading.translation != nil {
                 Button {
                     reading.toggle()
                 } label: {
-                    if reading.showsOriginal {
-                        Text("翻訳を表示")
-                    } else {
-                        Text("原文を表示")
+                    ZStack(alignment: .leading) {
+                        Text("翻訳を表示").opacity(reading.showsOriginal ? 1 : 0).accessibilityHidden(!reading.showsOriginal)
+                        Text("原文を表示").opacity(reading.showsOriginal ? 0 : 1).accessibilityHidden(reading.showsOriginal)
                     }
                 }
-            } else if let manual, reading.needsTap, configuration == nil {
+            } else if configuration != nil {
+                DelayedProgress().frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
+            } else if let manual, reading.needsTap {
                 Button {
                     start(manual)
                 } label: {
@@ -115,8 +134,8 @@ private struct DeviceCaption: View {
         .buttonStyle(CaptionTranslationStyle())
         .task {
             guard configuration == nil, manual == nil, reading.translation == nil,
-                  let pair = CaptionLanguages(reading.original, sourceLanguage: source, targetLanguage: target)
-            else { return }
+                  let pair = await CaptionLanguageDetector.shared.languages(for: reading.original, source: source, target: target),
+                  !Task.isCancelled else { return }
             let status = await LanguageAvailability().status(from: pair.source, to: pair.target)
             guard !Task.isCancelled else { return }
             if reading.shouldStart(status) { start(pair) }
@@ -129,6 +148,11 @@ private struct DeviceCaption: View {
                 reading.receive(result.targetText)
                 manual = nil
             } catch {
+                guard !Task.isCancelled else {
+                    configuration = nil
+                    if !reading.needsTap { manual = nil }
+                    return
+                }
                 reading.translationFailed()
             }
             configuration = nil

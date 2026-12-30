@@ -172,6 +172,32 @@ final class TopicTests: XCTestCase {
         XCTAssertEqual(january().prompts, [jan1.other(.evening), jan1])
     }
 
+    func testHistorySearchUsesLocalDatesThroughoutTheFirstYear() async throws {
+        let latest = Topic(day: 364, slot: .evening)
+        func query(_ keyword: String, in zone: TimeZone = Topic.calendar.timeZone) -> HistoryQuery {
+            HistoryQuery(latest: latest, savedOnly: false, keyword: keyword, answers: [:], drafts: [:], timeZone: zone)
+        }
+        let all = query("").entries
+        XCTAssertEqual(all.count, 730)
+        XCTAssertEqual(all.first?.topic.number, 730)
+        XCTAssertEqual(all.last?.topic.number, 1)
+        let none = try await query("日付にも回答にもない").matchingEntries()
+        XCTAssertTrue(none.isEmpty)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        formatter.setLocalizedDateFormatFromTemplate("yMMMdEEE")
+        let pacific = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        for zone in [Topic.calendar.timeZone, pacific, Topic.calendar.timeZone] {
+            formatter.timeZone = zone
+            for topic in [morning, latest] {
+                let date = formatter.string(from: topic.release)
+                let expected = all.filter { formatter.string(from: $0.topic.release).localizedStandardContains(date) }
+                let found = try await query(date, in: zone).matchingEntries()
+                XCTAssertEqual(found, expected)
+            }
+        }
+    }
+
     func testHistoryMonthBoundsAndReleasesAcrossNewYear() {
         let newYear = Topic(day: 5, slot: .morning)
         func month(_ selection: Date?, _ now: Date) -> HistoryMonth {
@@ -469,6 +495,11 @@ final class TopicTests: XCTestCase {
         XCTAssertNil(ready.warning)
         XCTAssertNil(ReminderStatus.off.warning)
         XCTAssertNil(ReminderStatus.checking.warning)
+        XCTAssertNil(ReminderStatus.off.detail)
+        let stages: [ReminderStatus] = [.checking, .scheduling, .preparingPhotos, .scheduled]
+        XCTAssertEqual(Set(stages.compactMap(\.detail)).count, stages.count)
+        XCTAssertTrue(stages.allSatisfy { $0.warning == nil })
+        XCTAssertEqual(ReminderStatus.missingPhotos.detail, ReminderStatus.missingPhotos.warning)
     }
 
     func testReminderWarningsDistinguishFailures() {
@@ -537,6 +568,30 @@ final class RecordTests: XCTestCase {
         try file.write(edited)
         XCTAssertEqual(try file.load(), edited)
         XCTAssertFalse(try String(contentsOf: file.url, encoding: .utf8).contains(link.ticket))
+    }
+
+    func testSnapshotKeepsDraftRevisionSeparateFromTheJournal() throws {
+        let file = JournalFile(directory: try location())
+        var book = Journal()
+        book.drafts[a.id] = "ひとつめ"
+        try JSONEncoder().encode(book).write(to: file.url)
+        let legacy = try file.read()
+        XCTAssertNil(legacy.revision)
+        XCTAssertEqual(legacy.journal, book)
+        let revision = try file.write(book)
+        let data = try Data(contentsOf: file.url)
+        XCTAssertEqual(try JSONDecoder().decode(Journal.self, from: data), book)
+        XCTAssertEqual(try file.read().revision?.id, revision.id)
+        try file.writeDraft("書きかけ", for: a, revision: revision)
+        let pending = try file.read()
+        XCTAssertEqual(pending.revision?.editing, a)
+        XCTAssertEqual(pending.journal.drafts, [a.id: "書きかけ"])
+        let sidecar = try Data(contentsOf: file.draftURL)
+        let next = try file.write(book)
+        XCTAssertNotEqual(next.id, revision.id)
+        try sidecar.write(to: file.draftURL)
+        XCTAssertEqual(try file.load(), book)
+        XCTAssertNil(try file.read().revision?.editing)
     }
 
     func testFirstOpenPersistsAndDeletionRemovesPersonalBest() throws {
@@ -665,6 +720,133 @@ final class RecordTests: XCTestCase {
         XCTAssertEqual(after.notifications, [.morning])
         XCTAssertFalse(after.hasLegacy)
         XCTAssertNil(after.answers(for: a).first?.publication)
+    }
+
+    @MainActor func testTypingChangesOnlyTheDraftAndSurvivesAnInterruptedSave() throws {
+        let file = JournalFile(directory: try location())
+        let model = Notebook(file: file)
+        let first = try model.change { try $0.save("残す文", for: a, at: a.release, publish: true) }
+        let initial = try Data(contentsOf: file.url)
+        try model.saveDraft("つ", for: a)
+        XCTAssertEqual(try Data(contentsOf: file.url), initial)
+        XCTAssertEqual(try file.load().drafts[a.id], "つ")
+        for text in ["つづき", "続き\n", "続き\n🌅", String(repeating: "あ", count: 61)] {
+            try model.saveDraft(text, for: a)
+            XCTAssertEqual(try Data(contentsOf: file.url), initial)
+            let resumed = Notebook(file: file)
+            XCTAssertEqual(resumed.journal.drafts[a.id], text)
+            XCTAssertEqual(resumed.journal.records[first.id], first)
+        }
+        let old = try Data(contentsOf: file.draftURL)
+        try model.saveDraft("別の下書き", for: b)
+        try old.write(to: file.draftURL)
+        XCTAssertEqual(try file.load().drafts, model.journal.drafts)
+        try model.saveDraft("書き直し", for: b)
+        try model.change { $0.notifications.insert(.morning) }
+        XCTAssertEqual(try file.load(), model.journal)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.draftURL.path))
+        try model.saveDraft("保存前", for: b)
+        try model.saveDraft("決定", for: b)
+        _ = try model.change { try $0.save("決定", for: b, at: b.release) }
+        try old.write(to: file.draftURL)
+        XCTAssertNil(try file.load().drafts[b.id])
+        try model.saveDraft("", for: a)
+        XCTAssertEqual(try file.load().drafts, [:])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.draftURL.path))
+    }
+
+    @MainActor func testTypingAfterRelaunchKeepsTheLastSnapshotUntilSwitchingTopics() throws {
+        let file = JournalFile(directory: try location())
+        var book = Journal()
+        let saved = try book.save("残っている回答", for: a, at: a.release)
+        try file.write(book)
+        let first = Notebook(file: file)
+        let snapshot = try Data(contentsOf: file.url)
+        try first.saveDraft("か", for: a)
+        let relaunched = Notebook(file: file)
+        try relaunched.saveDraft("変換後", for: a)
+        XCTAssertEqual(try Data(contentsOf: file.url), snapshot)
+        XCTAssertEqual(try file.load().drafts[a.id], "変換後")
+        try relaunched.saveDraft("別のお題", for: b)
+        let afterSwitch = try file.load()
+        XCTAssertEqual(afterSwitch.drafts, [a.id: "変換後", b.id: "別のお題"])
+        XCTAssertEqual(afterSwitch.records[saved.id], saved)
+        try relaunched.saveDraft("別のお題を訂正", for: b)
+        try relaunched.saveDraft("", for: b)
+        XCTAssertEqual(try file.load().drafts, [a.id: "変換後"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.draftURL.path))
+    }
+
+    @MainActor func testDraftWriteFailureDoesNotLoseExistingRecordsOrReplaceUnreadableDraft() throws {
+        let file = JournalFile(directory: try location())
+        let model = Notebook(file: file)
+        try model.saveDraft("途中", for: a)
+        try FileManager.default.createDirectory(at: file.draftURL, withIntermediateDirectories: false)
+        XCTAssertThrowsError(try model.saveDraft("途中です", for: a))
+        XCTAssertEqual(model.journal.drafts[a.id], "途中")
+        try FileManager.default.removeItem(at: file.draftURL)
+        try model.saveDraft("途中です", for: a)
+        try model.finishDraft()
+        XCTAssertEqual(try file.load(), model.journal)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.draftURL.path))
+        try model.saveDraft("一", for: a)
+        let broken = Data("truncated".utf8)
+        try broken.write(to: file.draftURL)
+        let reopened = Notebook(file: file)
+        XCTAssertTrue(reopened.readError)
+        XCTAssertThrowsError(try reopened.saveDraft("二", for: a))
+        XCTAssertEqual(try Data(contentsOf: file.draftURL), broken)
+    }
+
+    @MainActor func testOpeningQueuesLinkAndNeverOverwritesUnreadJournal() async throws {
+        let file = JournalFile(directory: try location())
+        var book = Journal()
+        book.drafts[a.id] = "残したい下書き"
+        try file.write(book)
+        let model = Notebook(file: file, deferred: true)
+        XCTAssertThrowsError(try model.change { $0.drafts = [:] })
+        model.receive(.prompt(b))
+        XCTAssertNotNil(model.queued)
+        await model.finishOpening()
+        XCTAssertNil(model.queued)
+        XCTAssertEqual(model.topic, b)
+        XCTAssertEqual(model.journal.drafts[a.id], "残したい下書き")
+        let broken = Data("broken".utf8)
+        try broken.write(to: file.url)
+        let recovery = Notebook(file: file, deferred: true)
+        await recovery.finishOpening()
+        XCTAssertTrue(recovery.readError)
+        XCTAssertThrowsError(try recovery.change { $0.drafts = [:] })
+        XCTAssertEqual(try Data(contentsOf: file.url), broken)
+        recovery.receive(.notice(b))
+        await recovery.retryOpening()
+        XCTAssertTrue(recovery.readError)
+        XCTAssertNotNil(recovery.queued)
+        try file.write(book)
+        await recovery.retryOpening()
+        XCTAssertFalse(recovery.readError)
+        XCTAssertFalse(recovery.opening)
+        XCTAssertNil(recovery.queued)
+        XCTAssertEqual(recovery.topic, b)
+        XCTAssertEqual(recovery.journal.drafts[a.id], "残したい下書き")
+        XCTAssertTrue(recovery.journal.notificationOpens.contains(b.id))
+    }
+
+    @MainActor func testReleaseKeepsCurrentPromptAndDraftUntilExplicitSelection() throws {
+        let model = Notebook(file: JournalFile(directory: try location()))
+        model.tick(a.release)
+        model.topic = a
+        try model.change { $0.drafts[a.id] = "書きかけ" }
+        model.tick(b.release)
+        XCTAssertEqual(model.topic, a)
+        XCTAssertEqual(model.newPrompt, b)
+        let tomorrow = Topic(day: 2, slot: .morning)
+        model.tick(tomorrow.release)
+        XCTAssertEqual(model.topic, a)
+        XCTAssertEqual(model.newPrompt, tomorrow)
+        model.topic = tomorrow
+        XCTAssertNil(model.newPrompt)
+        XCTAssertEqual(model.journal.drafts[a.id], "書きかけ")
     }
 
     @MainActor func testCorruptReadDoesNotOverwriteExistingData() throws {

@@ -8,6 +8,7 @@ struct OnboardingView: View {
     @Environment(\.dynamicTypeSize) private var type
     @State private var page = 0
     @State private var example = 0
+    @AccessibilityFocusState private var readingExample: Bool
     @State private var music = GuideMusic()
     @State private var musicEnabled: Bool?
     private var wantsMusic: Bool { musicEnabled ?? !voiceOver }
@@ -20,18 +21,19 @@ struct OnboardingView: View {
 
     var body: some View {
         GeometryReader { area in
+            let short = type.isAccessibilitySize && area.size.height < 500 && area.size.width > area.size.height
             ZStack {
                 TabView(selection: $page) {
                     ForEach(0..<5) { index in
-                        slide(index, insets: area.safeAreaInsets).tag(index)
+                        slide(index, insets: area.safeAreaInsets, short: short).tag(index)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 VStack(spacing: 0) {
-                    toolbar
+                    toolbar(short: short)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { header = $0 }
                     Spacer(minLength: 0)
-                    controls
+                    controls(short: short)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footer = $0 }
                 }
                 .padding(.horizontal, 20)
@@ -60,7 +62,7 @@ struct OnboardingView: View {
         .onDisappear { Task { await music.pause() } }
     }
 
-    private var toolbar: some View {
+    private func toolbar(short: Bool) -> some View {
         HStack {
             Button {
                 musicEnabled = !wantsMusic
@@ -68,23 +70,34 @@ struct OnboardingView: View {
                 Image(systemName: wantsMusic ? "speaker.wave.2.fill" : "speaker.slash.fill")
                     .font(.system(size: 16)).frame(width: 44, height: 44)
                     .background(.white.opacity(0.12), in: Circle())
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(wantsMusic ? L("BGMを止める") : L("BGMを流す"))
             .accessibilityIdentifier("guide-music")
             Spacer()
+            if short && page == 3 {
+                nextExample(short: true)
+                Spacer()
+            }
             if page < 4 {
-                Button(L("スキップ"), action: finish)
-                    .font(.seedSubheadlineBold)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("guide-skip")
+                Button(action: finish) {
+                    Text(L("スキップ"))
+                        .font(.seedSubheadlineBold)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .layoutPriority(1)
+                .accessibilityIdentifier("guide-skip")
             }
         }
         .buttonStyle(.plain)
         .padding(.vertical, 6)
     }
 
-    private var controls: some View {
-        VStack(spacing: 16) {
+    private func controls(short: Bool) -> some View {
+        let layout = short ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 16))
+        return layout {
             HStack(spacing: 9) {
                 ForEach(0..<5) { index in
                     Circle().fill(Color.white.opacity(index == page ? 1 : 0.36))
@@ -92,8 +105,7 @@ struct OnboardingView: View {
                         .scaleEffect(index == page ? 1.45 : 1)
                 }
             }
-            .accessibilityElement()
-            .accessibilityLabel(L("%ld / 5ページ", page + 1))
+            .accessibilityHidden(true)
             Button {
                 if page == 4 {
                     finish()
@@ -104,24 +116,29 @@ struct OnboardingView: View {
                 Text(verbatim: page == 4 ? L("今日のお題を見る") : L("次へ"))
                     .font(.seedHeadline)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20).padding(.vertical, 14)
+                    .padding(.horizontal, 20).padding(.vertical, short ? 6 : 14)
                     .frame(maxWidth: 480, minHeight: 54)
                     .foregroundStyle(night)
-                    .background(page == 4 ? gold : .white, in: Capsule())
+                    .background(
+                        page == 4 ? gold : .white,
+                        in: RoundedRectangle(cornerRadius: type.isAccessibilitySize ? 26 : 500, style: .circular)
+                    )
             }
             .buttonStyle(.plain)
+            .accessibilityValue(Text(verbatim: L("%ld / 5ページ", page + 1)))
             .accessibilityIdentifier("guide-next-\(page + 1)")
         }
-        .padding(.top, 14).padding(.bottom, 16)
+        .padding(.top, short ? 4 : 14).padding(.bottom, short ? 6 : 16)
     }
 
-    private func slide(_ index: Int, insets: EdgeInsets) -> some View {
+    private func slide(_ index: Int, insets: EdgeInsets, short: Bool) -> some View {
         GeometryReader { area in
             let top = insets.top + header
             let bottom = insets.bottom + footer
             let available = max(0, area.size.height - top - bottom)
             let column = max(0, area.size.width - insets.leading - insets.trailing)
             let compact = available < 540
+            let pinned = index == 3 && (short || (type.isAccessibilitySize && available >= 300))
             ZStack {
                 if index == 0 || index == 4 {
                     Image(decorative: index == 0 ? "GuideDawn" : "GuideSunset")
@@ -137,7 +154,7 @@ struct OnboardingView: View {
                         }
                     if type.isAccessibilitySize || available < 300 { Color.black.opacity(0.52) }
                 }
-                ScrollView {
+                let content = ScrollView {
                     VStack(spacing: 0) {
                         switch index {
                         case 0:
@@ -165,20 +182,37 @@ struct OnboardingView: View {
                                 title(L("部長、降りる駅です。"))
                                 detail(L("公開せずに保存できます。"))
                             } else {
-                                answers
+                                answers(pinned: pinned)
                             }
                             Spacer(minLength: 4)
                         default:
-                            Spacer(minLength: 60)
+                            Spacer(minLength: type.isAccessibilitySize ? 0 : 60)
                             title(L("定時で帰ったら、\nまだ明るかった。"))
                         }
                     }
                     .padding(.top, compact ? 10 : 26)
                     .padding(.bottom, compact ? 14 : 26)
-                    .frame(maxWidth: .infinity, minHeight: available)
+                    .frame(maxWidth: .infinity, minHeight: pinned ? nil : available)
                     .multilineTextAlignment(.center)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                VStack(spacing: 0) {
+                    if pinned {
+                        ScrollViewReader { proxy in
+                            content
+                                .onChange(of: example, initial: true) { previous, current in
+                                    let animate = !reduceMotion && previous != current
+                                    withAnimation(animate ? .easeOut(duration: 0.2) : nil) {
+                                        proxy.scrollTo("guide-answer", anchor: .top)
+                                    }
+                                }
+                            if !short { nextExample().padding(.horizontal, 18) }
+                        }
+                        .id(short)
+                    } else {
+                        content
+                    }
+                }
                 .padding(.top, top).padding(.bottom, bottom)
                 .padding(.leading, insets.leading).padding(.trailing, insets.trailing)
                 .foregroundStyle(.white)
@@ -226,25 +260,54 @@ struct OnboardingView: View {
             .accessibilityLabel(L("電車の座席で仕事かばんの隣に座る柴犬"))
     }
 
-    private var answers: some View {
-        let captions = [L("人手不足にもほどがある。"), L("散歩って言ったよね？"), L("うちの犬、定期持ってた。")]
-        return VStack(spacing: 0) {
-            title(captions[example])
-                .accessibilityIdentifier("guide-caption")
-                .id(example)
-                .transition(.opacity)
-            Button {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-                    example = (example + 1) % captions.count
+    private var captions: [String] {
+        [L("人手不足にもほどがある。"), L("散歩って言ったよね？"), L("うちの犬、定期持ってた。")]
+    }
+
+    private func answers(pinned: Bool) -> some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: pinned ? .top : .center) {
+                ForEach(captions.indices, id: \.self) { index in
+                    title(captions[index]).hidden().accessibilityHidden(true)
                 }
-            } label: {
-                Label(L("ほかの答えを見る"), systemImage: "arrow.clockwise")
-                    .font(.seedSubheadlineBold).frame(minHeight: 44)
-                    .foregroundStyle(gold)
+                title(captions[example])
+                    .accessibilityIdentifier("guide-caption")
+                    .accessibilityFocused($readingExample)
+                    .contentTransition(.opacity)
             }
-            .accessibilityIdentifier("guide-example")
+            .id("guide-answer")
+            if !pinned { nextExample() }
             detail(L("公開すると、同じお題に答えた人の投稿が読めます。"))
         }
+    }
+
+    private func nextExample(short: Bool = false) -> some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) {
+                example = (example + 1) % captions.count
+            }
+            if voiceOver { readingExample = true }
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                Label(L("ほかの答えを見る"), systemImage: "arrow.clockwise").fixedSize()
+                Label(L("次の作例"), systemImage: "arrow.clockwise").fixedSize()
+                if short {
+                    Text(L("ほかの答えを見る")).fixedSize()
+                    Label(L("次の作例"), systemImage: "arrow.clockwise")
+                        .labelStyle(.iconOnly)
+                        .font(.system(size: 28, weight: .semibold))
+                        .frame(width: 52, height: 52)
+                } else {
+                    Text(L("ほかの答えを見る")).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .font(.seedSubheadlineBold)
+            .multilineTextAlignment(.center)
+            .frame(minHeight: 44)
+            .foregroundStyle(gold)
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("guide-example")
     }
 
     private func title(_ text: String) -> some View {

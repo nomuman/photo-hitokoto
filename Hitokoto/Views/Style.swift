@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 extension Color {
@@ -42,6 +43,7 @@ enum LayoutScale {
     static let rowGap: CGFloat = 12
     static let rowPhoto: CGFloat = 92
     static let photoHeight: CGFloat = 288
+    static let photoAspect: CGFloat = 4 / 3
     static let action: CGFloat = 54
     static let radius: CGFloat = 12
     static let thumbnail: CGFloat = 10
@@ -64,8 +66,8 @@ struct PromptLayout {
         return min(usable * 0.56, usable - 290)
     }
 
-    func stack(spacing: CGFloat = 0) -> AnyLayout {
-        paired ? AnyLayout(HStackLayout(spacing: gap))
+    func stack(spacing: CGFloat = 0, alignment: VerticalAlignment = .center) -> AnyLayout {
+        paired ? AnyLayout(HStackLayout(alignment: alignment, spacing: gap))
                : AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
     }
 }
@@ -73,6 +75,7 @@ struct PromptLayout {
 struct ActionStyle: ButtonStyle {
     enum Level { case main, secondary, tertiary, withdrawal }
     let level: Level
+    var pending = false
 
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -100,7 +103,7 @@ struct ActionStyle: ButtonStyle {
             .background(level == .main ? Color.ink : .clear, in: RoundedRectangle(cornerRadius: LayoutScale.radius))
             .contentShape(Rectangle())
             .scaleEffect(prominent && !reduce && configuration.isPressed ? 0.985 : 1)
-            .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.56)
+            .opacity(enabled || pending ? (configuration.isPressed ? 0.65 : 1) : 0.56)
             .animation(reduce ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -169,6 +172,7 @@ struct NotebookTextField: View {
     let focus: FocusState<Bool>.Binding
     var returnKey: SubmitLabel = .done
     var hint: String?
+    var reservesHintSpace = false
 
     private var entry: Binding<String> {
         Binding(get: { text }, set: { value in
@@ -185,7 +189,7 @@ struct NotebookTextField: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if text.isEmpty {
+            if text.isEmpty || reservesHintSpace {
                 TextField(text: .constant(hint ?? label), axis: .vertical) { EmptyView() }
                     .textFieldStyle(.plain)
                     .writingDirection(strategy: .layoutBased)
@@ -193,7 +197,8 @@ struct NotebookTextField: View {
                     .lineLimit(nil)
                     .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Color.softInk)
-                    .layoutPriority(1)
+                    .opacity(text.isEmpty ? 1 : 0)
+                    .layoutPriority(reservesHintSpace ? 0 : 1)
                     .accessibilityRepresentation { EmptyView() }
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
@@ -225,6 +230,7 @@ struct AnswerText: View {
                 .lineSpacing(5)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
     }
 }
@@ -434,66 +440,189 @@ struct TopicImage: View {
     let topic: Topic
     var radius: CGFloat = LayoutScale.thumbnail
     var size: PhotoSize = .full
+
+    var body: some View {
+        PhotoContent(topic: topic, size: size) { photo in
+            Color.clear
+                .aspectRatio(LayoutScale.photoAspect, contentMode: .fit)
+                .overlay {
+                    Image(uiImage: photo.image)
+                        .resizable()
+                        .scaledToFit()
+                        .accessibilityLabel(photo.description(for: topic))
+                        .accessibilityIdentifier("loaded-photo-\(topic.id)")
+                }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: radius))
+    }
+}
+
+struct PendingLabel<Content: View>: View {
+    let pending: Bool
+    var checking = false
+    @ViewBuilder let content: () -> Content
+    @State private var showProgress = false
+
+    var body: some View {
+        content()
+            .opacity(pending ? (showProgress ? 0 : 0.65) : 1)
+            .overlay {
+                if pending && showProgress {
+                    ViewThatFits {
+                        if checking {
+                            Text(L("この端末で確認中…")).fixedSize()
+                        } else {
+                            HStack(spacing: 6) {
+                                ProgressView().controlSize(.small)
+                                Text(L("処理中…"))
+                            }
+                            .fixedSize()
+                        }
+                        ProgressView()
+                    }
+                    .accessibilityHidden(true)
+                }
+            }
+            .accessibilityValue(Text(verbatim: checking ? L("この端末で確認中…") : L("処理中…")), isEnabled: pending)
+            .task(id: pending) {
+                showProgress = false
+                guard pending else { return }
+                do { try await Task.sleep(for: .milliseconds(170)) } catch { return }
+                showProgress = true
+            }
+    }
+}
+
+struct DelayedProgress: View {
+    var onDelay: () -> Void = {}
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var visible = false
+
+    var body: some View {
+        ProgressView()
+            .opacity(visible ? 1 : 0)
+            .task {
+                visible = false
+                do { try await Task.sleep(for: .milliseconds(170)) } catch { return }
+                withAnimation(reduce ? nil : .easeOut(duration: 0.1)) {
+                    visible = true
+                    onDelay()
+                }
+            }
+    }
+}
+
+@MainActor
+@Observable
+final class PhotoRequest {
+    private(set) var topic: Topic?
+    private(set) var size: PhotoSize = .full
+    private(set) var photo: TopicPhoto?
+    private(set) var failed = false
+    private(set) var waiting = false
+    @ObservationIgnored private(set) var task: Task<Void, Never>?
+
+    deinit { task?.cancel() }
+
+    func fetch(_ target: Topic, size: PhotoSize = .full, from store: TopicPhotos = .shared, animation: Animation? = nil) {
+        if topic == target, self.size == size {
+            if task != nil { return }
+            if let photo, store.isCurrent(photo) { return }
+        }
+        task?.cancel()
+        topic = target
+        self.size = size
+        failed = false
+        waiting = false
+        photo = store.prepared(target, size)
+        guard photo == nil else { task = nil; return }
+        task = Task { [weak self] in
+            let progress = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(170)) } catch { return }
+                if !Task.isCancelled, self?.topic == target, self?.size == size { self?.waiting = true }
+            }
+            defer {
+                progress.cancel()
+                if !Task.isCancelled {
+                    self?.task = nil
+                    self?.waiting = false
+                }
+            }
+            do {
+                let result = try await store.photo(for: target, size: size)
+                guard !Task.isCancelled else { return }
+                guard result.picture.id == target.id else { throw Problem.changed }
+                withAnimation(animation) { self?.photo = result }
+            } catch {
+                if !Task.isCancelled { self?.failed = true }
+            }
+        }
+    }
+}
+
+struct PhotoContent<Content: View>: View {
+    let topic: Topic
+    var size: PhotoSize = .full
+    @ViewBuilder var content: (TopicPhoto) -> Content
     @Environment(\.scenePhase) private var phase
-    @State private var photo: TopicPhoto?
-    @State private var failed: String?
-    @State private var attempt = 0
-    @State private var load: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var request = PhotoRequest()
+
+    private var matches: Bool { request.topic == topic && request.size == size }
+    private var failed: Bool { matches && request.failed }
+
+    private var displayed: TopicPhoto? {
+        if matches { return request.photo }
+        return TopicPhotos.shared.prepared(topic, size)
+    }
 
     var body: some View {
         ZStack {
-            if let photo, photo.picture.id == topic.id {
-                Image(uiImage: photo.image)
-                    .resizable()
-                    .scaledToFit()
-                    .accessibilityLabel(photo.description(for: topic))
-                    .accessibilityIdentifier("loaded-photo-\(topic.id)")
+            if let displayed {
+                content(displayed)
             } else {
-                Color.surface.aspectRatio(4/3, contentMode: .fit)
+                Color.surface.aspectRatio(LayoutScale.photoAspect, contentMode: .fit)
                     .overlay {
-                        if failed == topic.id {
-                            ViewThatFits {
-                                VStack(spacing: 8) {
-                                    Pin(.pinPhotoError, size: 32)
-                                    Text(L("写真を読み込めません")).font(.seedBody).foregroundStyle(Color.ink)
-                                    Label(L("読み直す"), image: .pinRetry).font(.seedSubheadlineBold)
-                                }.fixedSize()
-                                Image(.pinRetry)
-                            }
-                            .foregroundStyle(Color.secondaryInk)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .contentShape(Rectangle())
-                            .onTapGesture { attempt += 1 }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(L("写真を読み込めません") + " " + L("読み直す"))
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityAction { attempt += 1 }
-                        } else {
+                        if failed {
+                            retry
+                        } else if matches && request.waiting {
                             ProgressView()
                         }
                     }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: radius))
-        .onChange(of: "\(topic.id)-\(size.pixels)-\(attempt)", initial: true) {
-            load?.cancel()
-            failed = nil
-            if photo?.picture.id != topic.id { photo = nil }
-            load = Task {
-                do {
-                    let result = try await TopicPhotos.shared.photo(for: topic, size: size)
-                    guard !Task.isCancelled else { return }
-                    photo = result
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    photo = nil
-                    failed = topic.id
-                }
-            }
-        }
+        .onAppear(perform: fetch)
+        .onChange(of: "\(topic.id)-\(size.pixels)") { fetch() }
         .onChange(of: phase) { _, state in
-            if state == .active, failed == topic.id { attempt += 1 }
+            if state == .active, failed { fetch() }
         }
+    }
+
+    private var retry: some View {
+        ViewThatFits {
+            VStack(spacing: 8) {
+                Pin(.pinPhotoError, size: 32)
+                Text(L("写真を読み込めません")).font(.seedBody).foregroundStyle(Color.ink)
+                Label(L("読み直す"), image: .pinRetry).font(.seedSubheadlineBold)
+            }.fixedSize()
+            Image(.pinRetry)
+        }
+        .foregroundStyle(Color.secondaryInk)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture { fetch() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L("写真を読み込めません") + " " + L("読み直す"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { fetch() }
+        .onReceive(NotificationCenter.default.publisher(for: TopicPhotos.didPrepare).receive(on: RunLoop.main)) { note in
+            guard failed, note.object as? String == topic.id else { return }
+            withAnimation(reduce ? nil : .easeOut(duration: 0.14)) { fetch() }
+        }
+    }
+
+    private func fetch() {
+        request.fetch(topic, size: size, animation: reduce ? nil : .easeOut(duration: 0.14))
     }
 }
 
@@ -508,11 +637,14 @@ struct DateLine: View {
     var body: some View {
         HStack(spacing: 4) {
             if allowsReturn, let latest = Topic.latest(at: now), latest.day != topic.day {
-                Button { select(latest) } label: {
+                Button {
+                    withAnimation(reduce ? nil : .easeInOut(duration: 0.18)) { select(latest) }
+                } label: {
                     Pin(.pinBack, size: 20, directional: true)
                         .frame(width: LayoutScale.control, height: LayoutScale.control)
                         .contentShape(Rectangle())
                 }
+                .buttonStyle(PinPressStyle())
                 .accessibilityLabel(L("最新のお題に戻る"))
                 .accessibilityIdentifier("latest")
                 .padding(.leading, -LayoutScale.edgeControlInset)
@@ -608,14 +740,40 @@ struct CaptionPhoto: View {
     @Environment(Notebook.self) private var model
     let topic: Topic
     var edgeToEdge = false
+    @Namespace private var source
 
     var body: some View {
-        Button { model.page = .photo(topic) } label: {
+        Button { model.preview = PhotoPresentation(topic: topic, source: source) } label: {
             TopicImage(topic: topic, radius: edgeToEdge ? 0 : LayoutScale.thumbnail)
+                .matchedTransitionSource(id: topic.id, in: source)
         }
         .buttonStyle(.plain)
         .accessibilityHint(L("ダブルタップで拡大"))
         .accessibilityIdentifier("photo-\(topic.id)")
+    }
+}
+
+struct ConfirmationNotice: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    let result: Notebook.Confirmation?
+
+    var body: some View {
+        ZStack {
+            if let result {
+                Text(verbatim: result.text)
+                    .font(.seedSubheadlineBold)
+                    .foregroundStyle(Color.paper)
+                    .multilineTextAlignment(.center)
+                    .padding(.vertical, 10).padding(.horizontal, 16)
+                    .background(Color.ink, in: RoundedRectangle(cornerRadius: LayoutScale.radius))
+                    .padding(.horizontal, LayoutScale.margin)
+                    .accessibilityIdentifier("operation-confirmation")
+                    .contentTransition(.opacity)
+                    .transition(.opacity)
+            }
+        }
+        .animation(reduce ? nil : .easeOut(duration: 0.14), value: result?.id)
+        .allowsHitTesting(false)
     }
 }
 
@@ -651,9 +809,10 @@ extension View {
         foregroundStyle(Color.ink).background(Color.paper.ignoresSafeArea())
     }
 
-    func columns(bottom: CGFloat = LayoutScale.pageBottom, width: CGFloat = LayoutScale.column) -> some View {
+    func columns(top: CGFloat = LayoutScale.pageTop, bottom: CGFloat = LayoutScale.pageBottom,
+                 width: CGFloat = LayoutScale.column) -> some View {
         padding(.horizontal, LayoutScale.margin)
-            .padding(.top, LayoutScale.pageTop)
+            .padding(.top, top)
             .padding(.bottom, bottom)
             .frame(maxWidth: width).frame(maxWidth: .infinity)
     }

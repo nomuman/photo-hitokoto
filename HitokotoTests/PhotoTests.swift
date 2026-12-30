@@ -39,6 +39,50 @@ final class PhotoTests: XCTestCase {
     private let first = Topic(day: 0, slot: .morning)
     private let second = Topic(day: 0, slot: .evening)
 
+    @MainActor
+    func testZoomKeepsTheVisiblePointAcrossSizeChangesAndClampsAtTheEdges() throws {
+        let view = PhotoScroller(image: try PhotoFixtures.photo(second).image)
+        view.animateZoom = false
+        func resize(_ size: CGSize) {
+            view.frame = CGRect(origin: .zero, size: size)
+            view.setNeedsLayout()
+            view.layoutIfNeeded()
+        }
+        func center() -> CGPoint {
+            let location = view.picture.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), from: view)
+            return CGPoint(x: location.x / view.picture.bounds.width, y: location.y / view.picture.bounds.height)
+        }
+        let narrow = CGSize(width: 393, height: 852)
+        resize(narrow)
+        XCTAssertEqual(center().x, 0.5, accuracy: 0.01)
+        XCTAssertEqual(center().y, 0.5, accuracy: 0.01)
+        view.setZoomScale(3, animated: false)
+        view.contentOffset.x = view.contentSize.width * 0.62 - view.bounds.width / 2
+        let before = center()
+        XCTAssertEqual(before.x, 0.62, accuracy: 0.01)
+        resize(CGSize(width: 852, height: 393))
+        XCTAssertEqual(center().x, before.x, accuracy: 0.01)
+        XCTAssertEqual(center().y, before.y, accuracy: 0.01)
+        XCTAssertEqual(view.zoomScale, 3, accuracy: 0.01)
+        view.contentOffset = CGPoint(x: view.contentSize.width - view.bounds.width, y: view.contentSize.height - view.bounds.height)
+        resize(narrow)
+        XCTAssertGreaterThan(center().x, 0.5)
+        XCTAssertLessThanOrEqual(view.bounds.maxX, view.contentSize.width + view.contentInset.right + 1)
+        XCTAssertLessThanOrEqual(view.bounds.maxY, view.contentSize.height + view.contentInset.bottom + 1)
+        view.toggle(at: .zero)
+        XCTAssertEqual(view.zoomScale, 1, accuracy: 0.01)
+        for x in [CGFloat.zero, view.picture.bounds.width] {
+            for y in [CGFloat.zero, view.picture.bounds.height] {
+                view.toggle(at: CGPoint(x: x, y: y))
+                XCTAssertEqual(view.zoomScale, 2, accuracy: 0.01)
+                XCTAssertTrue(x == 0 ? center().x < 0.5 : center().x > 0.5)
+                view.toggle(at: .zero)
+                XCTAssertEqual(center().x, 0.5, accuracy: 0.01)
+                XCTAssertEqual(center().y, 0.5, accuracy: 0.01)
+            }
+        }
+    }
+
     func testConcurrentViewsMakeOneRequestAndReopenWithoutNetworking() async throws {
         let folder = try PhotoFixtures.directory(self)
         let picture = try XCTUnwrap(first.firstYearPicture)
@@ -214,12 +258,16 @@ final class PhotoTests: XCTestCase {
         let store = TopicPhotos(folder: folder) { _, _, _ in data }
         _ = try await store.photo(for: second)
         _ = try await store.photo(for: second, size: .tile)
+        XCTAssertEqual(store.prepared(second)?.picture.id, second.id)
+        XCTAssertNil(store.prepared(first))
         let disk = folder.appending(path: picture.sha256 + ".webp")
         var corrupt = data
         corrupt[34] ^= 1
         try corrupt.write(to: disk)
         let local = await store.cached(second)
         XCTAssertNil(local)
+        XCTAssertNil(store.prepared(second))
+        XCTAssertNil(store.prepared(second, .tile))
         let tile = await store.cached(second, size: .tile)
         XCTAssertNil(tile)
         _ = try await store.photo(for: second)
@@ -227,10 +275,105 @@ final class PhotoTests: XCTestCase {
         let photoDirectory = folder.path(percentEncoded: false)
         XCTAssertTrue(FileManager.default.fileExists(atPath: photoDirectory))
         try await store.clear()
+        XCTAssertNil(store.prepared(second))
         XCTAssertFalse(FileManager.default.fileExists(atPath: photoDirectory))
         try await store.clear()
         XCTAssertNil(try? Data(contentsOf: disk))
         XCTAssertEqual(try Data(contentsOf: journal), privateData)
+    }
+
+    @MainActor
+    func testPhotoRequestRetriesTheSameTopicAndReusesItsPreparedPhoto() async throws {
+        let folder = try PhotoFixtures.directory(self)
+        let bytes = try Data(contentsOf: PhotoFixtures.url(XCTUnwrap(second.firstYearPicture)))
+        let log = FetchLog()
+        let store = TopicPhotos(folder: folder) { path, _, _ in
+            await log.record(path)
+            if await log.paths.count == 1 { throw URLError(.notConnectedToInternet) }
+            return bytes
+        }
+        let request = PhotoRequest()
+        request.fetch(second, from: store)
+        let failedLoad = try XCTUnwrap(request.task)
+        request.fetch(second, from: store)
+        XCTAssertFalse(failedLoad.isCancelled)
+        await failedLoad.value
+        XCTAssertTrue(request.failed)
+        XCTAssertFalse(request.waiting)
+        XCTAssertNil(request.photo)
+        request.fetch(second, from: store)
+        XCTAssertFalse(request.failed)
+        await request.task?.value
+        XCTAssertEqual(request.photo?.picture.id, second.id)
+        XCTAssertFalse(request.waiting)
+        let returning = PhotoRequest()
+        returning.fetch(second, from: store)
+        XCTAssertNil(returning.task)
+        XCTAssertEqual(returning.photo?.picture.id, second.id)
+        returning.fetch(second, size: .tile, from: store)
+        await returning.task?.value
+        XCTAssertEqual(returning.size, .tile)
+        XCTAssertEqual(returning.photo?.picture.id, second.id)
+        XCTAssertLessThanOrEqual(returning.photo?.image.cgImage?.width ?? .max, PhotoSize.tile.pixels)
+        returning.fetch(second, from: store)
+        XCTAssertNil(returning.task)
+        XCTAssertEqual(returning.size, .full)
+        XCTAssertEqual(returning.photo?.image.size, request.photo?.image.size)
+        let attempts = await log.paths.count
+        XCTAssertEqual(attempts, 2)
+    }
+
+    @MainActor
+    func testReturningToAPhotoAfterCacheEvictionKeepsOnlyTheUnchangedFile() async throws {
+        let folder = try PhotoFixtures.directory(self)
+        let bytes = try Data(contentsOf: PhotoFixtures.url(XCTUnwrap(second.firstYearPicture)))
+        let original = TopicPhotos(folder: folder) { _, _, _ in bytes }
+        let request = PhotoRequest()
+        request.fetch(second, from: original)
+        await request.task?.value
+        let held = try XCTUnwrap(request.photo)
+        let emptyCache = TopicPhotos(folder: folder) { _, _, _ in throw URLError(.notConnectedToInternet) }
+        XCTAssertNil(emptyCache.prepared(second))
+        request.fetch(second, from: emptyCache)
+        XCTAssertTrue(request.photo === held)
+        XCTAssertNil(request.task)
+
+        let url = folder.appending(path: held.picture.sha256 + ".webp")
+        try Data("broken".utf8).write(to: url, options: .atomic)
+        request.fetch(second, from: emptyCache)
+        XCTAssertNil(request.photo)
+        await request.task?.value
+        XCTAssertTrue(request.failed)
+
+        request.fetch(second, from: original)
+        await request.task?.value
+        XCTAssertNotNil(request.photo)
+        try await original.clear()
+        request.fetch(second, from: emptyCache)
+        XCTAssertNil(request.photo)
+        await request.task?.value
+        XCTAssertTrue(request.failed)
+    }
+
+    @MainActor
+    func testPhotoRequestCancelsReplacedAndReleasedWork() async throws {
+        let store = try PhotoFixtures.store(self)
+        let request = PhotoRequest()
+        request.fetch(first, from: store)
+        let replaced = try XCTUnwrap(request.task)
+        request.fetch(second, from: store)
+        XCTAssertTrue(replaced.isCancelled)
+        await request.task?.value
+        await replaced.value
+        XCTAssertFalse(request.failed)
+        XCTAssertEqual(request.photo?.picture.id, second.id)
+
+        var removed: PhotoRequest? = PhotoRequest()
+        removed?.fetch(first, from: store)
+        let abandoned = try XCTUnwrap(removed?.task)
+        removed = nil
+        XCTAssertTrue(abandoned.isCancelled)
+        await abandoned.value
     }
 
     func testFailedDownloadDoesNotPersistOrPreventRetry() async throws {

@@ -4,9 +4,16 @@ import ImageIO
 import UIKit
 import UniformTypeIdentifiers
 
-struct TopicPhoto: Sendable {
+final class TopicPhoto: Sendable {
     let picture: Picture
     let image: UIImage
+    fileprivate let stamp: FileStamp?
+
+    init(picture: Picture, image: UIImage, file: URL? = nil) {
+        self.picture = picture
+        self.image = image
+        stamp = file.flatMap(FileStamp.init)
+    }
 
     func description(for topic: Topic) -> String {
         topic.photoYear == 1 ? L(picture.alt) : picture.alt
@@ -113,7 +120,7 @@ struct PhotoSize: Equatable, Sendable {
     }
 }
 
-private struct FileStamp: Equatable {
+fileprivate struct FileStamp: Equatable {
     let inode: ino_t
     let bytes: off_t
     let seconds: time_t
@@ -128,16 +135,6 @@ private struct FileStamp: Equatable {
         bytes = info.st_size
         seconds = info.st_mtimespec.tv_sec
         nanoseconds = info.st_mtimespec.tv_nsec
-    }
-}
-
-private final class PreparedPhoto {
-    let photo: TopicPhoto
-    let stamp: FileStamp
-
-    init(_ photo: TopicPhoto, stamp: FileStamp) {
-        self.photo = photo
-        self.stamp = stamp
     }
 }
 
@@ -189,8 +186,11 @@ private struct ThumbnailFile {
     }
 }
 
+private final class PreparedPhotoCache: NSCache<NSString, TopicPhoto>, @unchecked Sendable {}
+
 actor TopicPhotos {
     static let shared = TopicPhotos()
+    static let didPrepare = Notification.Name("TopicPhotos.didPrepare")
     private let folder: URL
     private let thumbnails: URL
     private let fetch: PhotoClient.Fetch
@@ -204,7 +204,7 @@ actor TopicPhotos {
     }
 
     private var loads: [Topic: Task<Loaded, Error>] = [:]
-    private let images = NSCache<NSString, PreparedPhoto>()
+    private nonisolated let images = PreparedPhotoCache()
     private var preparations: [String: Task<TopicPhoto, Error>] = [:]
     private var thumbnailWrite: Task<Void, Never>?
     private var pendingWrites = 0
@@ -247,7 +247,11 @@ actor TopicPhotos {
         }
         loads[topic] = pending
         defer { loads[topic] = nil }
-        return try await pending.value.photo
+        let photo = try await pending.value.photo
+        if self === Self.shared {
+            NotificationCenter.default.post(name: Self.didPrepare, object: photo.picture.id)
+        }
+        return photo
     }
 
     func cached(_ topic: Topic, size: PhotoSize = .full) async -> TopicPhoto? {
@@ -298,15 +302,19 @@ actor TopicPhotos {
         return data
     }
 
-    private func prepared(_ topic: Topic, _ size: PhotoSize) -> TopicPhoto? {
+    nonisolated func prepared(_ topic: Topic, _ size: PhotoSize = .full) -> TopicPhoto? {
         let key = "\(topic.id)/\(size.pixels)" as NSString
-        guard let entry = images.object(forKey: key) else { return nil }
-        let url = folder.appending(path: entry.photo.picture.sha256 + ".webp")
-        guard FileStamp(url) == entry.stamp else {
+        guard let photo = images.object(forKey: key) else { return nil }
+        guard isCurrent(photo) else {
             images.removeObject(forKey: key)
             return nil
         }
-        return entry.photo
+        return photo
+    }
+
+    nonisolated func isCurrent(_ photo: TopicPhoto) -> Bool {
+        guard let stamp = photo.stamp else { return false }
+        return FileStamp(folder.appending(path: photo.picture.sha256 + ".webp")) == stamp
     }
 
     private func prepare(_ data: Data, _ picture: Picture, _ size: PhotoSize, save: Bool = false) async throws -> TopicPhoto {
@@ -324,12 +332,12 @@ actor TopicPhotos {
                 }
             }
             guard let bitmap = decoded.bitmap else { throw Problem.changed }
-            let photo = TopicPhoto(picture: picture, image: UIImage(cgImage: bitmap))
             let name = picture.sha256 + ".webp"
             if save { try persist(data, as: name) }
-            if let stamp = FileStamp(folder.appending(path: name)) {
+            let photo = TopicPhoto(picture: picture, image: UIImage(cgImage: bitmap), file: folder.appending(path: name))
+            if photo.stamp != nil {
                 if !decoded.cached, let preview { saveThumbnail(preview, bitmap) }
-                images.setObject(PreparedPhoto(photo, stamp: stamp), forKey: key as NSString, cost: bitmap.bytesPerRow * bitmap.height)
+                images.setObject(photo, forKey: key as NSString, cost: bitmap.bytesPerRow * bitmap.height)
             }
             return photo
         }

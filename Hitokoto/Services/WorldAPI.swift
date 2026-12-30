@@ -145,6 +145,8 @@ struct Command: Encodable {
 
 struct ServerFailure: Decodable, LocalizedError, Equatable {
     let error: String
+
+    var deniesReading: Bool { ["locked", "suspended", "retired"].contains(error) }
     var errorDescription: String? {
         switch error {
         case "gone": L("このひとことは公開されていません。")

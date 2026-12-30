@@ -3,7 +3,10 @@ import Observation
 
 @MainActor
 @Observable
-final class Timeline {
+final class Timeline: Hashable {
+    nonisolated static func == (lhs: Timeline, rhs: Timeline) -> Bool { lhs === rhs }
+    nonisolated func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+
     struct Location: Equatable {
         let photo: Topic?
         let shelf: Shelf
@@ -27,11 +30,13 @@ final class Timeline {
     private var published = Set<Topic>()
     private var fetched: Date?
     private var request = 0
+    @ObservationIgnored private var editsDuringLoad = [(inout [WorldPost]) -> Void]()
 
-    func select(_ topic: Topic?, shelf: Shelf = .latest, author: String? = nil, after id: String? = nil) {
+    func select(_ topic: Topic?, shelf: Shelf = .latest, author: String? = nil, after id: String? = nil,
+                reset: Bool = false) {
         let category: Shelf = topic == nil ? shelf : .latest
         let readID = topic == nil ? nil : id
-        guard topic != filter || self.shelf != category || self.author != author || alreadyRead != readID else { return }
+        guard reset || topic != filter || self.shelf != category || self.author != author || alreadyRead != readID else { return }
         alreadyRead = readID
         filter = topic
         self.shelf = category
@@ -70,30 +75,50 @@ final class Timeline {
     private func cancelRead() {
         request += 1
         loading = false
+        editsDuringLoad.removeAll()
+    }
+
+    func restrictReading(of topics: Set<Topic>) {
+        guard !topics.isEmpty, filter.map(topics.contains) ?? true else { return }
+        if loading {
+            cancelRead()
+            refreshID += 1
+        }
+        let affected = Set(posts.compactMap(\.topic)).union([filter].compactMap { $0 }).intersection(topics)
+        guard !affected.isEmpty else { return }
+        posts.removeAll { $0.topic.map(affected.contains) ?? true }
+        if shelf == .picks || shelf == .latest {
+            lockedTopics += affected.subtracting(lockedTopics).sorted { $0.number > $1.number }
+        }
+    }
+
+    private func edit(_ update: @escaping (inout [WorldPost]) -> Void) {
+        update(&posts)
+        if loading { editsDuringLoad.append(update) }
     }
 
     func remove(ticket: String) {
-        cancelRead()
-        posts.removeAll { $0.ticket == ticket }
+        edit { $0.removeAll { $0.ticket == ticket } }
     }
 
     func removeFlag(ticket: String) {
-        cancelRead()
-        if let index = posts.firstIndex(where: { $0.ticket == ticket }) {
-            posts[index].country = nil
+        edit { items in
+            if let index = items.firstIndex(where: { $0.ticket == ticket }) {
+                items[index].country = nil
+            }
         }
     }
 
     func remove(id: String) {
-        cancelRead()
-        posts.removeAll { $0.id == id }
+        edit { $0.removeAll { $0.id == id } }
     }
 
     func reacted(_ id: String, count: Int) {
-        cancelRead()
-        if let i = posts.firstIndex(where: { $0.id == id }) {
-            posts[i].reacted = true
-            posts[i].laughs = count
+        edit { items in
+            if let i = items.firstIndex(where: { $0.id == id }) {
+                items[i].reacted = true
+                items[i].laughs = max(items[i].laughs, count)
+            }
         }
     }
 
@@ -102,7 +127,8 @@ final class Timeline {
         return !journal.publishedTopics.isEmpty
     }
 
-    func load(_ api: WorldAPI, more: Bool = false, force: Bool = false) async {
+    func load(_ api: WorldAPI, more: Bool = false, force: Bool = false,
+              onRestricted: (Set<Topic>) -> Void = { _ in }) async {
         guard !published.isEmpty, filter.map(published.contains) ?? true,
               !loading, !more || next != nil else { return }
         if !more, !force, let fetched, Date().timeIntervalSince(fetched) < 60 { return }
@@ -111,7 +137,13 @@ final class Timeline {
         let cursor = more ? next : nil
         loading = true
         error = nil
-        defer { if version == request { loading = false } }
+        defer {
+            if version == request {
+                loading = false
+                editsDuringLoad.removeAll()
+                if Task.isCancelled && !more && fetched == nil { refreshID += 1 }
+            }
+        }
         do {
             let page: WorldPage = try await api.send(.page(for: filter, before: cursor, shelf: shelf, author: author))
             guard !Task.isCancelled, version == request else { return }
@@ -156,6 +188,9 @@ final class Timeline {
                     locked.append(topic)
                 }
             }
+            for edit in editsDuringLoad { edit(&captions) }
+            let restricted = forbidden.intersection(published)
+            if !restricted.isEmpty { onRestricted(restricted) }
             posts = captions
             lockedTopics = locked
             onlyOtherTopics = captions.isEmpty && (!page.items.isEmpty || !locked.isEmpty)
@@ -163,7 +198,9 @@ final class Timeline {
             fetched = Date()
         } catch {
             guard !Task.isCancelled, version == request else { return }
-            if !more {
+            let denied = (error as? ServerFailure)?.deniesReading == true
+            if denied { onRestricted(published) }
+            if !more || denied {
                 posts = []
                 lockedTopics = []
                 onlyOtherTopics = false

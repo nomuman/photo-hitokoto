@@ -27,7 +27,7 @@
     <string>LINESeedJP_A_TTF_Bd.ttf</string>
     <string>TanukiMagic.ttf</string>
   </array>
-  <key>UILaunchScreen</key><dict/>
+  <key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchPaper</string></dict>
   <key>UIApplicationSceneManifest</key>
   <dict>
     <key>UIApplicationSupportsMultipleScenes</key><false/>
