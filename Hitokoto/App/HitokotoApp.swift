@@ -193,8 +193,13 @@ private struct LaunchIntro: View {
 }
 
 private struct RootView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(Notebook.self) private var model
     @EnvironmentObject private var reminders: Reminders
+
+    private var windowControlInset: CGFloat {
+        UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .compact ? 32 : 0
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -232,7 +237,9 @@ private struct RootView: View {
                         .tabItem { Label(L("みんなの投稿"), image: model.tab == .world ? .pinTalk : .pinTalkIdle) }.tag(Screen.world)
                     HistoryView()
                         .tabItem { Label(L("お題一覧"), image: model.tab == .history ? .pinAlbum : .pinAlbumIdle) }.tag(Screen.history)
-                }.tint(Color.secondaryInk)
+                }
+                .tint(Color.secondaryInk)
+                .padding(.top, windowControlInset)
             }
         }
         .sensoryFeedback(.pencilTouch, trigger: model.isWriting) { wasWriting, writing in
