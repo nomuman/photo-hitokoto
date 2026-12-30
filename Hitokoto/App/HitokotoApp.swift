@@ -202,10 +202,7 @@ private struct RootView: View {
             if model.readError {
                 ScrollView {
                     VStack(spacing: 24) {
-                        Image(systemName: "lock.iphone")
-                            .font(.largeTitle)
-                            .foregroundStyle(Color.softInk)
-                            .accessibilityHidden(true)
+                        Pin(.pinPhoneLock, size: 40)
                         Text(Problem.read.localizedDescription)
                             .font(.seedBody)
                             .lineSpacing(4)
@@ -230,15 +227,15 @@ private struct RootView: View {
             } else {
                 TabView(selection: $model.tab) {
                     TodayView()
-                        .tabItem { Label(L("お題"), systemImage: "photo") }.tag(Screen.today)
+                        .tabItem { Label(L("お題"), image: model.tab == .today ? .pinPhoto : .pinPhotoIdle) }.tag(Screen.today)
                     WorldView()
-                        .tabItem { Label(L("みんなの投稿"), systemImage: "text.bubble") }.tag(Screen.world)
+                        .tabItem { Label(L("みんなの投稿"), image: model.tab == .world ? .pinTalk : .pinTalkIdle) }.tag(Screen.world)
                     HistoryView()
-                        .tabItem { Label(L("お題一覧"), systemImage: "rectangle.stack") }.tag(Screen.history)
+                        .tabItem { Label(L("お題一覧"), image: model.tab == .history ? .pinAlbum : .pinAlbumIdle) }.tag(Screen.history)
                 }.tint(Color.secondaryInk)
             }
         }
-        .sensoryFeedback(.success, trigger: model.successCount)
+        .sensoryFeedback(.captionImpact, trigger: model.successCount)
         .sheet(item: $model.page, onDismiss: model.resumeEvent) { page in
             switch page {
             case .share(let post): ShareSheet(post: post)

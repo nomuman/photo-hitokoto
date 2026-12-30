@@ -144,7 +144,7 @@ private struct DeviceCaption: View {
 private struct CaptionTranslationStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: "translate").font(.footnote)
+            Pin(.pinTranslate, size: 17)
             configuration.label.font(.seedFootnoteBold)
         }
         .foregroundStyle(Color.secondaryInk)

@@ -24,8 +24,8 @@ struct HistoryCalendar: View {
             .font(.seedFootnote).foregroundStyle(Color.softInk)
             .accessibilityIdentifier("calendar-total")
         let arrows = HStack(spacing: 0) {
-            arrow(month.previous, in: month, symbol: "chevron.backward", label: L("前の月"))
-            arrow(month.next, in: month, symbol: "chevron.forward", label: L("次の月"))
+            arrow(month.previous, in: month, symbol: .pinBack, label: L("前の月"))
+            arrow(month.next, in: month, symbol: .pinForward, label: L("次の月"))
         }
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
@@ -46,12 +46,11 @@ struct HistoryCalendar: View {
         .padding(.vertical, 6)
     }
 
-    private func arrow(_ target: Date?, in month: HistoryMonth, symbol: String, label: String) -> some View {
+    private func arrow(_ target: Date?, in month: HistoryMonth, symbol: ImageResource, label: String) -> some View {
         Button {
             selection = target == month.available?.upperBound ? nil : target
         } label: {
-            Image(systemName: symbol)
-                .font(.body.weight(.semibold))
+            Pin(symbol, size: 18, directional: true)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: LayoutScale.control, height: LayoutScale.control)
                 .contentShape(Rectangle())
@@ -159,7 +158,7 @@ private struct CalendarTile: View {
                     Image(uiImage: image).resizable().scaledToFill()
                     LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
                 } else if written {
-                    Image(systemName: "pencil").font(.caption.bold()).foregroundStyle(Color.paper)
+                    Pin(.pinPencil, size: 15)
                         .dynamicTypeSize(...DynamicTypeSize.large)
                         .offset(y: -9)
                 }

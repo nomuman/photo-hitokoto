@@ -200,7 +200,7 @@ struct Composer: View {
                         Button {
                             if draftFailed { confirmDiscard = true } else { dismiss() }
                         } label: {
-                            Image(systemName: "xmark")
+                            Image(.pinClose)
                         }
                         .accessibilityLabel(L("閉じる"))
                         .disabled(submitting)
@@ -208,7 +208,7 @@ struct Composer: View {
                 }
                 if !text.isEmpty && !saved {
                     ToolbarItem(placement: .primaryAction) {
-                        Button(L("下書きを破棄"), systemImage: "trash", role: .destructive) { confirmDiscard = true }
+                        Button(L("下書きを破棄"), image: .pinTrash, role: .destructive) { confirmDiscard = true }
                             .tint(Color.warningInk)
                             .disabled(submitting)
                     }
@@ -342,12 +342,10 @@ struct Composer: View {
 
     private func audienceLabel(withIcon: Bool) -> some View {
         HStack(spacing: 6) {
-            if withIcon { Image(systemName: publish ? "person.2" : "lock") }
+            if withIcon { Pin(publish ? .pinPeople : .pinLock, size: 18) }
             Text(publish ? L("同じお題の投稿者") : L("自分だけ"))
                 .fixedSize(horizontal: false, vertical: true)
-            Image(systemName: "chevron.down")
-                .font(withIcon ? .caption : .caption2)
-                .imageScale(withIcon ? .medium : .small)
+            Pin(.pinDown, size: withIcon ? 13 : 11)
         }
     }
 
@@ -415,7 +413,7 @@ struct VisibilitySheet: View {
                     AnswerText(value: record.text)
                         .padding(.vertical, 4)
                     if record.publication == nil && record.deliveries.isEmpty {
-                        Label(record.visibility, systemImage: "lock")
+                        Label(record.visibility, image: .pinLock)
                             .font(.seedSubheadline)
                             .foregroundStyle(Color.softInk)
                             .padding(.top, -8)
@@ -431,7 +429,7 @@ struct VisibilitySheet: View {
                     } else if let link = record.publication {
                         let needsCheck = link.state == .visible && !model.timeline.showsPublished(record)
                         let visible = link.state == .visible && !needsCheck
-                        Label(status(needsCheck ? .pending : link.state), systemImage: visible ? "person.2" : "exclamationmark.circle")
+                        Label(status(needsCheck ? .pending : link.state), image: visible ? .pinPeople : .pinAlert)
                             .font(visible ? .seedHeadline : .seedBody)
                             .lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)

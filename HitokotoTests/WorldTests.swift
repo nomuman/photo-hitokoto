@@ -37,6 +37,47 @@ final class WorldTests: XCTestCase {
     }
 
     @MainActor
+    func testBlenderIconColorsFollowTheDesignSystem() throws {
+        let colors: [String: [Color]] = [
+            "Gear": [.softInk, .ink, .paper], "Lock": [.softInk],
+            "Pencil": [.mainRule, .mainInk], "Morning": [.secondaryRule], "Evening": [.secondaryRule],
+            "Photo": [.secondaryRule], "Talk": [.secondaryInk], "Album": [.secondaryInk],
+            "PhotoIdle": [.ink], "TalkIdle": [.ink], "AlbumIdle": [.ink],
+            "Chosen": [.secondaryInk], "Smile": [.faceInk], "Clear": [.softInk],
+            "Laugh": [.faceInk, .tertiaryFill], "Medal": [.tertiaryFill, .tertiaryInk],
+            "Trash": [.warningInk], "Alert": [.warningInk], "Offline": [.softInk, .warningInk],
+            "Book": [.paper, .secondaryInk], "Copy": [.secondaryInk, .softInk], "Check": [.secondaryInk],
+            "Clock": [.softInk], "Stopwatch": [.softInk], "Help": [.secondaryInk],
+            "People": [.secondaryInk, .secondaryRule], "Group": [.secondaryInk, .secondaryRule],
+            "PhoneLock": [.softInk], "PhotoError": [.softInk], "Translate": [.secondaryInk, .softInk]
+        ]
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            for (name, expected) in colors {
+                let image = try XCTUnwrap(UIImage(named: "Pin" + name, in: .main, compatibleWith: traits))
+                let bitmap = try XCTUnwrap(image.cgImage)
+                let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+                let context = try XCTUnwrap(CGContext(data: nil, width: bitmap.width, height: bitmap.height,
+                                                      bitsPerComponent: 8, bytesPerRow: bitmap.width * 4, space: space,
+                                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.draw(bitmap, in: CGRect(x: 0, y: 0, width: bitmap.width, height: bitmap.height))
+                let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+                for color in expected {
+                    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0
+                    XCTAssertTrue(UIColor(color).resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: nil))
+                    let rgb = [r, g, b].map { Int(($0 * 255).rounded()) }
+                    let matches = stride(from: 0, to: bitmap.width * bitmap.height * 4, by: 4).filter { i in
+                        bytes[i + 3] == 255 && rgb.indices.allSatisfy { channel in
+                            abs(Int(bytes[i + channel]) - rgb[channel]) <= 1
+                        }
+                    }
+                    XCTAssertGreaterThan(matches.count, 2, "\(name) / \(style) / \(rgb)")
+                }
+            }
+        }
+    }
+
+    @MainActor
     func testLongPublishTitlesFitNarrowScreensWithLargeText() throws {
         for code in ["de", "id"] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: code, ofType: "lproj"))

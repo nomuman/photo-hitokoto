@@ -1,0 +1,330 @@
+import json
+import os
+import re
+from math import cos, radians, sin
+from pathlib import Path
+
+import bpy
+from Studio import arc, bezier, color as linear, group, oval, shape, tile
+
+output = Path(os.environ.get("ICON_OUTPUT", "Controls"))
+output.mkdir(parents=True, exist_ok=True)
+info = {"author": "xcode", "version": 1}
+(output / "Contents.json").write_text(json.dumps({"info": info}) + "\n")
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 16
+scene.cycles.max_bounces = 3
+scene.cycles.use_denoising = False
+scene.render.threads_mode = 'FIXED'
+scene.render.threads = 2
+scene.render.film_transparent = True
+scene.render.use_stamp_filename = False
+scene.render.use_stamp_date = False
+scene.render.use_stamp_render_time = False
+scene.render.image_settings.color_mode = 'RGBA'
+scene.render.resolution_percentage = 100
+scene.view_settings.view_transform = 'Standard'
+scene.render.dither_intensity = 0
+camera = bpy.data.cameras.new("Orthographic")
+camera.type = 'ORTHO'
+camera.ortho_scale = 10
+scene.camera = bpy.data.objects.new("Camera", camera)
+scene.collection.objects.link(scene.camera)
+scene.camera.location = (0, 0, 20)
+style = (Path(__file__).resolve().parents[1] / "Hitokoto/Views/Style.swift").read_text()
+palette = {}
+for token, light, dark in re.findall(r"static let (\w+) = (?:adaptive\(|Color\(hex: )0x([A-F0-9]{6})(?:, 0x([A-F0-9]{6}))?\)", style):
+    palette[token] = [light, dark or light]
+palette["restingFace"] = [palette["paper"][0], palette["softInk"][1]]
+ramps = {}
+
+
+def material(token):
+    mat = bpy.data.materials.new(token)
+    mat.use_nodes = True
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    geometry = nodes.new("ShaderNodeNewGeometry")
+    direction = nodes.new("ShaderNodeVectorMath")
+    direction.operation = 'DOT_PRODUCT'
+    direction.inputs[1].default_value = (-.42, .52, .74)
+    links.new(geometry.outputs["Normal"], direction.inputs[0])
+    ramp = nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = 'EASE'
+    for point in (.63, .82):
+        ramp.color_ramp.elements.new(point)
+    ramps[token] = ramp.color_ramp.elements
+    links.new(direction.outputs["Value"], ramp.inputs[0])
+    emission = nodes.new("ShaderNodeEmission")
+    links.new(ramp.outputs[0], emission.inputs[0])
+    links.new(emission.outputs[0], nodes["Material Output"].inputs[0])
+    return mat
+
+
+def appearance(dark):
+    for token, stops in ramps.items():
+        base = linear(palette[token][dark])
+        stops[0].color = tuple(c * .52 for c in base[:3]) + (1,)
+        stops[1].color = stops[2].color = base
+        stops[3].color = tuple(c + (1 - c) * .15 for c in base[:3]) + (1,)
+
+
+paper = material("paper")
+slate = material("softInk")
+ink = material("ink")
+face = material("faceInk")
+resting_face = material("restingFace")
+red = material("mainRule")
+lead = material("mainInk")
+warning = material("warningInk")
+blue = material("secondaryInk")
+sky = material("secondaryRule")
+sun = material("tertiaryFill")
+gold = material("tertiaryInk")
+root = group("Pin", (0, 0, 0), (0, 0, 0))
+
+
+def verify_palette(filename, dark):
+    image = bpy.data.images.load(filename)
+    image.colorspace_settings.name = "Non-Color"
+    pixels = bytes(round(c * 255) for c in image.pixels[:])
+    bpy.data.images.remove(image)
+    colors = {pixels[i:i+3] for i in range(0, len(pixels), 4) if pixels[i+3] == 255}
+    materials = {obj.active_material.name for obj in root.children_recursive if obj.active_material}
+    missing = [name for name in materials if bytes.fromhex(palette[name][dark]) not in colors]
+    if missing:
+        raise ValueError(f"{filename} is missing base colors for {missing}")
+
+
+def save(name, angle=0, points=22, template=False):
+    root.rotation_euler.z = radians(angle)
+    folder = output / f"Pin{name}.imageset"
+    folder.mkdir(exist_ok=True)
+    images = []
+    for dark in range(1 if template else 2):
+        appearance(dark)
+        for scale in [2, 3]:
+            scene.render.resolution_x = scene.render.resolution_y = points * scale
+            suffix = "-dark" if dark else ""
+            filename = f"{name}{suffix}@{scale}x.png"
+            scene.render.filepath = str((folder / filename).resolve())
+            bpy.ops.render.render(write_still=True)
+            if not template:
+                verify_palette(scene.render.filepath, dark)
+            image = {"filename": filename, "idiom": "universal", "scale": f"{scale}x"}
+            if dark:
+                image["appearances"] = [{"appearance": "luminosity", "value": "dark"}]
+            images.append(image)
+    props = {"template-rendering-intent": "template" if template else "original"}
+    catalog = {"images": images, "info": info, "properties": props}
+    (folder / "Contents.json").write_text(json.dumps(catalog, indent=2) + "\n")
+    for obj in list(root.children_recursive):
+        bpy.data.objects.remove(obj, do_unlink=True)
+
+
+def dot(x, y, r, mat=ink, z=0, depth=None):
+    oval(mat.name, (x, y, z), (r, r, depth or r), mat, root)
+
+
+def slab(x, y, w, h, mat, z=0, radius=.6, angle=0, depth=.7):
+    obj = tile(mat.name, (x, y, z), w, h, depth, radius, min(.27, radius * .75, depth * .45), mat, root)
+    obj.rotation_euler.z = radians(angle)
+
+
+def line(path, radius=.57, mat=slate, z=0, loop=False):
+    curve = bpy.data.curves.new(mat.name, type='CURVE')
+    curve.dimensions = '3D'
+    curve.bevel_depth = radius
+    curve.bevel_resolution = 5
+    spline = curve.splines.new('POLY')
+    spline.points.add(len(path)-1)
+    spline.use_cyclic_u = loop
+    for pt, (x, y) in zip(spline.points, path):
+        pt.co = (x, y, z, 1)
+    obj = bpy.data.objects.new(mat.name, curve)
+    scene.collection.objects.link(obj)
+    obj.parent = root
+    curve.materials.append(mat)
+    if not loop:
+        for x, y in (path[0], path[-1]):
+            dot(x, y, radius, mat, z)
+
+
+def ring(x, y, size, thickness=.55, mat=slate, z=0):
+    line(arc((x, y), size, 0, 360, 48)[:-1], thickness, mat, z, True)
+
+
+for selected in (False, True):
+    edge = blue if selected else ink
+    fill = sky if selected else slate
+    suffix = "" if selected else "Idle"
+    slab(0, 0, 8.1, 7.2, edge, radius=1.35)
+    slab(0, 0, 7.35, 6.45, paper, .42, 1.1)
+    slab(0, .46, 6.25, 4.5, fill, .84, .76)
+    dot(1.24, 1.5, .93, paper, 1.26, .36)
+    line([(-2.56, -.88), (-1, .69), (.41, -.8), (1.38, .02), (2.52, -.97)], .54, ink, 1.23)
+    save("Photo" + suffix, 7 if selected else 0, 28)
+
+    slab(0, .56, 8.35, 6.35, edge, radius=2)
+    shape("Tail", (0, 0, 0), [(-2.8, -4.15), (.6, -2.1), (-2.9, -1)], .68, .18, edge, root)
+    for x in [-2.25, 0, 2.25]:
+        dot(x, .56, .74, paper, .42, .44)
+    save("Talk" + suffix, -5 if selected else 0, 28)
+
+    for i, mat in enumerate([edge, fill, edge]):
+        slab(0, 1.45 - i*1.3, 7.85, 5.22, mat, i*.79, .96)
+    slab(0, -1.15, 7.05, 4.39, paper, 2.02, .71)
+    line([(-2.42, -.56), (2.42, -.56)], .49, edge, 2.4)
+    line([(-2.42, -1.92), (.53, -1.92)], .42, edge, 2.4)
+    save("Album" + suffix, 5 if selected else 0, 28)
+
+slab(0, .84, 2.9, 6.93, red, radius=.68, depth=1.5)
+slab(0, 2.72, 2.96, .86, paper, .03, .3, depth=1.56)
+shape("Point", (0, 0, 0), [(0, -4.92), (1.44, -2.19), (-1.44, -2.19)], 1.24, .22, lead, root)
+shape("Lead", (0, 0, .08), [(0, -5.02), (.74, -3.57), (-.74, -3.57)], 1.34, .18, ink, root)
+save("Pencil", -41, 34)
+for i in range(8):
+    a = radians(i*45)
+    slab(3.48*cos(a), 3.48*sin(a), 1.92, 1.58, slate, radius=.45, angle=i*45, depth=1)
+ring(0, 0, 2.53, 1.19)
+ring(0, 0, 1.79, .44, paper, .87)
+dot(0, 0, 1.4, ink, .52, .7)
+save("Gear", 9, 28)
+for i in range(8):
+    a = radians(i*45)
+    line([(r*cos(a), r*sin(a)) for r in [3.52, 4.15]], .47, blue)
+dot(0, 0, 2.84, sky, depth=1.66)
+save("Morning", 9)
+dot(0, .1, 3.3, sky, depth=1.24)
+slab(0, -1.25, 9.15, 1.27, ink, 1.35, .59)
+slab(0, -3.25, 5.93, 1.16, blue, 1.35, .55)
+save("Evening")
+for active in (False, True):
+    dot(0, 0, 4.38, sun if active else slate, depth=1.65)
+    if not active:
+        dot(0, 0, 3.63, resting_face, .64, 1.29)
+    for x in [-1.72, 1.72]:
+        if active:
+            line([(x-.86, .61), (x, 1.53), (x+.86, .61)], .45, face, 1.62)
+            dot(2.92 if x > 0 else -2.92, -.57, .6, gold, 1.18, .29)
+        else:
+            oval("Eye", (x, .84, 1.86), (.48, .64, .31), face, root)
+    mouth = [(-1.67, -.94)]
+    mouth += bezier(mouth[0], (-.8, -2.45 if active else -2), (.93, -2.45 if active else -2), (1.67, -.94))
+    line(mouth, .48, face, 1.58 if active else 1.85)
+    save("Laugh" if active else "Smile", 9 if active else 0, 30)
+
+line([(-2.11, .13), (-2.11, 1.38)] + arc((0, 1.38), 2.11, 180, 0) + [(2.11, .13)], .67)
+slab(0, -1.4, 7.5, 5.39, slate, .8, 1.2, depth=1.6)
+line([(0, -.7), (0, -2.12)], .57, paper, 1.58)
+save("Lock")
+for count in (2, 3):
+    for x in ([-2.15, 2.15] if count == 2 else [-2.26, 2.26, 0]):
+        z = 2 if x == 0 else 0
+        person = blue if x <= 0 else sky
+        slab(x, -2.14, 4.63, 3.17, person, z, 1.52, depth=1.47)
+        dot(x, 1.65, 1.78, person, z, 1.18)
+    save("People" if count == 2 else "Group")
+for x in (-1.75, 1.75):
+    slab(x, -2.68, 1.97, 3.39, gold, -.55, .36, 19 if x > 0 else -19)
+dot(0, 1.06, 3.58, sun, .4, 1.36)
+ring(0, 1.06, 2.46, .34, gold, 1.45)
+dot(0, 1.06, 1.31, sun, 1.72, .48)
+save("Medal", -8)
+for name in ("Clock", "Stopwatch"):
+    if name == "Stopwatch":
+        slab(0, 3.94, 2.28, 1.25, ink, radius=.51)
+    y = -.46 if name == "Stopwatch" else 0
+    dot(0, y, 4.02, slate, depth=.82)
+    dot(0, y, 3.15, paper, .41, .61)
+    line([(0, y+1.99), (0, y), (1.65, y-.86)], .5, ink, 1.01)
+    save(name)
+slab(0, -1, 6.32, 6.46, warning, radius=1)
+slab(0, 2.85, 8.25, 1.35, warning, radius=.6)
+slab(0, 3.72, 3.21, 1.49, warning)
+for x in [-1.13, 1.13]:
+    line([(x, .63), (x, -2.53)], .41, paper, .37)
+save("Trash", -4)
+for name, color in [("Help", blue), ("Alert", warning), ("Chosen", blue), ("Clear", slate)]:
+    dot(0, 0, 4.38, color, depth=1.05)
+    if name == "Chosen":
+        line([(-2.45, .06), (-.71, -1.62), (2.5, 1.68)], .62, paper, 1.03)
+    elif name == "Clear":
+        for d in [1, -1]:
+            line([(-1.55, d*1.55), (1.55, -d*1.55)], .62, paper, 1.03)
+    else:
+        path = [(0, 2.65), (0, -.41)]
+        if name == "Help":
+            path = arc((0, 1.21), 1.44, 170, -53) + [(0, -.44)]
+        line(path, .59, paper, 1)
+        dot(0, -2.24, .64, paper, 1.03)
+    save(name)
+ring(0, 0, 3.81, .56)
+save("Choice", template=True)
+line([(-2.73, .18), (-.86, -1.82), (3.18, 2.27)], .77, blue)
+save("Check")
+slab(-1.2, -.7, 5.6, 6.6, slate, radius=1)
+slab(1.1, .75, 5.6, 6.6, blue, .87, 1)
+for y in [1.51, .01]:
+    slab(1.08, y, 3.54, .84, paper, 1.35, .4, depth=.4)
+save("Copy", 4)
+for x in [-2.04, 2.04]:
+    slab(x, -.52, 4.5, 6.98, blue, radius=.8, angle=7 if x < 0 else -7)
+    slab(x, -.24, 3.64, 5.77, paper, .65, .62, angle=7 if x < 0 else -7)
+    slab(x, .79, 2.5, .76, slate, 1.04, .36, depth=.4)
+save("Book")
+slab(-1.4, .73, 5.85, 6.58, blue, radius=1.14)
+line([(-3.28, -.76), (-1.47, 2.61), (.12, -.76)], .46, paper, .38)
+line([(-2.57, .08), (-.55, .08)], .39, paper, .38)
+slab(1.64, -1.23, 5.45, 5.87, slate, 1, .97)
+line([(0, .14), (3.21, .14)], .41, paper, 1.43)
+line([(1.63, .71), (1.63, .03)], .41, paper, 1.43)
+for d in [1, -1]:
+    line([(1.63+d, -.41), (1.63-d*1.31, -2.81)], .38, paper, 1.43)
+save("Translate")
+for name, mark in [("PhoneLock", "Lock"), ("PhotoError", "Alert")]:
+    slab(0, 0, 5.91 if mark == "Lock" else 8.64, 9 if mark == "Lock" else 6.8, slate, radius=1.15)
+    if mark == "Lock":
+        ring(0, .78, 1.26, .44, paper, .52)
+        slab(0, -.98, 4, 2.87, paper, .99, .68)
+    else:
+        line([(0, 1.91), (0, -.29)], .52, paper, .42)
+        dot(0, -1.82, .56, paper, .48)
+    save(name, points=38)
+for r in [2.66, 4.96, 7.26]:
+    line(arc((0, -3.56), r, 56, 124), .64)
+dot(0, -3.56, .83, warning)
+save("Offline", points=38)
+for name, zoom in [("Search", None), ("ZoomIn", 1), ("ZoomOut", 0)]:
+    ring(-.84, .84, 2.96, .61)
+    line([(1.32, -1.32), (3.77, -3.77)], .78)
+    if zoom is not None:
+        line([(-2.19, .84), (.51, .84)], .39)
+        if zoom:
+            line([(-.84, -.51), (-.84, 2.19)], .39)
+    save(name, points=24, template=True)
+for d in [-1, 1]:
+    line([(-2.56, 2.56*d), (2.56, -2.56*d)], .86)
+save("Close", template=True)
+for name, angle in [("Forward", 0), ("Back", 180), ("Up", 90), ("Down", -90)]:
+    line([(-1.65, 3.28), (1.65, 0), (-1.65, -3.28)], .94)
+    save(name, angle, 16, True)
+line([(-2.65, -2.65), (2.65, 2.65)], .68)
+line([(-1.87, 2.65), (2.65, 2.65), (2.65, -1.87)], .68)
+save("External", points=18, template=True)
+line([(-3.52, .13), (-3.52, -3.55), (3.52, -3.55), (3.52, .13)], .63)
+line([(0, -.97), (0, 4)], .61)
+line([(-2.2, 1.82), (0, 4), (2.2, 1.82)], .63)
+save("Share", points=24, template=True)
+for x in [-3.36, 0, 3.36]:
+    dot(x, 0, 1.05, slate)
+save("More", points=24, template=True)
+for y in [-2.7, 0, 2.7]:
+    dot(-3.46, y, .78, slate)
+    line([(-1.23, y), (3.7, y)], .61)
+save("List", points=20, template=True)
+line(arc((0, 0), 3.38, 0, -319, 48), .65)
+line([(-.17, 2.17), (2.79, 2.17), (2.79, 4.2)], .61)
+save("Retry", template=True)

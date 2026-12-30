@@ -52,18 +52,25 @@ struct HistoryView: View {
                     .pickerStyle(.segmented)
                     .tint(Color.secondaryInk)
                     PageMenu(hasUnread: !unread.isEmpty) {
+                        Button(L("今週のお題を選ぶ"), image: .pinPhoto) { model.page = .weekly }
+                            .accessibilityIdentifier("weekly")
+                        if CaptionExample.topic.release <= model.current {
+                            Button(L("柴犬のお題で練習"), image: .pinTalk) { model.receive(.prompt(CaptionExample.topic)) }
+                                .accessibilityIdentifier("practice")
+                        }
                         if let topic = model.journal.weeklyTopic, topic.release <= model.current {
-                            Button(L("選んだお題") + " · " + topic.title, systemImage: "photo.stack") { model.showWorld(topic) }
+                            Button(L("選んだお題") + " · " + topic.title, image: .pinPhoto) { model.showWorld(topic) }
                                 .accessibilityIdentifier("selected-prompt")
                         }
+                        if !model.journal.published.isEmpty || model.journal.fastest != nil { Divider() }
                         if !model.journal.published.isEmpty {
-                            Button(L("届いた笑い"), systemImage: "face.smiling") { model.showShelf(.responses) }
+                            Button(L("届いた笑い"), image: .pinLaugh) { model.showShelf(.responses) }
                                 .accessibilityIdentifier("received")
-                            Button(L("代表作を選ぶ"), systemImage: "rectangle.stack") { model.page = .showcase }
+                            Button(L("代表作を選ぶ"), image: .pinAlbum) { model.page = .showcase }
                                 .accessibilityIdentifier("showcase")
                         }
                         if let record = model.journal.fastest {
-                            Button(L("自己最短") + " · " + record.seconds.thinkingTime, systemImage: "stopwatch") {
+                            Button(L("自己最短") + " · " + record.seconds.thinkingTime, image: .pinStopwatch) {
                                 path.append(HistoryEntry(topic: record.topic, recordID: record.id))
                             }
                             .accessibilityIdentifier("fastest")
@@ -108,7 +115,7 @@ struct HistoryView: View {
         let unread = model.unreadLaughs
         if (Topic.latest(at: model.current)?.number ?? 0) > 6 || !search.isEmpty {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
+                Pin(.pinSearch)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(Color.softInk)
                     .frame(minWidth: 20)
@@ -118,7 +125,7 @@ struct HistoryView: View {
                     .frame(minHeight: LayoutScale.control)
                 if !search.isEmpty {
                     Button { search = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
+                        Image(.pinClear)
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .frame(width: LayoutScale.control, height: LayoutScale.control)
                     }
@@ -162,19 +169,11 @@ struct HistoryView: View {
         let hasQuery = !search.clean.isEmpty
         let message = mode == .saved ? L("まだありません") : Problem.future.localizedDescription
         return VStack(spacing: 16) {
-            Image(systemName: hasQuery ? "magnifyingglass" : "rectangle.stack")
-                .font(.largeTitle)
+            Pin(hasQuery ? .pinSearch : .pinAlbum, size: 38)
                 .foregroundStyle(Color.softInk)
                 .accessibilityHidden(true)
             Text(hasQuery ? L("見つかりませんでした") : message)
                 .font(.seedHeadline)
-            if hasQuery {
-                Button(L("検索を消す")) { search = "" }
-                    .buttonStyle(ActionStyle(level: .secondary))
-            } else if mode == .saved {
-                Button(L("すべてのお題")) { mode = .all }
-                    .buttonStyle(ActionStyle(level: .secondary))
-            }
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -235,9 +234,7 @@ private struct HistoryRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !type.isAccessibilitySize {
-                Image(systemName: "chevron.forward")
-                    .font(.caption.weight(.medium)).foregroundStyle(Color.softInk)
-                    .accessibilityHidden(true)
+                Pin(.pinForward, size: 14, directional: true).foregroundStyle(Color.softInk)
             }
         }
         .padding(.vertical, 12)
@@ -262,7 +259,7 @@ private struct HistoryRow: View {
         if let record {
             HStack(spacing: 6) {
                 Label(model.timeline.visibilityLabel(for: record),
-                      systemImage: record.publication == nil && record.deliveries.isEmpty ? "lock" : "person.2")
+                      image: record.publication == nil && record.deliveries.isEmpty ? .pinLock : .pinPeople)
                     .font(.seedFootnote)
                     .foregroundStyle(model.timeline.showsPublished(record) ? Color.secondaryInk : Color.softInk)
                 if hasUnread {
@@ -275,7 +272,7 @@ private struct HistoryRow: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         } else if hasDraft {
-            Label(L("下書き"), systemImage: "pencil")
+            Label { Text(L("下書き")) } icon: { Pin(.pinPencil, size: 18) }
                 .font(.seedFootnoteBold).foregroundStyle(Color.mainInk)
         }
     }

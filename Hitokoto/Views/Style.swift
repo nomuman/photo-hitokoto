@@ -246,45 +246,84 @@ struct AnswerText: View {
     }
 }
 
-struct LaughFace: View {
-    let active: Bool
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 24
+extension SensoryFeedback {
+    static let captionImpact = SensoryFeedback.impact(weight: .light, intensity: 0.35)
+}
+
+private extension EnvironmentValues {
+    @Entry var pressingPin = false
+}
+
+struct PinPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .environment(\.pressingPin, configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.76 : 1)
+    }
+}
+
+struct Pin: View {
+    let image: ImageResource
+    let size: CGFloat
+    let directional: Bool
+    let turn: Double
+    @Environment(\.pressingPin) private var pressed
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @ScaledMetric private var scale: CGFloat = 1
+
+    init(_ image: ImageResource, size: CGFloat = 20, directional: Bool = false, turn: Double = 0) {
+        self.image = image
+        self.size = size
+        self.directional = directional
+        self.turn = turn
+    }
 
     var body: some View {
-        ZStack {
-            Circle().fill(active ? Color.tertiaryFill : .clear)
-            Circle().strokeBorder(active ? Color.tertiaryInk : Color.softInk, lineWidth: size / 16)
-            Path { path in
-                for x: CGFloat in [0.23, 0.57] {
-                    path.move(to: CGPoint(x: size * x, y: size * 0.46))
-                    path.addLine(to: CGPoint(x: size * (x + 0.10), y: size * 0.35))
-                    path.addLine(to: CGPoint(x: size * (x + 0.20), y: size * 0.46))
-                }
-                path.move(to: CGPoint(x: size * 0.33, y: size * 0.63))
-                path.addQuadCurve(to: CGPoint(x: size * 0.67, y: size * 0.63),
-                                  control: CGPoint(x: size * 0.5, y: size * 0.81))
+        let edge = size * min(scale, 1.28)
+        Image(image)
+            .resizable()
+            .flipsForRightToLeftLayoutDirection(directional)
+            .frame(width: edge, height: edge)
+            .rotationEffect(.degrees(pressed && !reduce ? turn : 0))
+            .scaleEffect(pressed && !reduce ? 0.94 : 1)
+            .animation(reduce ? nil : .easeOut(duration: pressed ? 0.09 : 0.18), value: pressed)
+            .accessibilityHidden(true)
+    }
+}
+
+struct LaughFace: View {
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @ScaledMetric private var size: CGFloat = 29
+
+    var body: some View {
+        let edge = min(size, LayoutScale.control)
+        let animate = active && !reduce
+        Image(active ? .pinLaugh : .pinSmile)
+            .resizable()
+            .frame(width: edge, height: edge)
+            .keyframeAnimator(initialValue: 0.0, trigger: animate) { face, amount in
+                let lift = animate ? amount : 0
+                face.scaleEffect(x: 1 + 0.06 * lift, y: 1 - 0.08 * lift)
+                    .rotationEffect(.degrees(-5 * lift))
+                    .offset(y: -1.5 * lift)
+            } keyframes: { _ in
+                CubicKeyframe(1, duration: 0.10)
+                CubicKeyframe(-0.22, duration: 0.10)
+                CubicKeyframe(0, duration: 0.11)
             }
-            .stroke(active ? Color.faceInk : Color.softInk,
-                    style: StrokeStyle(lineWidth: size / 12, lineCap: .round, lineJoin: .round))
-        }
-        .frame(width: size, height: size)
-        .rotationEffect(.degrees(active ? -9 : 0))
     }
 }
 
 struct PageMenu<Actions: View>: View {
-    @Environment(Notebook.self) private var model
     var hasUnread = false
     @ViewBuilder let actions: () -> Actions
 
     var body: some View {
         Menu {
             actions()
-            Button(L("設定"), systemImage: "gearshape") { model.page = .settings }
-                .accessibilityIdentifier("settings")
         } label: {
-            Image(systemName: "ellipsis.circle")
-                .font(.system(size: 23, weight: .regular))
+            Pin(.pinMore, size: 23)
                 .overlay(alignment: .topTrailing) {
                     if hasUnread {
                         Circle().fill(Color.tertiaryFill)
@@ -309,29 +348,13 @@ struct SettingsButton: View {
 
     var body: some View {
         Button { model.page = .settings } label: {
-            Image(systemName: "gearshape")
-                .font(.system(size: 20))
+            Pin(.pinGear, size: 26, turn: 15)
                 .frame(width: LayoutScale.control, height: LayoutScale.control).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PinPressStyle())
         .accessibilityLabel(L("設定"))
         .accessibilityIdentifier("settings")
         .padding(.trailing, -LayoutScale.edgeControlInset)
-    }
-}
-
-struct PageTitle: View {
-    let title: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(verbatim: title)
-                .font(.seedTitle2)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            SettingsButton()
-        }
     }
 }
 
@@ -357,12 +380,11 @@ struct TopicImage: View {
                         if failed == topic.id {
                             ViewThatFits {
                                 VStack(spacing: 8) {
-                                    Image(systemName: "photo.badge.exclamationmark")
-                                        .font(.title).foregroundStyle(Color.softInk)
+                                    Pin(.pinPhotoError, size: 32)
                                     Text(L("写真を読み込めません")).font(.seedBody).foregroundStyle(Color.ink)
-                                    Label(L("読み直す"), systemImage: "arrow.clockwise").font(.seedSubheadlineBold)
+                                    Label(L("読み直す"), image: .pinRetry).font(.seedSubheadlineBold)
                                 }.fixedSize()
-                                Image(systemName: "arrow.clockwise")
+                                Image(.pinRetry)
                             }
                             .foregroundStyle(Color.secondaryInk)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -399,11 +421,28 @@ struct TopicImage: View {
 struct DateLine: View {
     let topic: Topic
     let now: Date
+    var allowsReturn = false
     let select: (Topic) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Namespace private var underline
 
     var body: some View {
+        HStack(spacing: 4) {
+            if allowsReturn, let latest = Topic.latest(at: now), latest.day != topic.day {
+                Button { select(latest) } label: {
+                    Pin(.pinBack, size: 20, directional: true)
+                        .frame(width: LayoutScale.control, height: LayoutScale.control)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(L("最新のお題に戻る"))
+                .accessibilityIdentifier("latest")
+                .padding(.leading, -LayoutScale.edgeControlInset)
+            }
+            dateAndTimes
+        }
+    }
+
+    private var dateAndTimes: some View {
         ViewThatFits(in: .horizontal) {
             HStack {
                 date.fixedSize()
@@ -445,11 +484,16 @@ struct DateLine: View {
                 } label: {
                     HStack(spacing: DateText.japaneseClock ? 6 : 4) {
                         if !ready {
-                            Image(systemName: "lock")
-                                .font(DateText.japaneseClock ? .footnote : .caption)
+                            Pin(.pinLock, size: 16)
                         } else if DateText.japaneseClock && !compact {
-                            Image(systemName: slot == .morning ? "sun.max" : "sun.horizon")
-                                .font(.subheadline)
+                            let animate = chosen && !reduce
+                            Pin(slot == .morning ? .pinMorning : .pinEvening, size: 19)
+                                .keyframeAnimator(initialValue: 0.0, trigger: animate) { sun, lift in
+                                    sun.offset(y: animate ? -2 * lift : 0)
+                                } keyframes: { _ in
+                                    CubicKeyframe(1, duration: 0.10)
+                                    CubicKeyframe(0, duration: 0.16)
+                                }
                         }
                         let label = other.choice
                         Text(verbatim: compact ? label.split(whereSeparator: \.isWhitespace).joined(separator: "\n") : label)
@@ -511,7 +555,7 @@ struct CloseButton: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button { dismiss() } label: {
-                Image(systemName: "xmark")
+                Image(.pinClose)
             }
             .accessibilityLabel(L("閉じる"))
             .disabled(disabled)
@@ -547,10 +591,7 @@ struct RetryView: View {
     var body: some View {
         VStack(spacing: 12) {
             if message == Problem.connection.localizedDescription {
-                Image(systemName: "wifi.exclamationmark")
-                    .font(.largeTitle)
-                    .foregroundStyle(Color.softInk)
-                    .accessibilityHidden(true)
+                Pin(.pinOffline, size: 40)
             }
             Text(verbatim: message)
                 .font(.seedBody)
@@ -560,7 +601,7 @@ struct RetryView: View {
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("error")
             Button(action: retry) {
-                Label(L("もう一度読む"), systemImage: "arrow.clockwise")
+                Label(L("もう一度読む"), image: .pinRetry)
             }
             .buttonStyle(ActionStyle(level: .secondary))
             .accessibilityIdentifier(identifier)

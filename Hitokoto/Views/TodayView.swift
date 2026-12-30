@@ -19,24 +19,11 @@ struct TodayView: View {
         return VStack(alignment: .leading, spacing: gap) {
             HStack(spacing: 12) {
                 if available {
-                    DateLine(topic: model.topic, now: model.current) { model.topic = $0 }
+                    DateLine(topic: model.topic, now: model.current, allowsReturn: true) { model.topic = $0 }
                 } else {
                     Spacer()
                 }
-                PageMenu {
-                    if available {
-                        if let latest = Topic.latest(at: model.current), latest.day != model.topic.day {
-                            Button(L("最新のお題に戻る"), systemImage: "arrow.uturn.backward") { model.topic = latest }
-                        }
-                        Button(L("今週のお題を選ぶ"), systemImage: "photo.stack") { model.page = .weekly }
-                            .accessibilityIdentifier("weekly")
-                        if model.topic != CaptionExample.topic, CaptionExample.topic.release <= model.current {
-                            Button(L("柴犬のお題で練習"), systemImage: "text.bubble") { model.receive(.prompt(CaptionExample.topic)) }
-                                .accessibilityIdentifier("practice-today")
-                        }
-                        SharePrompt(topic: model.topic)
-                    }
-                }
+                SettingsButton()
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
             if available {
@@ -45,7 +32,7 @@ struct TodayView: View {
                     .transition(reduce ? .identity : .opacity)
             } else {
                 VStack(spacing: 16) {
-                    Image(systemName: "clock").font(.largeTitle).foregroundStyle(Color.softInk)
+                    Pin(.pinClock, size: 38)
                     Text(Problem.future.localizedDescription).font(.seedHeadline)
                     if let latest = Topic.latest(at: model.current) {
                         Button(L("最新のお題に戻る")) { model.topic = latest }
@@ -103,9 +90,7 @@ struct PlayView: View {
                         }
                         HStack(spacing: 8) {
                             if !type.isAccessibilitySize {
-                                Image(systemName: "pencil").font(.title2.weight(.medium))
-                                    .foregroundStyle(Color.mainInk)
-                                    .accessibilityHidden(true)
+                                Pin(.pinPencil, size: 31, turn: -9)
                             }
                             Text(verbatim: writeLabel)
                                 .font(hasDraft ? .seedSubheadlineBold : .seedTitle2)
@@ -115,7 +100,7 @@ struct PlayView: View {
                     .multilineTextAlignment(.center)
                     .captionSpace(verticalInset: compact && type >= .accessibility4 ? 8 : 16)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PinPressStyle())
                 .accessibilityLabel(Text(verbatim: writeLabel))
                 .accessibilityValue(Text(verbatim: hasDraft ? (draft ?? "") : ""))
                 .accessibilityIdentifier("write")
@@ -159,7 +144,7 @@ struct PlayView: View {
                 Button { readingExamples.toggle() } label: {
                     HStack {
                         Text(L("作例を読む"))
-                        Image(systemName: readingExamples ? "chevron.up" : "chevron.down").font(.caption.bold())
+                        Pin(readingExamples ? .pinUp : .pinDown, size: 14)
                     }
                     .font(.seedSubheadline)
                     .frame(maxWidth: .infinity, minHeight: LayoutScale.control)
@@ -227,14 +212,14 @@ struct PlayView: View {
                     selectedID = item.id
                 } label: {
                     if item.id == record.id {
-                        Label(item.text, systemImage: "checkmark")
+                        Label { Text(verbatim: item.text) } icon: { Image(.pinCheck) }
                     } else {
                         Text(verbatim: item.text)
                     }
                 }
             }
         } label: {
-            Label(L("%ld件", answers.count), systemImage: "list.bullet")
+            Label(L("%ld件", answers.count), image: .pinList)
                 .font(.seedSubheadlineBold)
                 .foregroundStyle(Color.secondaryInk)
                 .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
@@ -246,7 +231,7 @@ struct PlayView: View {
         Button { model.showWorld(topic) } label: {
             HStack(spacing: 6) {
                 Text(L("このお題の投稿を見る"))
-                Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                Pin(.pinForward, size: 14, directional: true)
             }
             .frame(minHeight: LayoutScale.control)
             .contentShape(Rectangle())
@@ -258,7 +243,7 @@ struct PlayView: View {
     private var writeAgain: some View {
         Button { model.compose(topic) } label: {
             HStack(spacing: 4) {
-                Image(systemName: "pencil").font(.body.weight(.medium))
+                Pin(.pinPencil, size: 22, turn: -9)
                 Text(hasDraft ? L("下書きのつづき") : L("もうひとこと書く"))
                     .font(.seedSubheadlineBold)
                     .multilineTextAlignment(.leading)
@@ -269,12 +254,13 @@ struct PlayView: View {
             .contentShape(Rectangle())
         }
         .disabled(model.working)
+        .buttonStyle(PinPressStyle())
         .accessibilityIdentifier("write-again")
     }
 
     private func share(_ record: Record) -> some View {
         Button { model.share(record) } label: {
-            Label(L("ひとこと付きで共有"), systemImage: "square.and.arrow.up")
+            Label(L("ひとこと付きで共有"), image: .pinShare)
                 .labelStyle(.iconOnly)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .foregroundStyle(Color.softInk)
@@ -288,11 +274,11 @@ struct PlayView: View {
         Button { model.page = .visibility(record.id) } label: {
             HStack(spacing: 6) {
                 if type < .accessibility4 {
-                    Image(systemName: record.publication == nil && record.deliveries.isEmpty ? "lock" : "person.2")
+                    Pin(record.publication == nil && record.deliveries.isEmpty ? .pinLock : .pinPeople, size: 18)
                 }
                 Text(verbatim: model.timeline.visibilityLabel(for: record))
                     .fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "chevron.down").font(.caption).dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                Pin(.pinDown, size: 13).dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             .font(.seedSubheadline)
             .foregroundStyle(model.timeline.showsPublished(record) ? Color.secondaryInk : Color.ink)
@@ -311,15 +297,13 @@ struct PlayView: View {
                 UIPasteboard.general.string = SocialPost.body(for: record)
                 copied = true
             } label: {
-                Label(L("共有文をコピー"), systemImage: "doc.on.doc")
+                Label(L("共有文をコピー"), image: .pinCopy)
             }
-            SharePrompt(topic: record.topic)
             Button(role: .destructive) { deleting = record } label: {
-                Label(L("ひとことを削除"), systemImage: "trash")
+                Label(L("ひとことを削除"), image: .pinTrash)
             }.accessibilityIdentifier("delete-record")
         } label: {
-            Image(systemName: copied ? "checkmark" : "ellipsis")
-                .font(.system(size: 18, weight: .medium))
+            Pin(copied ? .pinCheck : .pinMore, size: 21)
                 .foregroundStyle(Color.softInk)
                 .frame(width: LayoutScale.control, height: LayoutScale.control).contentShape(Rectangle())
         }
@@ -338,9 +322,11 @@ struct PlayView: View {
 }
 
 struct BigPhoto: View {
+    @Environment(Notebook.self) private var model
     @Environment(\.dismiss) private var dismiss
     let topic: Topic
     @State private var zoomed = false
+    @State private var sharing: SocialPost?
     var body: some View {
         GeometryReader { frame in
             ZStack(alignment: .topTrailing) {
@@ -352,13 +338,24 @@ struct BigPhoto: View {
                         .onTapGesture(count: 2) { zoomed.toggle() }
                 }.defaultScrollAnchor(.center).scrollDisabled(!zoomed)
                 HStack {
-                    Button { zoomed.toggle() } label: { Image(systemName: zoomed ? "minus.magnifyingglass" : "plus.magnifyingglass") }
+                    if topic.release <= Date() {
+                        Button {
+                            model.prepareShare(present: { sharing = $0 }) { try await SocialPost(prompt: topic) }
+                        } label: {
+                            Image(.pinShare)
+                        }
+                        .disabled(model.working)
+                        .accessibilityLabel(L("お題だけを送る"))
+                        .accessibilityIdentifier("share-prompt")
+                    }
+                    Button { zoomed.toggle() } label: { Image(zoomed ? .pinZoomOut : .pinZoomIn) }
                         .accessibilityLabel(zoomed ? L("縮小") : L("拡大"))
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                    Button { dismiss() } label: { Image(.pinClose) }
                         .accessibilityLabel(L("閉じる"))
                 }.buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large).tint(.white).padding()
             }
         }
         .preferredColorScheme(.dark)
+        .sheet(item: $sharing) { ShareSheet(post: $0) }
     }
 }

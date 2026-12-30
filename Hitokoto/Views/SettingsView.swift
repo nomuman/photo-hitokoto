@@ -40,7 +40,7 @@ struct SettingsView: View {
                         )) {
                             HStack(spacing: 12) {
                                 if DateText.japaneseClock {
-                                    Image(systemName: slot == .morning ? "sun.max" : "sun.horizon")
+                                    Image(slot == .morning ? .pinMorning : .pinEvening)
                                         .foregroundStyle(Color.softInk)
                                         .frame(minWidth: 24)
                                         .accessibilityHidden(true)
@@ -74,15 +74,14 @@ struct SettingsView: View {
                     }
                     NavigationLink(L("遊び方と公開範囲")) { AboutView(version: version) }
                     Link(destination: PhotoClient.supportURL) {
-                        Label(L("投稿のルールとお問い合わせ"), systemImage: "questionmark.circle")
+                        Label(L("投稿のルールとお問い合わせ"), image: .pinHelp)
                     }
                     .accessibilityIdentifier("support-link")
                     Link(destination: PhotoClient.privacyURL) {
                         HStack {
                             Text(L("プライバシー"))
                             Spacer()
-                            Image(systemName: "arrow.up.right").font(.footnote.bold())
-                                .accessibilityHidden(true)
+                            Pin(.pinExternal, size: 16)
                         }
                     }
                 }
@@ -97,14 +96,14 @@ struct SettingsView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             } icon: {
-                                Image(systemName: "photo.on.rectangle")
+                                Pin(.pinPhoto, size: 22)
                             }
                                 .foregroundStyle(Color.ink)
                         }
                         .disabled(model.working || clearedPhotos || (!selections.isEmpty && reminders.busy))
                         .accessibilityIdentifier("clear-photos")
                         if clearedPhotos {
-                            Label(L("お題写真を削除しました。"), systemImage: "checkmark")
+                            Label(L("お題写真を削除しました。"), image: .pinCheck)
                                 .font(.seedFootnote).foregroundStyle(Color.softInk)
                                 .accessibilityIdentifier("photos-cleared")
                         }
@@ -154,13 +153,13 @@ struct SettingsView: View {
     }
 
     private func eraseButton(_ mode: Notebook.Erasure) -> some View {
-        let symbol = switch mode {
-        case .world: "person.2"
-        case .legacy: "person.3"
-        case .all: "trash"
+        let symbol: ImageResource = switch mode {
+        case .world: .pinPeople
+        case .legacy: .pinGroup
+        case .all: .pinTrash
         }
         return Button(role: .destructive) { erasure = mode } label: {
-            Label(mode.title, systemImage: symbol)
+            Label(mode.title, image: symbol)
                 .foregroundStyle(Color.warningInk)
                 .font(mode == .all ? .seedHeadline : .seedBody)
                 .fixedSize(horizontal: false, vertical: true)
@@ -275,10 +274,10 @@ private struct AboutView: View {
                     SampleViewContent()
                 } label: {
                     HStack {
-                        Image(systemName: "translate")
+                        Pin(.pinTranslate)
                         Text(L("翻訳の例"))
                         Spacer()
-                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                        Pin(.pinForward, size: 14, directional: true)
                     }
                     .frame(minHeight: LayoutScale.control)
                     .contentShape(Rectangle())

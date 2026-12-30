@@ -9,7 +9,7 @@ struct SharePrompt: View {
         Button {
             model.prepareShare(present: present) { try await SocialPost(prompt: topic) }
         } label: {
-            Label(L("お題だけを送る"), systemImage: "square.and.arrow.up")
+            Label(L("お題だけを送る"), image: .pinShare)
                 .font(.seedSubheadline)
                 .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
                 .contentShape(Rectangle())
@@ -212,8 +212,7 @@ struct ShowcaseView: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .font(.title2)
+                    Pin(selected ? .pinChosen : .pinChoice, size: 24)
                         .foregroundStyle(selected ? Color.secondaryInk : Color.softInk)
                         .accessibilityHidden(true)
                 }
@@ -325,12 +324,12 @@ struct WeeklyView: View {
                 if !ballot.voting || ballot.selected != nil {
                     HStack(spacing: 6) {
                         if choice.mine {
-                            Image(systemName: "checkmark.circle.fill")
+                            Image(.pinChosen)
                                 .foregroundStyle(Color.secondaryInk)
                                 .accessibilityLabel(L("選んだお題"))
                         }
                         if ballot.leaders.contains(choice) {
-                            Image(systemName: "rosette").accessibilityLabel(L("最多票"))
+                            Image(.pinMedal).accessibilityLabel(L("最多票"))
                         }
                         Text(L("%ld票", choice.count)).monospacedDigit()
                     }
@@ -378,7 +377,7 @@ struct WeeklyView: View {
                         .accessibilityLabel(L("お題だけを送る"))
                 }
             } else {
-                Label(topic.time, systemImage: "clock")
+                Label(topic.time, image: .pinClock)
                     .font(.seedFootnote)
                     .foregroundStyle(Color.softInk)
                     .accessibilityIdentifier("waiting-" + topic.id)
