@@ -162,24 +162,6 @@ struct SelectionRule: View {
     }
 }
 
-private struct CaptionCorners: Shape {
-    func path(in rect: CGRect) -> Path {
-        let reach = min(16, rect.height / 3)
-        return Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.minY + reach))
-            path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + 4))
-            path.addQuadCurve(to: CGPoint(x: rect.minX + 4, y: rect.minY),
-                              control: CGPoint(x: rect.minX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.minX + reach, y: rect.minY))
-            path.move(to: CGPoint(x: rect.maxX - reach, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.maxX - 4, y: rect.maxY))
-            path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY - 4),
-                              control: CGPoint(x: rect.maxX, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - reach))
-        }
-    }
-}
-
 struct NotebookTextField: View {
     let label: String
     let identifier: String
@@ -229,33 +211,11 @@ struct NotebookTextField: View {
     }
 }
 
-extension View {
-    func captionSpace(verticalInset: CGFloat) -> some View {
-        padding(.vertical, verticalInset)
-            .padding(.horizontal, LayoutScale.fieldInset)
-            .frame(maxWidth: .infinity, minHeight: 72)
-            .overlay {
-                CaptionCorners()
-                    .stroke(Color.mainRule, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .flipsForRightToLeftLayoutDirection(true)
-                    .padding(1.5)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-            }
-            .contentShape(Rectangle())
-    }
-}
-
 struct AnswerText: View {
     let value: String
-    var large = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            if large {
-                Text(verbatim: value)
-                    .font(.seedTitle)
-            }
             Text(verbatim: value)
                 .font(.seedTitle2)
             Text(verbatim: value)

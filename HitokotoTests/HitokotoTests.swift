@@ -4,6 +4,24 @@ import UserNotifications
 @testable import Hitokoto
 
 final class TopicTests: XCTestCase {
+    func testWhiteboardFontAndLocalizedCaptions() throws {
+        let marker = try XCTUnwrap(UIFont(name: BoardMarker.name, size: 32))
+        XCTAssertEqual(marker.fontName, BoardMarker.name)
+        XCTAssertNotNil(UIImage(named: "Whiteboard"))
+        let root = try XCTUnwrap(Bundle.main.resourceURL)
+        for language in Bundle.main.localizations where language != "Base" {
+            let url = root.appending(path: "\(language).lproj/Localizable.strings")
+            let labels = try PropertyListDecoder().decode([String: String].self, from: Data(contentsOf: url))
+            let label = try XCTUnwrap(labels["ひとことを書く"])
+            let useMarker = !["ar", "ko", "th", "vi", "zh-Hans", "zh-Hant"].contains(language)
+            XCTAssertEqual(BoardMarker.supports(label, language: language), useMarker, language)
+        }
+        XCTAssertTrue(BoardMarker.supports("今「閉」連打\nしたよね？", language: "ja"))
+        XCTAssertFalse(BoardMarker.supports("こんにちは🦙", language: "ja"))
+        XCTAssertFalse(BoardMarker.supports("Hello مرحبا", language: "en"))
+        XCTAssertFalse(BoardMarker.supports("有", language: "zh-Hant"))
+    }
+
     func testPromptLayoutAdaptsToWindowAndTextSize() {
         for width in [320, 390, 600, 659] {
             XCTAssertNil(PromptLayout(width: CGFloat(width), type: .large).pictureWidth)

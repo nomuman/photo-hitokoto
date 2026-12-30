@@ -18,6 +18,8 @@
 		4689F2259659BEF5D7324DFF /* SocialPost.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F7B45BB84BC568F52112B1 /* SocialPost.swift */; };
 		493312D6899E35A9E2B24907 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F36B14A839CDF1DAF40C14F /* TodayView.swift */; };
 		4DC608F274FF7DB267207D3E /* LINESeedJP_A_TTF_Rg.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7549AE86D1FEE77C2DF984B0 /* LINESeedJP_A_TTF_Rg.ttf */; };
+		4696CBBE0D32646D001C7DF7 /* TanukiMagic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 922106269B5B13CD51D956AB /* TanukiMagic.ttf */; };
+		EFDBA4B168CBEA1575EB98A0 /* TanukiMagic.txt in Resources */ = {isa = PBXBuildFile; fileRef = B04F637E94D78CB0BC32F42C /* TanukiMagic.txt */; };
 		62E2A5FE4A568D20AD21EF17 /* WorldView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2E75EFB393AC5B372551A28 /* WorldView.swift */; };
 		67D857E53E92F7D578195FA9 /* HitokotoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1337105B5DC99C2DEEDD228 /* HitokotoTests.swift */; };
 		707F4AB96094AB733C7DDC27 /* AppFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B89745990770A70D5A81FB /* AppFont.swift */; };
@@ -99,6 +101,8 @@
 		6474600405A0206F57855D6D /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pt; path = pt.lproj/Localizable.strings; sourceTree = "<group>"; };
 		6DA46100246AD8AB3BD9FEAE /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		7549AE86D1FEE77C2DF984B0 /* LINESeedJP_A_TTF_Rg.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = LINESeedJP_A_TTF_Rg.ttf; sourceTree = "<group>"; };
+		922106269B5B13CD51D956AB /* TanukiMagic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = TanukiMagic.ttf; sourceTree = "<group>"; };
+		B04F637E94D78CB0BC32F42C /* TanukiMagic.txt */ = {isa = PBXFileReference; lastKnownFileType = file; path = TanukiMagic.txt; sourceTree = "<group>"; };
 		75AD204227EF5A8BDDC1B117 /* HitokotoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HitokotoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7621AFF4E69AC93D508278DE /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		824111B20E749EAB21308C9E /* ParticipationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParticipationTests.swift; sourceTree = "<group>"; };
@@ -265,6 +269,8 @@
 			children = (
 				5502D49D86A86AC4F500F7FC /* LINESeedJP_A_TTF_Bd.ttf */,
 				7549AE86D1FEE77C2DF984B0 /* LINESeedJP_A_TTF_Rg.ttf */,
+				922106269B5B13CD51D956AB /* TanukiMagic.ttf */,
+				B04F637E94D78CB0BC32F42C /* TanukiMagic.txt */,
 				E9A7E57C0F1FBC50C2CBD601 /* OFL.txt */,
 			);
 			path = Fonts;
@@ -400,6 +406,8 @@
 				E897B9BE0DB5768EC55FF943 /* InfoPlist.strings in Resources */,
 				71143281172E2032207D39A9 /* LINESeedJP_A_TTF_Bd.ttf in Resources */,
 				4DC608F274FF7DB267207D3E /* LINESeedJP_A_TTF_Rg.ttf in Resources */,
+				4696CBBE0D32646D001C7DF7 /* TanukiMagic.ttf in Resources */,
+				EFDBA4B168CBEA1575EB98A0 /* TanukiMagic.txt in Resources */,
 				791493A3740E67868395BA31 /* Localizable.strings in Resources */,
 				87640C2AE2785D37A06BCB5D /* OFL.txt in Resources */,
 				D3ED61A55FB516E1C5551D9F /* PrivacyInfo.xcprivacy in Resources */,

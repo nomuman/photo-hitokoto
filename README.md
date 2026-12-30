@@ -80,4 +80,6 @@
 
 コードは MIT ライセンスです。
 
+お題画面のホワイトボードには、たぬき侍さんの[たぬき油性マジック](https://tanukifont.com/tanuki-permanent-marker/)を使用しています。[利用条件](Hitokoto/Resources/Fonts/TanukiMagic.txt)と[書体の切り替え](docs/design-system.md#ホワイトボード)を参照してください。
+
 アプリの画面と共有画像には [LINE Seed JP](https://seed.line.me/index_jp.html)（Regular・Bold、Copyright 2020-2022 LY Corporation）を使用しています。フォントには [SIL Open Font License 1.1](Hitokoto/Resources/Fonts/OFL.txt) が適用されます。

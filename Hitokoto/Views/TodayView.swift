@@ -116,35 +116,20 @@ struct PlayView: View {
     private func responses(_ record: Record?, answers: [Record]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let record {
-                AnswerText(value: record.text, large: true)
+                Whiteboard(text: record.text, compact: compact)
                     .accessibilityIdentifier("answer")
-                    .padding(.vertical, compact || type.isAccessibilitySize ? 16 : 24)
+                    .padding(.top, layout.paired ? 0 : 12)
+                    .padding(.bottom, 8)
             } else {
                 Button { model.compose(topic) } label: {
-                    VStack(spacing: 8) {
-                        if let draft, hasDraft {
-                            Text(verbatim: draft)
-                                .font(.seedTitle3)
-                                .lineLimit(type.isAccessibilitySize ? nil : 3)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        HStack(spacing: 8) {
-                            if !type.isAccessibilitySize {
-                                PencilPin(size: 31)
-                            }
-                            Text(verbatim: writeLabel)
-                                .font(hasDraft ? .seedSubheadlineBold : .seedTitle2)
-                                .foregroundStyle(hasDraft ? Color.mainInk : Color.ink)
-                        }
-                    }
-                    .multilineTextAlignment(.center)
-                    .captionSpace(verticalInset: compact && type >= .accessibility4 ? 8 : 16)
+                    Whiteboard(text: hasDraft ? draft ?? "" : writeLabel,
+                               resume: hasDraft ? writeLabel : nil, compact: compact)
                 }
                 .buttonStyle(PinPressStyle())
                 .accessibilityLabel(Text(verbatim: writeLabel))
                 .accessibilityValue(Text(verbatim: hasDraft ? (draft ?? "") : ""))
                 .accessibilityIdentifier("write")
-                .padding(.top, layout.paired ? 0 : (compact ? 20 : 32))
+                .padding(.top, layout.paired ? 0 : (compact ? 12 : 32))
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { writeHeight = $0 }
             }
             if let record {
@@ -369,5 +354,68 @@ struct BigPhoto: View {
         }
         .preferredColorScheme(.dark)
         .sheet(item: $sharing) { ShareSheet(post: $0) }
+    }
+}
+
+enum BoardMarker {
+    static let name = "Tanuki-Permanent-Marker"
+    private static let characters = UIFont(name: name, size: 28).map {
+        CTFontCopyCharacterSet($0 as CTFont) as CharacterSet
+    }
+
+    static func supports(_ text: String, language: String) -> Bool {
+        guard let characters, ["ja", "en", "es", "fr", "de", "it", "pt", "id"].contains(language) else {
+            return false
+        }
+        return text.unicodeScalars.allSatisfy { $0.properties.isWhitespace || characters.contains($0) }
+    }
+}
+
+private struct Whiteboard: View {
+    let text: String
+    var resume: String?
+    let compact: Bool
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        let marker = !type.isAccessibilitySize && BoardMarker.supports(text, language: language)
+        ZStack {
+            Color.clear.aspectRatio(compact ? 1.82 : 1.65, contentMode: .fit)
+            VStack(spacing: 8) {
+                Text(verbatim: text)
+                    .font(marker ? .custom(BoardMarker.name, size: compact ? 28 : 32, relativeTo: .title) : .title2.bold())
+                    .lineLimit(resume != nil && !type.isAccessibilitySize ? 3 : nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .rotationEffect(.degrees(marker && text.count <= 18 ? -1.5 : 0))
+                if let resume {
+                    Text(verbatim: resume)
+                        .font(.subheadline.bold())
+                        .foregroundStyle(Color(red: 0.64, green: 0.16, blue: 0.09))
+                }
+            }
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.black)
+            .padding(.horizontal, 24)
+            .padding(.top, 28)
+            .padding(.bottom, 54)
+        }
+        .frame(maxWidth: 500)
+        .background {
+            GeometryReader { area in
+                let board = UIImage(resource: .whiteboard)
+                let scale = max(1, area.size.width) / board.size.width
+                let edge = board.size.height * 0.16
+                Image(uiImage: board)
+                    .resizable(capInsets: EdgeInsets(top: edge, leading: 0, bottom: edge * 1.5, trailing: 0))
+                    .frame(width: board.size.width, height: area.size.height / scale)
+                    .scaleEffect(scale)
+                    .position(x: area.size.width / 2, y: area.size.height / 2)
+            }
+            .shadow(color: .black.opacity(0.16), radius: 4, y: 4)
+            .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        .frame(maxWidth: .infinity)
     }
 }
