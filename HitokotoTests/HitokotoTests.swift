@@ -14,6 +14,9 @@ final class TopicTests: XCTestCase {
             let textWidth = min(width, layout.pageWidth) - 2 * LayoutScale.margin - layout.gap - (layout.pictureWidth ?? width)
             XCTAssertGreaterThanOrEqual(textWidth, 290)
         }
+        XCTAssertFalse(PromptLayout(width: 466, type: .large, height: 678).paired)
+        XCTAssertTrue(PromptLayout(width: 951, type: .large, height: 669).paired)
+        XCTAssertFalse(PromptLayout(width: 669, type: .large, height: 951).paired)
         XCTAssertFalse(PromptLayout(width: 834, type: .large, height: 1194).paired)
         XCTAssertTrue(PromptLayout(width: 1194, type: .large, height: 834).paired)
         XCTAssertFalse(PromptLayout(width: 744, type: .xxxLarge).paired)
