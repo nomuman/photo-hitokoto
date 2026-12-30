@@ -247,7 +247,9 @@ struct AnswerText: View {
 }
 
 extension SensoryFeedback {
+    static let pencilTouch = SensoryFeedback.impact(weight: .light, intensity: 0.22)
     static let captionImpact = SensoryFeedback.impact(weight: .light, intensity: 0.35)
+    static let laughImpact = SensoryFeedback.impact(flexibility: .soft, intensity: 0.45)
 }
 
 private extension EnvironmentValues {
@@ -258,7 +260,7 @@ struct PinPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .environment(\.pressingPin, configuration.isPressed)
-            .opacity(configuration.isPressed ? 0.76 : 1)
+            .opacity(configuration.isPressed ? 0.82 : 1)
     }
 }
 
@@ -266,16 +268,12 @@ struct Pin: View {
     let image: ImageResource
     let size: CGFloat
     let directional: Bool
-    let turn: Double
-    @Environment(\.pressingPin) private var pressed
-    @Environment(\.accessibilityReduceMotion) private var reduce
     @ScaledMetric private var scale: CGFloat = 1
 
-    init(_ image: ImageResource, size: CGFloat = 20, directional: Bool = false, turn: Double = 0) {
+    init(_ image: ImageResource, size: CGFloat = 20, directional: Bool = false) {
         self.image = image
         self.size = size
         self.directional = directional
-        self.turn = turn
     }
 
     var body: some View {
@@ -284,34 +282,112 @@ struct Pin: View {
             .resizable()
             .flipsForRightToLeftLayoutDirection(directional)
             .frame(width: edge, height: edge)
-            .rotationEffect(.degrees(pressed && !reduce ? turn : 0))
-            .scaleEffect(pressed && !reduce ? 0.94 : 1)
-            .animation(reduce ? nil : .easeOut(duration: pressed ? 0.09 : 0.18), value: pressed)
+            .accessibilityHidden(true)
+    }
+}
+
+struct PencilPin: View {
+    let size: CGFloat
+    @ScaledMetric private var scale: CGFloat = 1
+    @Environment(\.pressingPin) private var pressed
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    var body: some View {
+        let edge = size * min(scale, 1.28)
+        PencilStroke(progress: pressed && !reduce ? 1 : 0, edge: edge)
+            .animation(reduce ? nil : .easeOut(duration: pressed ? 0.12 : 0.19), value: pressed)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct PencilStroke: View, Animatable {
+    var progress: CGFloat
+    let edge: CGFloat
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        let tip = UnitPoint(x: 0.17, y: 0.87)
+        let x = edge * tip.x
+        let y = edge * tip.y
+        let travel = edge * 0.19 * progress
+        ZStack {
+            Path { path in
+                path.move(to: CGPoint(x: x, y: y))
+                path.addLine(to: CGPoint(x: x + travel, y: y - travel * 0.18))
+            }
+            .stroke(Color.mainRule, style: StrokeStyle(lineWidth: edge * 0.055, lineCap: .round))
+            .opacity(min(1, progress * 3))
+            Image(.pinPencil)
+                .resizable()
+                .rotationEffect(.degrees(-11 * progress), anchor: tip)
+                .offset(x: travel, y: -travel * 0.18)
+        }
+        .frame(width: edge, height: edge)
+    }
+}
+
+private struct GearPin: View {
+    @Environment(\.pressingPin) private var pressed
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    var body: some View {
+        Pin(.pinGear, size: 26)
+            .rotationEffect(.degrees(pressed && !reduce ? 22 : 0))
+            .animation(reduce ? nil : pressed ? .easeOut(duration: 0.11) : .spring(duration: 0.24, bounce: 0.12),
+                       value: pressed)
+    }
+}
+
+struct LaughMotion: View {
+    static let columns = 6
+    static let rows = 3
+    static let count = columns * rows
+    static let duration = 0.36
+
+    let index: Int
+    let edge: CGFloat
+
+    var body: some View {
+        Image(.pinLaughMotion)
+            .resizable()
+            .frame(width: edge * CGFloat(Self.columns), height: edge * CGFloat(Self.rows))
+            .offset(x: -edge * CGFloat(index % Self.columns), y: -edge * CGFloat(index / Self.columns))
+            .frame(width: edge, height: edge, alignment: .topLeading)
+            .clipped()
+            .environment(\.layoutDirection, .leftToRight)
             .accessibilityHidden(true)
     }
 }
 
 struct LaughFace: View {
     let active: Bool
+    var interactive = true
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.pressingPin) private var pressed
     @ScaledMetric private var size: CGFloat = 29
 
     var body: some View {
         let edge = min(size, LayoutScale.control)
-        let animate = active && !reduce
+        let end = Double(LaughMotion.count)
+        let animate = active && interactive && !reduce
         Image(active ? .pinLaugh : .pinSmile)
             .resizable()
             .frame(width: edge, height: edge)
-            .keyframeAnimator(initialValue: 0.0, trigger: animate) { face, amount in
-                let lift = animate ? amount : 0
-                face.scaleEffect(x: 1 + 0.06 * lift, y: 1 - 0.08 * lift)
-                    .rotationEffect(.degrees(-5 * lift))
-                    .offset(y: -1.5 * lift)
+            .keyframeAnimator(initialValue: end, trigger: active) { face, step in
+                if animate && step < end {
+                    LaughMotion(index: Int(step), edge: edge)
+                } else {
+                    face
+                }
             } keyframes: { _ in
-                CubicKeyframe(1, duration: 0.10)
-                CubicKeyframe(-0.22, duration: 0.10)
-                CubicKeyframe(0, duration: 0.11)
+                MoveKeyframe(0)
+                LinearKeyframe(end, duration: LaughMotion.duration)
             }
+            .scaleEffect(pressed && !reduce ? 0.93 : 1, anchor: .bottom)
+            .animation(reduce ? nil : .easeOut(duration: 0.09), value: pressed)
     }
 }
 
@@ -348,7 +424,7 @@ struct SettingsButton: View {
 
     var body: some View {
         Button { model.page = .settings } label: {
-            Pin(.pinGear, size: 26, turn: 15)
+            GearPin()
                 .frame(width: LayoutScale.control, height: LayoutScale.control).contentShape(Rectangle())
         }
         .buttonStyle(PinPressStyle())
@@ -480,19 +556,23 @@ struct DateLine: View {
                 let chosen = topic == other
                 let ready = other.release <= now
                 Button {
+                    guard !chosen else { return }
                     withAnimation(reduce ? nil : .easeInOut(duration: 0.18)) { select(other) }
                 } label: {
                     HStack(spacing: DateText.japaneseClock ? 6 : 4) {
                         if !ready {
                             Pin(.pinLock, size: 16)
                         } else if DateText.japaneseClock && !compact {
+                            let morning = slot == .morning
                             let animate = chosen && !reduce
-                            Pin(slot == .morning ? .pinMorning : .pinEvening, size: 19)
-                                .keyframeAnimator(initialValue: 0.0, trigger: animate) { sun, lift in
-                                    sun.offset(y: animate ? -2 * lift : 0)
+                            Pin(morning ? .pinMorning : .pinEvening, size: 19)
+                                .keyframeAnimator(initialValue: 0.0, trigger: chosen) { sun, amount in
+                                    let arc = animate ? amount : 0
+                                    sun.rotationEffect(.degrees(morning ? 14 * arc : 0))
+                                        .offset(y: (morning ? -2 : 1.4) * arc)
                                 } keyframes: { _ in
-                                    CubicKeyframe(1, duration: 0.10)
-                                    CubicKeyframe(0, duration: 0.16)
+                                    CubicKeyframe(1, duration: 0.12)
+                                    CubicKeyframe(0, duration: 0.18)
                                 }
                         }
                         let label = other.choice

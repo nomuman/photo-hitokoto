@@ -47,9 +47,14 @@ final class Notebook {
     var tab = Screen.today
     var topic = Topic.latest(at: Date()) ?? Topic(day: 0, slot: .morning)
     var page: Page?
+    var isWriting: Bool {
+        if case .compose = page { return true }
+        return false
+    }
     var queued: Incoming?
     var message: String?
-    var successCount = 0
+    private(set) var successCount = 0
+    private(set) var reactionCount = 0
 
     init(file: JournalFile = JournalFile(), api: WorldAPI = WorldAPI(), moderator: CaptionModerator = .onDevice) {
         self.file = file
@@ -128,7 +133,7 @@ final class Notebook {
         if let queued, page == nil, !working, !readError { receive(queued) }
     }
 
-    private func exclusive(_ perform: () async throws -> Void) async throws {
+    private func exclusive(reacting: Bool = false, _ perform: () async throws -> Void) async throws {
         guard !working, !readError else { throw readError ? Problem.read : .busy }
         working = true
         defer { working = false }
@@ -138,7 +143,8 @@ final class Notebook {
             feedback.invalidate()
             throw failure
         }
-        successCount += 1
+        if reacting { reactionCount += 1 }
+        else { successCount += 1 }
     }
 
     func save(_ text: String, for target: Topic, publish: Bool, showFlag: Bool = false,
@@ -371,9 +377,22 @@ final class Notebook {
         }
     }
 
+    func toggleExampleReaction(_ example: CaptionExample) {
+        do {
+            let added = try change { book in
+                var favorites = book.favoriteExamples ?? []
+                let added = favorites.insert(example.key).inserted
+                if !added { favorites.remove(example.key) }
+                book.favoriteExamples = favorites
+                return added
+            }
+            if added { reactionCount += 1 }
+        } catch { message = error.localizedDescription }
+    }
+
     func laugh(_ post: WorldPost) async throws {
         guard !post.mine, !post.reacted, post.visible(in: journal), let target = post.topic else { throw Problem.changed }
-        try await exclusive {
+        try await exclusive(reacting: true) {
             try change { $0.worldActivity = true }
             let receipt: Receipt = try await api.send(Command(action: .laugh, post: post.id))
             guard receipt.ok, let count = receipt.laughs else { throw Problem.changed }

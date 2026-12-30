@@ -235,7 +235,11 @@ private struct RootView: View {
                 }.tint(Color.secondaryInk)
             }
         }
+        .sensoryFeedback(.pencilTouch, trigger: model.isWriting) { wasWriting, writing in
+            !wasWriting && writing
+        }
         .sensoryFeedback(.captionImpact, trigger: model.successCount)
+        .sensoryFeedback(.laughImpact, trigger: model.reactionCount)
         .sheet(item: $model.page, onDismiss: model.resumeEvent) { page in
             switch page {
             case .share(let post): ShareSheet(post: post)

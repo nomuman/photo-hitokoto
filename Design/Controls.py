@@ -1,7 +1,7 @@
 import json
 import os
 import re
-from math import cos, radians, sin
+from math import cos, pi, radians, sin
 from pathlib import Path
 
 import bpy
@@ -98,7 +98,8 @@ def verify_palette(filename, dark):
         raise ValueError(f"{filename} is missing base colors for {missing}")
 
 
-def save(name, angle=0, points=22, template=False):
+def save(name, angle=0, points=22, template=False, columns=1, rows=1):
+    camera.ortho_scale = 10 * max(columns, rows)
     root.rotation_euler.z = radians(angle)
     folder = output / f"Pin{name}.imageset"
     folder.mkdir(exist_ok=True)
@@ -106,7 +107,8 @@ def save(name, angle=0, points=22, template=False):
     for dark in range(1 if template else 2):
         appearance(dark)
         for scale in [2, 3]:
-            scene.render.resolution_x = scene.render.resolution_y = points * scale
+            scene.render.resolution_x = points * scale * columns
+            scene.render.resolution_y = points * scale * rows
             suffix = "-dark" if dark else ""
             filename = f"{name}{suffix}@{scale}x.png"
             scene.render.filepath = str((folder / filename).resolve())
@@ -201,20 +203,59 @@ dot(0, .1, 3.3, sky, depth=1.24)
 slab(0, -1.25, 9.15, 1.27, ink, 1.35, .59)
 slab(0, -3.25, 5.93, 1.16, blue, 1.35, .55)
 save("Evening")
-for active in (False, True):
+
+
+def expression(active, blink, squint, cheeks=0, joy=0):
     dot(0, 0, 4.38, sun if active else slate, depth=1.65)
     if not active:
         dot(0, 0, 3.63, resting_face, .64, 1.29)
     for x in [-1.72, 1.72]:
-        if active:
-            line([(x-.86, .61), (x, 1.53), (x+.86, .61)], .45, face, 1.62)
-            dot(2.92 if x > 0 else -2.92, -.57, .6, gold, 1.18, .29)
+        if not active or blink < 1:
+            oval("Eye", (x, .84, 1.86), (.48, .64 - .46 * blink, .31), face, root)
         else:
-            oval("Eye", (x, .84, 1.86), (.48, .64, .31), face, root)
-    mouth = [(-1.67, -.94)]
-    mouth += bezier(mouth[0], (-.8, -2.45 if active else -2), (.93, -2.45 if active else -2), (1.67, -.94))
+            ends = .91 - .30 * squint
+            line([(x-.86, ends), (x, .91 + .62 * squint), (x+.86, ends)], .45, face, 1.62)
+        if active and cheeks > 0:
+            dot(2.92 if x > 0 else -2.92, -.57 + .18 * joy, .6 * cheeks, gold, 1.18, .29)
+    corner = -.94 + .25 * joy
+    lip = -2 - .45 * squint - .21 * joy
+    mouth = [(-1.67, corner)]
+    mouth += bezier(mouth[0], (-.8, lip), (.93, lip), (1.67, corner))
     line(mouth, .48, face, 1.58 if active else 1.85)
-    save("Laugh" if active else "Smile", 9 if active else 0, 30)
+
+
+def ease(t):
+    u = max(0, min(1, t))
+    return u * u * (3 - 2 * u)
+
+
+def pulse(t):
+    return sin(pi * t) ** 2 if 0 < t < 1 else 0
+
+
+expression(False, 0, 0)
+save("Smile", points=30)
+expression(True, 1, 1, 1)
+save("Laugh", 9, 30)
+
+sheet = root
+for i in range(18):
+    row, col = divmod(i, 6)
+    dip = pulse(i / 5)
+    rise = pulse((i - 2) / 10)
+    land = pulse((i - 9) / 7)
+    turn = ease((i - 2) / 7)
+    grin = pulse((i - 2) / 13)
+    height = -.26 * dip + .34 * rise - .09 * land
+    roll = 9 * turn - 4 * dip + 6 * rise - 1.6 * land
+    root = group(f"Laugh {i}", (10 * (col - 2.5), 10 * (1 - row) + height, 0),
+                 (5 * dip - 8 * rise, -5 * grin, roll))
+    root.parent = sheet
+    squash = .05 * dip - .026 * rise + .014 * land
+    root.scale = (1 + squash, 1 - squash, 1)
+    expression(True, ease(i / 2), ease((i - 2) / 4), ease((i - 2) / 5), grin)
+root = sheet
+save("LaughMotion", points=30, columns=6, rows=3)
 
 line([(-2.11, .13), (-2.11, 1.38)] + arc((0, 1.38), 2.11, 180, 0) + [(2.11, .13)], .67)
 slab(0, -1.4, 7.5, 5.39, slate, .8, 1.2, depth=1.6)

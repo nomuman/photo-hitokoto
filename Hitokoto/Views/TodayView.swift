@@ -90,7 +90,7 @@ struct PlayView: View {
                         }
                         HStack(spacing: 8) {
                             if !type.isAccessibilitySize {
-                                Pin(.pinPencil, size: 31, turn: -9)
+                                PencilPin(size: 31)
                             }
                             Text(verbatim: writeLabel)
                                 .font(hasDraft ? .seedSubheadlineBold : .seedTitle2)
@@ -243,7 +243,7 @@ struct PlayView: View {
     private var writeAgain: some View {
         Button { model.compose(topic) } label: {
             HStack(spacing: 4) {
-                Pin(.pinPencil, size: 22, turn: -9)
+                PencilPin(size: 22)
                 Text(hasDraft ? L("下書きのつづき") : L("もうひとこと書く"))
                     .font(.seedSubheadlineBold)
                     .multilineTextAlignment(.leading)

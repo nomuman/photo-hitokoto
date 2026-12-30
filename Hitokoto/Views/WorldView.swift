@@ -468,7 +468,6 @@ private struct PromptActions: View {
 struct CaptionExamples: View {
     @Environment(Notebook.self) private var model
     @State private var index = 0
-    @State private var reactionCount = 0
     var favorites = [CaptionExample]()
     var inJournal = false
 
@@ -511,12 +510,7 @@ struct CaptionExamples: View {
                 .accessibilityIdentifier("share-example")
                 Spacer()
                 Button {
-                    model.note { book in
-                        var saved = book.favoriteExamples ?? []
-                        if liked { saved.remove(key) } else { saved.insert(key) }
-                        book.favoriteExamples = saved
-                    }
-                    if model.journal.favoriteExamples?.contains(key) == !liked { reactionCount += 1 }
+                    model.toggleExampleReaction(example)
                 } label: {
                     LaughFace(active: liked)
                         .id(key)
@@ -524,7 +518,7 @@ struct CaptionExamples: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(L("笑った"))
-                .sensoryFeedback(.captionImpact, trigger: reactionCount)
+                .buttonStyle(PinPressStyle())
                 .accessibilityIdentifier("like-example")
                 .accessibilityAddTraits(liked ? .isSelected : [])
             }
@@ -562,12 +556,6 @@ private struct TopicHeading: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("filter-\(topic.id)")
         .accessibilityHint(L("このお題の投稿を見る"))
-    }
-}
-
-private struct ReactionStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.65 : 1)
     }
 }
 
@@ -711,7 +699,7 @@ private struct WorldRow: View {
     private var laugh: some View {
         Button { perform { try await model.laugh(post) } } label: {
             HStack(spacing: 6) {
-                LaughFace(active: post.reacted || (post.mine && post.laughs > 0))
+                LaughFace(active: post.reacted || (post.mine && post.laughs > 0), interactive: !post.mine)
                 if post.reacted || post.mine {
                     if post.laughs > 0 { Text(verbatim: post.laughs.formatted()).monospacedDigit() }
                 }
@@ -721,7 +709,7 @@ private struct WorldRow: View {
             .foregroundStyle(Color.ink)
             .contentShape(Rectangle())
         }
-        .buttonStyle(ReactionStyle())
+        .buttonStyle(PinPressStyle())
         .disabled(post.mine || model.working || post.reacted)
         .accessibilityLabel(L("笑った"))
         .accessibilityValue(post.reacted || post.mine ? post.laughs.formatted() : "")

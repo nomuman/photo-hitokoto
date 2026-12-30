@@ -44,7 +44,8 @@ final class WorldTests: XCTestCase {
             "Photo": [.secondaryRule], "Talk": [.secondaryInk], "Album": [.secondaryInk],
             "PhotoIdle": [.ink], "TalkIdle": [.ink], "AlbumIdle": [.ink],
             "Chosen": [.secondaryInk], "Smile": [.faceInk], "Clear": [.softInk],
-            "Laugh": [.faceInk, .tertiaryFill], "Medal": [.tertiaryFill, .tertiaryInk],
+            "Laugh": [.faceInk, .tertiaryFill], "LaughMotion": [.faceInk, .tertiaryFill, .tertiaryInk],
+            "Medal": [.tertiaryFill, .tertiaryInk],
             "Trash": [.warningInk], "Alert": [.warningInk], "Offline": [.softInk, .warningInk],
             "Book": [.paper, .secondaryInk], "Copy": [.secondaryInk, .softInk], "Check": [.secondaryInk],
             "Clock": [.softInk], "Stopwatch": [.softInk], "Help": [.secondaryInk],
@@ -75,6 +76,77 @@ final class WorldTests: XCTestCase {
                 }
             }
         }
+    }
+
+    @MainActor
+    func testLaughFramesAreIsolatedAndSettleOnTheSelectedFace() throws {
+        let edge = 60
+        func pixels(_ view: some View, _ direction: LayoutDirection) throws -> [UInt8] {
+            let renderer = ImageRenderer(content: view.environment(\.layoutDirection, direction))
+            renderer.scale = 2
+            let image = try XCTUnwrap(renderer.cgImage)
+            XCTAssertEqual(image.width, edge)
+            XCTAssertEqual(image.height, edge)
+            let context = try XCTUnwrap(CGContext(data: nil, width: edge, height: edge, bitsPerComponent: 8,
+                                                   bytesPerRow: edge * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: edge, height: edge))
+            let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+            return Array(UnsafeBufferPointer(start: bytes, count: edge * edge * 4))
+        }
+
+        let rest = try pixels(Image(.pinLaugh).resizable().frame(width: 30, height: 30), .leftToRight)
+        for i in 0..<LaughMotion.count {
+            let frame = LaughMotion(index: i, edge: 30)
+            let rgba = try pixels(frame, .leftToRight)
+            XCTAssertEqual(rgba == (try pixels(frame, .rightToLeft)), true, "Frame \(i)")
+            let opaque = stride(from: 3, to: rgba.count, by: 4).filter { rgba[$0] > 240 }
+            XCTAssertGreaterThan(opaque.count, edge * edge / 2)
+            XCTAssertTrue(opaque.allSatisfy { offset in
+                let x = (offset / 4) % edge
+                let y = (offset / 4) / edge
+                return x > 0 && x < edge - 1 && y > 0 && y < edge - 1
+            }, "Frame \(i)")
+            let difference = zip(rgba, rest).filter { abs(Int($0) - Int($1)) > 25 }.count
+            if i == 0 { XCTAssertGreaterThan(difference, 200) }
+            if i == LaughMotion.count - 1 { XCTAssertLessThan(difference, 100) }
+        }
+    }
+
+    @MainActor
+    func testWritingAndFeedbackOnlyFollowCompletedActions() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = JournalFile(directory: dir)
+        let model = Notebook(file: file)
+        model.compose(Topic(day: 364999, slot: .evening))
+        XCTAssertFalse(model.isWriting)
+        model.compose(photo)
+        XCTAssertTrue(model.isWriting)
+        model.page = nil
+        XCTAssertFalse(model.isWriting)
+        XCTAssertEqual(model.successCount, 0)
+        try await model.save("Test", for: photo, publish: false)
+        XCTAssertEqual(model.successCount, 1)
+        XCTAssertEqual(model.reactionCount, 0)
+        model.toggleExampleReaction(.tail)
+        XCTAssertTrue(try file.load().favoriteExamples?.contains(CaptionExample.tail.key) == true)
+        XCTAssertEqual(model.reactionCount, 1)
+        model.toggleExampleReaction(.tail)
+        XCTAssertTrue(try file.load().favoriteExamples?.isEmpty == true)
+        XCTAssertEqual(model.reactionCount, 1)
+        model.toggleExampleReaction(.meeting)
+        XCTAssertEqual(model.reactionCount, 2)
+        XCTAssertEqual(model.successCount, 1)
+        let reopened = Notebook(file: file)
+        XCTAssertEqual(reopened.reactionCount, 0)
+        XCTAssertEqual(reopened.successCount, 0)
+        try FileManager.default.removeItem(at: dir)
+        try Data().write(to: dir)
+        reopened.toggleExampleReaction(.tail)
+        XCTAssertNotNil(reopened.message)
+        XCTAssertEqual(reopened.reactionCount, 0)
+        XCTAssertFalse(reopened.journal.favoriteExamples?.contains(CaptionExample.tail.key) == true)
     }
 
     @MainActor
@@ -402,7 +474,11 @@ final class WorldTests: XCTestCase {
         XCTAssertNil(plain.flag)
         XCTAssertNotNil(post.flag)
         XCTAssertNil(post.ticket)
+        let previousSaves = reader.successCount
+        XCTAssertEqual(reader.reactionCount, 0)
         try await reader.laugh(post)
+        XCTAssertEqual(reader.reactionCount, 1)
+        XCTAssertEqual(reader.successCount, previousSaves)
         author.showWorld(photo)
         await author.loadWorld()
         await author.feedback.load(author.api)
@@ -552,7 +628,11 @@ final class WorldTests: XCTestCase {
         XCTAssertFalse(reader.timeline.posts.contains { $0.message == rejected })
         XCTAssertTrue(author.timeline.posts.contains { $0.id == post.id && $0.mine })
         XCTAssertFalse(post.mine)
+        let previousSaves = reader.successCount
+        XCTAssertEqual(reader.reactionCount, 0)
         try await reader.laugh(post)
+        XCTAssertEqual(reader.reactionCount, 1)
+        XCTAssertEqual(reader.successCount, previousSaves)
         XCTAssertTrue(reader.timeline.posts.contains { $0.id == post.id && $0.reacted && $0.laughs == 1 })
         try await author.makePrivate(published)
         XCTAssertNil(author.journal.answers(for: photo).first?.publication)
