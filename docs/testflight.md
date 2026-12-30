@@ -48,7 +48,7 @@ XcodeGenで再生成します。シミュレーターには専用のテスト端
 
 ```sh
 rtk proxy xcodegen generate
-rtk proxy xcodebuild -project Hitokoto.xcodeproj -scheme Hitokoto \
+rtk proxy python3 E2E/simulator.py "$SIMULATOR_UDID" xcodebuild -project Hitokoto.xcodeproj -scheme Hitokoto \
   -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
   -parallel-testing-enabled NO \
   SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG HITOKOTO_LOCAL_WORLD" test

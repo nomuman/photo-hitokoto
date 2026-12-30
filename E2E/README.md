@@ -26,7 +26,7 @@ Python 3.10以上とNode.js 22.22.3以降の22系または24.8以上を使いま
 rtk proxy python3 -m venv .build/testledger
 rtk proxy .build/testledger/bin/python -m pip install --no-deps -r E2E/requirements.txt
 rtk proxy npm --prefix E2E test -- --plan
-rtk proxy .build/testledger/bin/python E2E/test_verify.py
+rtk proxy .build/testledger/bin/python -m unittest discover -s E2E
 ```
 
 E2Eが選ばれたら依存関係を入れます。Webを使うときはブラウザーも準備します。
@@ -46,6 +46,12 @@ iOSの場合はXcodeとiOS 26以降のランタイムが必要です。**各ケ�
 rtk proxy xcrun simctl create Hitokoto-Preview-E2E com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation
 ```
 
+## シミュレーターは同時に1台まで
+
+`npm --prefix E2E test` はiOSの検査があるときだけ、同じMacユーザーの全作業場所で共通のロック（`~/Library/Application Support/SimulatorLock/session.lock`）を取ります。同じ端末を含め、起動中の端末があれば停止を待ちます。テストの成否にかかわらず、自分で起動した1台だけを終了します。手動で開いた端末や強制終了後に残った端末は、使用者が停止すると待機が解けます。ロックファイルの削除や一括停止は不要です。
+
+Xcodeの画面や直接のコマンドからの起動は自動では制限されません。個別に操作する場合は `rtk proxy python3 E2E/simulator.py "$UDID" コマンド 引数...` で一連の処理をまとめ、Xcodeのテスト先は1台に固定し `-parallel-testing-enabled NO` を指定します。通常の `npm --prefix E2E test` はそのまま実行します。
+
 ## 実行
 
 ```sh
@@ -59,7 +65,7 @@ rtk proxy npm --prefix E2E test -- --all
 
 ```sh
 rtk proxy npm --prefix E2E run test:e2e -- --target webkit,chromium
-(cd E2E && rtk proxy npx e2e run tests/captions.spec.ts:10 --retries 0)
+rtk proxy python3 E2E/simulator.py "${HITOKOTO_SIMULATOR:-Hitokoto-Preview-E2E}" npm --prefix E2E run test:e2e -- tests/captions.spec.ts:10 --target ios --retries 0
 ```
 
 リリース前は別途 `rtk proxy node --test Backend/*.test.mjs` と `rtk proxy node tools/check-photos.mjs` を実行します。通知の許可、予約・停止、通知からの起動は初期状態と順序に依存するため [通知専用の手順](../docs/testflight.md) で行います。実機での端末内翻訳、VoiceOverの読み上げ、App Storeの入手確認、プッシュ通知、パスキーは個別に確認します。
@@ -69,14 +75,16 @@ rtk proxy npm --prefix E2E run test:e2e -- --target webkit,chromium
 通常の `HitokotoTests/TopicTests` で保存日、日付の境界、見出しの切り替えを検査する。実際に予約を入れ替える検査には、上記のローカルWorkerと専用シミュレーターを使う。通知の許可を先に済ませるため、以下の順で実行する。
 
 ```sh
+rtk proxy python3 E2E/simulator.py Hitokoto-Preview-E2E sh -e <<'SH'
 rtk proxy xcodebuild test -scheme Hitokoto -configuration Debug \
-  -destination 'platform=iOS Simulator,name=Hitokoto-Preview-E2E' -derivedDataPath .build/Notice \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath .build/Notice \
   'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG HITOKOTO_LOCAL_WORLD HITOKOTO_LIVE_TESTS' \
   -parallel-testing-enabled NO -only-testing:HitokotoUITests/PlayTests/testPhotoRemindersReconcileAndStop
 rtk proxy xcodebuild test-without-building -scheme Hitokoto -configuration Debug \
-  -destination 'platform=iOS Simulator,name=Hitokoto-Preview-E2E' -derivedDataPath .build/Notice \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -derivedDataPath .build/Notice \
   'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG HITOKOTO_LOCAL_WORLD HITOKOTO_LIVE_TESTS' \
   -parallel-testing-enabled NO -only-testing:HitokotoTests/StreakReservationTests
+SH
 ```
 
 2件目は昨日の記録だけの状態、今日の保存後、今日の記録を削除した後で56件の見出しと写真、説明、お題IDを照合する。通知の実際の到着とバナーの見え方は別に確認する。

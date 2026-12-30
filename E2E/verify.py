@@ -3,9 +3,12 @@ import json
 import os
 import re
 import subprocess
+from contextlib import nullcontext
 from pathlib import Path
 
 from testledger import core
+
+from simulator import handle_termination, simulator
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / ".build" / "checks"
@@ -134,25 +137,30 @@ def run(*args):
     subprocess.run(args, cwd=ROOT, check=True)
 
 
-def execute(selected, xcui):
+def test_device(selected):
+    if not selected.intersection({"ios", "xcui", *NATIVE}):
+        return nullcontext()
+    sim = os.environ.get("HITOKOTO_SIMULATOR", "Hitokoto-Preview-E2E")
+    if not re.fullmatch(r"Hitokoto-Preview-E2E(-[a-zA-Z0-9]+)?", sim):
+        raise SystemExit("Use a dedicated E2E simulator")
+    if os.environ.get("HITOKOTO_BASE", "http://127.0.0.1:8797") != "http://127.0.0.1:8797":
+        raise SystemExit("iOS builds use port 8797. Check the local Worker before starting.")
+    return simulator(sim)
+
+
+def execute(selected, xcui, udid):
     targets = WEB.copy() if "web" in selected else set()
     if "ios" in selected:
         targets.add("ios")
     native = sorted({test for key in selected for test in NATIVE.get(key, [])})
     logs = []
-    sim = os.environ.get("HITOKOTO_SIMULATOR", "Hitokoto-Preview-E2E")
-    if not re.fullmatch(r"Hitokoto-Preview-E2E(-[a-zA-Z0-9]+)?", sim):
-        raise SystemExit("Use a dedicated E2E simulator")
-    build = ["-scheme", "Hitokoto", "-destination", "platform=iOS Simulator,name=" + sim,
-             "-derivedDataPath", ".build/E2E", "-configuration", "Debug",
-             "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG HITOKOTO_LOCAL_WORLD"]
-    if native or "xcui" in selected or "ios" in selected:
-        if os.environ.get("HITOKOTO_BASE", "http://127.0.0.1:8797") != "http://127.0.0.1:8797":
-            raise SystemExit("iOS builds use port 8797. Check the local Worker before starting.")
-        run("xcrun", "simctl", "bootstatus", sim, "-b")
+    if udid:
+        build = ["-scheme", "Hitokoto", "-destination", "platform=iOS Simulator,id=" + udid,
+                 "-derivedDataPath", ".build/E2E", "-configuration", "Debug",
+                 "SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG HITOKOTO_LOCAL_WORLD"]
         run("xcodebuild", "build-for-testing", *build)
     if "ios" in selected:
-        run("xcrun", "simctl", "install", sim, ".build/E2E/Build/Products/Debug-iphonesimulator/Hitokoto.app")
+        run("xcrun", "simctl", "install", udid, ".build/E2E/Build/Products/Debug-iphonesimulator/Hitokoto.app")
     if targets:
         run("npm", "--prefix", "E2E", "run", "test:e2e", "--", "--target", ",".join(sorted(targets)))
         report = ROOT / "E2E/.e2e/report.json"
@@ -198,8 +206,10 @@ def main():
     if not args.plan:
         run("node", "tools/check-localizations.mjs")
         if selected:
-            execute(selected, xcui)
+            with test_device(selected) as udid:
+                execute(selected, xcui, udid)
 
 
 if __name__ == "__main__":
+    handle_termination()
     main()

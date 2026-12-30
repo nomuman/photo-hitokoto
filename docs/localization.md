@@ -43,8 +43,8 @@ rtk proxy node Backend/verify-photos.mjs
 共有画像は、テスト用シミュレーターの識別子を `SIMULATOR_ID` に入れ、テストの言語・地域を変えて確認する。タイ語の例を示す。ベトナム語は `-testLanguage vi -testRegion VN` にする。テスト結果に添付された画像で、各言語の作例とアプリ名、写真の番号、長いひとことの折り返しを確認する。
 
 ```sh
-rtk proxy xcodebuild test -project Hitokoto.xcodeproj -scheme Hitokoto \
-  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -testLanguage th -testRegion TH \
+rtk proxy python3 E2E/simulator.py "$SIMULATOR_ID" xcodebuild test -project Hitokoto.xcodeproj -scheme Hitokoto \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -parallel-testing-enabled NO -testLanguage th -testRegion TH \
   -only-testing:HitokotoTests/WorldTests/testArtworkContainsCaptionAndHashtagsAndNoPrivateMetadata \
   -only-testing:HitokotoTests/ParticipationTests/testSharingAnExampleCreditsItAndContainsOnlyTheChosenLine \
   -only-testing:HitokotoTests/ParticipationTests/testBothSharedImagesKeepTheFooterBelowThePhotoAndCaption
