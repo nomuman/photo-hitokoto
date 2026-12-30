@@ -61,6 +61,26 @@ test('only an unexpired private invitation can register an iPhone, once', t => {
   assert.deepEqual(state, { paired: true, confirmed: false })
 })
 
+test('only the operator sees whether a valid registration link was opened, with no codes', t => {
+  const { alerts, activate, status } = prepare(t)
+  const hash = code()
+  const candidate = code()
+  assert.equal(status().linked, false)
+  const { until } = alerts.manage({ action: 'alert-invite', hash }, now)
+  assert.equal(status().linked, false)
+  assert.ok(alerts.client({ action: 'link', hash, candidate }, now).ok)
+  const waiting = status()
+  assert.equal(waiting.linked, true)
+  assert.equal(waiting.paired, false)
+  assert.equal(JSON.stringify(waiting).includes(hash), false)
+  assert.equal(JSON.stringify(waiting).includes(candidate), false)
+  assert.deepEqual(alerts.client({ action: 'state', hash: candidate }, now), { paired: false })
+  assert.equal(alerts.manage({ action: 'alert-status' }, until).linked, false)
+  assert.ok(activate(candidate).ok)
+  assert.equal(status().linked, false)
+  assert.equal(status().paired, true)
+})
+
 test('only Apple subscriptions are accepted and extra fields are discarded', () => {
   const good = phone()
   assert.deepEqual(appleSubscription({ ...good, name: 'ignore', message: 'ignore' }), good)

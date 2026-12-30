@@ -2,7 +2,7 @@ const keys = ['title','install','ready','enable','sending','active','test','stop
 const messages = {
   ja: [
     '通報のお知らせ',
-    'Safariの共有メニューで「ホーム画面に追加」を選びます。\n\n「Webアプリとして開く」をオンにして追加し、ホーム画面のベルのアイコンを開いてください。',
+    'Safariの共有メニューで「ホーム画面に追加」を選びます。\n\n「ウェブアプリとして開く」があればオンにして「追加」をタップします。\n\nホーム画面に戻り、ベルのアイコンを開いてください。',
     '通報が届いたら、このiPhoneにお知らせします。確認のため、最初にテスト通知を1件送ります。',
     'このiPhoneで通知を受け取る',
     'テスト通知を送信中です。しばらく待っても届かない場合は、通知の設定を確認してください。',
@@ -16,7 +16,7 @@ const messages = {
   ],
   en: [
     'Report alerts',
-    'In Safari, choose Add to Home Screen from the Share menu.\n\nKeep Open as Web App on, tap Add, then open the bell icon on your Home Screen.',
+    'In Safari, tap Share, then Add to Home Screen.\n\nIf you see Open as Web App, turn it on. Tap Add, then open the bell icon on your Home Screen.',
     'Get an alert on this iPhone when someone reports a post. We’ll send a test first.',
     'Enable alerts on this iPhone','Sending a test. Check your notification settings if it doesn’t arrive soon.',
     'Alerts are on. Reports that arrive close together are grouped every five minutes.',
@@ -29,7 +29,7 @@ const messages = {
   ],
   ko: [
     '신고 알림',
-    'Safari 공유 메뉴에서 ‘홈 화면에 추가’를 선택하세요.\n\n‘웹 앱으로 열기’를 켠 채 추가하고 홈 화면에서 종 모양 아이콘을 여세요.',
+    'Safari 공유 메뉴에서 ‘홈 화면에 추가’를 선택하세요.\n\n‘웹 앱으로 열기’가 보이면 켜세요. ‘추가’를 탭한 후 홈 화면에서 종 모양 아이콘을 여세요.',
     '게시물이 신고되면 이 iPhone으로 알려 드려요. 먼저 테스트 알림을 보내요.',
     '이 iPhone에서 알림 받기','테스트 알림을 보내고 있어요. 잠시 후에도 오지 않으면 알림 설정을 확인하세요.',
     '신고 알림을 받고 있어요. 연달아 들어온 신고는 5분마다 모아서 보내요.',
@@ -42,7 +42,7 @@ const messages = {
   ],
   'zh-Hans': [
     '举报提醒',
-    '在 Safari 的分享菜单中选择“添加到主屏幕”。\n\n保持“作为网页 App 打开”开启，添加后在主屏幕轻点铃铛图标。',
+    '在 Safari 的分享菜单中选择“添加到主屏幕”。\n\n如果有“作为网页 App 打开”，请开启它。轻点“添加”，然后在主屏幕上轻点铃铛图标。',
     '有人举报帖子时，这台 iPhone 会收到提醒。我们会先发送一条测试通知。','在这台 iPhone 上接收提醒',
     '正在发送测试通知。稍后仍未收到，请检查通知设置。','已开启提醒。多条连续举报会每 5 分钟合并提醒一次。',
     '发送测试通知','关闭提醒','提醒已关闭。如需重新开启，请扫描新的注册二维码。',
@@ -53,7 +53,7 @@ const messages = {
   ],
   'zh-Hant': [
     '檢舉通知',
-    '在 Safari 的分享選單選擇「加入主畫面」。\n\n將「以網頁 App 打開」保持開啟，加入後在主畫面點一下鈴鐺圖示。',
+    '在 Safari 的分享選單選擇「加入主畫面」。\n\n如果看到「打開為網頁 App」，請將它開啟。點一下「加入」，再回到主畫面點一下鈴鐺圖像。',
     '有人檢舉貼文時，這支 iPhone 會收到通知。我們會先傳送一則測試通知。','在這支 iPhone 接收通知',
     '正在傳送測試通知。稍後仍未收到，請檢查通知設定。','已開啟通知。連續收到的檢舉會每 5 分鐘彙整一次。',
     '傳送測試通知','關閉通知','已關閉通知。若要重新開啟，請掃描新的註冊行動條碼。',
@@ -64,7 +64,7 @@ const messages = {
   ],
   es: [
     'Avisos de denuncias',
-    'En Safari, abre el menú Compartir y elige «Añadir a pantalla de inicio».\n\nDeja activada la opción de abrir como app web, pulsa «Añadir» y abre el icono de la campana.',
+    'En Safari, pulsa Compartir y elige «Añadir a pantalla de inicio».\n\nSi ves «Abrir como app web», actívalo. Pulsa «Añadir» y abre el icono de la campana en la pantalla de inicio.',
     'Recibe un aviso en este iPhone cuando alguien denuncie una publicación. Primero enviaremos una prueba.',
     'Activar avisos en este iPhone','Enviando una prueba. Si tarda en llegar, revisa los ajustes de notificaciones.',
     'Avisos activados. Si hay varias denuncias seguidas, se agrupan cada cinco minutos.',
@@ -77,7 +77,7 @@ const messages = {
   ],
   fr: [
     'Alertes de signalement',
-    'Dans Safari, ouvrez le menu Partager et choisissez « Sur l’écran d’accueil ».\n\nGardez l’ouverture en app web activée, touchez « Ajouter », puis ouvrez l’icône en forme de cloche.',
+    'Dans Safari, touchez Partager, puis « Sur l’écran d’accueil ».\n\nSi l’option « Ouvrir comme app web » apparaît, activez-la. Touchez « Ajouter », puis la cloche sur l’écran d’accueil.',
     'Recevez une alerte sur cet iPhone quand une publication est signalée. Nous enverrons d’abord un test.',
     'Activer les alertes sur cet iPhone','Envoi du test. Si rien n’arrive, vérifiez les réglages des notifications.',
     'Alertes activées. Les signalements rapprochés sont regroupés toutes les cinq minutes.',
@@ -90,7 +90,7 @@ const messages = {
   ],
   de: [
     'Hinweise zu Meldungen',
-    'Wähle in Safari im Teilen-Menü „Zum Home-Bildschirm“.\n\nLass „Als Web-App öffnen“ aktiviert, tippe auf „Hinzufügen“ und öffne das Glockensymbol auf dem Home-Bildschirm.',
+    'Wähle in Safari im Teilen-Menü „Zu Home-Bildschirm hinzufügen“.\n\nAktiviere „Als Web-App öffnen“, falls die Option angezeigt wird. Tippe auf „Hinzufügen“ und dann auf die Glocke auf dem Home-Bildschirm.',
     'Wenn jemand einen Beitrag meldet, erhältst du hier eine Nachricht. Zuerst senden wir einen Test.',
     'Auf diesem iPhone aktivieren','Test wird gesendet. Prüfe die Mitteilungseinstellungen, falls nichts ankommt.',
     'Mitteilungen sind aktiv. Kurz aufeinanderfolgende Meldungen fassen wir alle fünf Minuten zusammen.',
@@ -103,7 +103,7 @@ const messages = {
   ],
   it: [
     'Avvisi di segnalazione',
-    'In Safari, apri il menu Condividi e scegli “Aggiungi alla schermata Home”.\n\nLascia attiva l’apertura come app web, tocca “Aggiungi” e apri l’icona con la campana.',
+    'In Safari, tocca Condividi e scegli “Aggiungi alla schermata Home”.\n\nSe vedi “Apri come app web”, attiva l’opzione. Tocca “Aggiungi”, poi tocca la campana nella schermata Home.',
     'Ricevi un avviso su questo iPhone quando viene segnalato un post. Prima invieremo una prova.',
     'Attiva avvisi su questo iPhone','Invio della prova. Se non arriva, controlla le impostazioni delle notifiche.',
     'Avvisi attivi. Le segnalazioni ravvicinate vengono raggruppate ogni cinque minuti.',
@@ -116,7 +116,7 @@ const messages = {
   ],
   pt: [
     'Alertas de denúncias',
-    'No Safari, abra o menu Compartilhar e escolha “Adicionar à Tela de Início”.\n\nMantenha a opção de abrir como app web ativada, toque em “Adicionar” e abra o ícone do sino.',
+    'No Safari, toque em Compartilhar e selecione “Adicionar à Tela de Início”.\n\nSe a opção “Abrir como App da Web” aparecer, ative-a. Toque em “Adicionar” e depois no sino na Tela de Início.',
     'Receba um aviso neste iPhone quando alguém denunciar uma publicação. Primeiro enviaremos um teste.',
     'Ativar alertas neste iPhone','Enviando o teste. Se demorar, confira os ajustes de notificações.',
     'Alertas ativados. Denúncias em sequência são agrupadas a cada cinco minutos.',
@@ -129,7 +129,7 @@ const messages = {
   ],
   ar: [
     'تنبيهات البلاغات',
-    'من قائمة المشاركة في سفاري، اختر «إضافة إلى الشاشة الرئيسية».\n\nاترك خيار «فتح كتطبيق ويب» مفعّلًا، واضغط على «إضافة»، ثم افتح أيقونة الجرس من الشاشة الرئيسية.',
+    'من قائمة المشاركة في سفاري، اختر «إضافة إلى الشاشة الرئيسية».\n\nإذا ظهر خيار «فتح كتطبيق ويب»، فشغّله. اضغط على «إضافة»، ثم افتح أيقونة الجرس من الشاشة الرئيسية.',
     'سيصلك تنبيه على هذا الـ iPhone عند الإبلاغ عن منشور. سنرسل تنبيهًا تجريبيًا أولًا.',
     'تفعيل التنبيهات على هذا الـ iPhone','جارٍ إرسال تنبيه تجريبي. إذا تأخر وصوله، فتحقق من إعدادات الإشعارات.',
     'التنبيهات مفعّلة. تُجمع البلاغات المتتالية كل خمس دقائق.',
@@ -142,7 +142,7 @@ const messages = {
   ],
   id: [
     'Notifikasi laporan',
-    'Di Safari, buka menu Bagikan lalu pilih “Tambah ke Layar Utama”.\n\nBiarkan “Buka sebagai App Web” aktif, ketuk “Tambah”, lalu buka ikon lonceng di Layar Utama.',
+    'Di Safari, ketuk Bagikan, lalu pilih “Tambah ke Layar Utama”.\n\nJika ada pilihan “Buka sebagai App Web”, nyalakan. Ketuk “Tambah”, lalu buka ikon lonceng di Layar Utama.',
     'Terima notifikasi di iPhone ini saat ada postingan yang dilaporkan. Kami akan mengirim notifikasi uji coba dulu.',
     'Aktifkan di iPhone ini','Mengirim notifikasi uji coba. Jika belum masuk, periksa pengaturan notifikasi.',
     'Notifikasi aktif. Laporan yang masuk beruntun dirangkum setiap lima menit.',
@@ -155,7 +155,7 @@ const messages = {
   ],
   th: [
     'แจ้งเตือนเมื่อมีรายงาน',
-    'เปิดเมนูแชร์ใน Safari แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”\n\nเปิด “เปิดเป็นเว็บแอป” ไว้ แตะ “เพิ่ม” แล้วเปิดไอคอนรูประฆังจากหน้าจอโฮม',
+    'ใน Safari แตะแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”\n\nถ้ามีตัวเลือก “เปิดเป็นแอปหน้าเว็บ” ให้เปิดไว้ แตะ “เพิ่ม” แล้วแตะไอคอนรูประฆังบนหน้าจอโฮม',
     'เมื่อมีคนรายงานโพสต์ คุณจะได้รับการแจ้งเตือนบน iPhone เครื่องนี้ เราจะส่งการแจ้งเตือนทดสอบก่อน',
     'เปิดการแจ้งเตือนบน iPhone เครื่องนี้','กำลังส่งการแจ้งเตือนทดสอบ หากยังไม่ได้รับ โปรดตรวจสอบการตั้งค่าการแจ้งเตือน',
     'เปิดการแจ้งเตือนแล้ว หากมีรายงานเข้ามาติดกัน เราจะรวมส่งทุก 5 นาที',
@@ -168,7 +168,7 @@ const messages = {
   ],
   vi: [
     'Bài viết bị báo cáo',
-    'Trong Safari, mở menu Chia sẻ và chọn “Thêm vào MH chính”.\n\nBật “Mở dưới dạng ứng dụng web”, chạm “Thêm”, rồi mở biểu tượng chuông trên Màn hình chính.',
+    'Trong Safari, chạm vào Chia sẻ rồi chọn “Thêm vào Màn hình chính”.\n\nNếu thấy “Mở dưới dạng ứng dụng web”, hãy bật tùy chọn này. Chạm vào “Thêm”, rồi mở biểu tượng chuông trên Màn hình chính.',
     'Nhận thông báo trên iPhone này khi có người báo cáo bài viết. Bạn sẽ nhận một thông báo thử trước.',
     'Bật thông báo trên iPhone này','Đang gửi thử. Nếu chưa nhận được, hãy kiểm tra cài đặt thông báo.',
     'Đã bật thông báo. Các báo cáo liên tiếp được gộp lại mỗi 5 phút.',

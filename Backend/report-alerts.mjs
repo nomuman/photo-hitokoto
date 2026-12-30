@@ -46,11 +46,13 @@ export class ReportAlerts {
   manage({ action, hash }, now) {
     if (action === 'alert-status') {
       const device = this.get('device')
+      const invite = this.get('invite')
+      const invitation = invite?.until > now
       const delivery = this.get('delivery')
       const report = this.get('report')
       const test = this.get('test')
       return {
-        paired: !!device, invitation: this.get('invite')?.until > now,
+        paired: !!device, invitation, linked: invitation && !!invite.candidate,
         confirmed: !!delivery?.confirmed, lastAccepted: delivery?.accepted ?? null,
         queued: !!report, retryAt: this.due() ?? null, failed: !!(report?.failed || test?.failed)
       }
