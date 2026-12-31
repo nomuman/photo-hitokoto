@@ -63,40 +63,38 @@ struct ShowcaseView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                showcase
-                    .onChange(of: editingPen ? size : nil) { previous, current in
-                        guard let current else { return }
-                        if current.isAccessibilitySize {
-                            proxy.scrollTo("nameField", anchor: .top)
-                        } else if previous?.isAccessibilitySize == true {
-                            proxy.scrollTo("nameField", anchor: .center)
-                        }
+        ScrollViewReader { proxy in
+            showcase
+                .onChange(of: editingPen ? size : nil) { previous, current in
+                    guard let current else { return }
+                    if current.isAccessibilitySize {
+                        proxy.scrollTo("nameField", anchor: .top)
+                    } else if previous?.isAccessibilitySize == true {
+                        proxy.scrollTo("nameField", anchor: .center)
                     }
-            }
-            .navigationTitle(L("代表作を選ぶ"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                CloseButton(disabled: model.working)
-                if ready {
-                    ToolbarItem(placement: .primaryAction) {
-                        Text(verbatim: "\u{2066}\(selection.count.formatted()) / \(selectionLimit.formatted())\u{2069}")
-                            .font(.seedSubheadlineBold.monospacedDigit())
-                            .foregroundStyle(selection.isEmpty ? Color.softInk : Color.secondaryInk)
-                            .fixedSize()
-                            .accessibilityLabel(L("%ld件を選択中、最大%ld件", selection.count, selectionLimit))
-                            .accessibilityIdentifier("work-count")
-                    }
-                    .sharedBackgroundVisibility(.hidden)
                 }
-            }
-            .interactiveDismissDisabled(model.working)
-            .alert(L("お知らせ"), isPresented: Binding(
-                get: { ready && errorText != nil }, set: { if !$0 { errorText = nil } }
-            )) { Button(L("閉じる"), role: .cancel) {} } message: { Text(verbatim: errorText ?? "") }
-            .task { await load() }
         }
+        .navigationTitle(L("代表作"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if ready {
+                ToolbarItem(placement: .primaryAction) {
+                    Text(verbatim: "\u{2066}\(selection.count.formatted()) / \(selectionLimit.formatted())\u{2069}")
+                        .font(.seedSubheadlineBold.monospacedDigit())
+                        .foregroundStyle(selection.isEmpty ? Color.softInk : Color.secondaryInk)
+                        .fixedSize()
+                        .accessibilityLabel(L("%ld件を選択中、最大%ld件", selection.count, selectionLimit))
+                        .accessibilityIdentifier("work-count")
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+        }
+        .navigationBarBackButtonHidden(saving)
+        .interactiveDismissDisabled(saving || model.working)
+        .alert(L("お知らせ"), isPresented: Binding(
+            get: { ready && errorText != nil }, set: { if !$0 { errorText = nil } }
+        )) { Button(L("閉じる"), role: .cancel) {} } message: { Text(verbatim: errorText ?? "") }
+        .task { await load() }
     }
 
     private var showcase: some View {

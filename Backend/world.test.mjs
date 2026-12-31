@@ -487,6 +487,10 @@ test('an author chooses up to three visible works explicitly, with optional name
   assert.equal(v3('reader',query,now).items[0].pen,null)
   v3('a',{action:'showcase',works:[]},now)
   assert.deepEqual(v3('reader',query,now).items,[])
+  const retained = v3('reader', { action: 'feed' }, now).items.find(post => post.id === ids[2])
+  assert.equal(retained.message, all[2].message)
+  assert.equal(retained.featured, false)
+  assert.equal(retained.pen, null)
 })
 
 test('staff can check a reported public name but restoring its caption does not reattach it', t => {

@@ -94,6 +94,8 @@ for (const lang of languages) {
   assert(policy.includes('<article data-preferred id="' + lang + '"'), lang + ' preferred language')
   const article = privacy.split('<article id="' + lang + '" lang="' + lang + '"')[1]?.split('</article>')[0]
   assert(article && (lang !== 'ar' || article.startsWith(' dir="rtl"')), lang + ' privacy section')
+  assert(article.split('</p>').some(p => p.includes(labels.get('設定')) && p.includes(labels.get('代表作と公開名'))),
+    lang + ' privacy missing showcase settings')
   const storeNotice = [...article.matchAll(/<p data-store>([^<]+)<\/p>/g)]
   assert.equal(storeNotice.length, 2, lang + ' download verification and suspension')
   assert(storeNotice[0][1].includes('App Store') && storeNotice[1][1].includes('Apple'), lang + ' store purpose')

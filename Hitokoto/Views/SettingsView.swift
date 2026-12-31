@@ -77,6 +77,15 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    if !model.journal.published.isEmpty {
+                        NavigationLink {
+                            ShowcaseView()
+                        } label: {
+                            Text(L("代表作と公開名"))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("showcase")
+                    }
                     if !model.journal.blocked.isEmpty || !model.journal.hidden.isEmpty {
                         NavigationLink(L("ブロックと非表示")) { BlockedList() }
                     }

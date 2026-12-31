@@ -240,7 +240,7 @@
 "この写真のベスト" = "Bestes zum Foto";
 "この機能はまだ使えません。" = "Diese Funktion ist noch nicht verfügbar.";
 "代表作" = "Auswahl";
-"代表作を選ぶ" = "Beiträge auswählen";
+"代表作と公開名" = "Auswahl und Anzeigename";
 "%ld件を選択中、最大%ld件" = "%ld von %ld ausgewählt";
 "公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。" = "Wähle bis zu drei veröffentlichte Beiträge. Nur diese erscheinen zusammen als deine Auswahl.";
 "公開名（任意）" = "Name (optional)";

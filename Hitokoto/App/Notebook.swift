@@ -8,7 +8,7 @@ enum Page: Identifiable {
     case settings
     case compose(Topic)
     case visibility(String)
-    case weekly, showcase
+    case weekly
     case share(SocialPost)
 
     var id: String {
@@ -17,7 +17,6 @@ enum Page: Identifiable {
         case .compose(let topic): "compose" + topic.id
         case .visibility(let id): "visibility" + id
         case .weekly: "weekly"
-        case .showcase: "showcase"
         case .share(let post): "share" + post.id
         }
     }

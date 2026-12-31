@@ -654,6 +654,7 @@ final class PlayTests: XCTestCase {
         open()
         button("settings")
         XCTAssertTrue(field("support-link").waitForExistence(timeout: waitTime))
+        XCTAssertFalse(app.buttons["showcase"].exists)
         button("遊び方と公開範囲")
         let timing = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "お題を初めて開いてから保存するまで")).firstMatch
         XCTAssertTrue(timing.waitForExistence(timeout: waitTime))
@@ -1492,6 +1493,16 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.buttons["write"].waitForExistence(timeout: waitTime))
     }
 
+    private func openShowcase(_ label: String = "代表作と公開名") {
+        tap(app.tabBars.buttons.element(boundBy: 0))
+        button("settings")
+        let link = app.buttons["showcase"]
+        show(link)
+        XCTAssertEqual(link.label, label)
+        link.tap()
+        XCTAssertTrue(field("work-count").waitForExistence(timeout: waitTime))
+    }
+
     func testMaximumTypeCanCorrectAnOverlongPublicName() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         open()
@@ -1502,13 +1513,8 @@ final class PlayTests: XCTestCase {
         app.terminate()
 
         open("pt", locale: "pt_BR", size: .accessibilityExtraExtraExtraLarge)
-        tap(app.tabBars.buttons.element(boundBy: 2))
-        let search = field("search")
-        let hadSearch = search.exists
-        button("page-menu")
-        button("Editar portfólio")
+        openShowcase("Portfólio e nome público")
         let work = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'select-work-'")).firstMatch
-        XCTAssertTrue(field("work-count").waitForExistence(timeout: waitTime))
         for _ in 0..<4 where !work.isHittable { app.swipeUp() }
         tap(work)
         let pen = field("pen")
@@ -1520,7 +1526,7 @@ final class PlayTests: XCTestCase {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: waitTime))
         XCTAssertEqual(pen.label, "Nome público (opcional, até 16 caracteres)")
-        XCTAssertFalse(search.exists)
+        XCTAssertFalse(app.buttons["showcase"].exists)
         verifySingleInput(pen)
         verifyWritingInsets(pen)
         let count = app.staticTexts["name-count"]
@@ -1545,9 +1551,9 @@ final class PlayTests: XCTestCase {
         XCTAssertEqual(pen.value as? String, "abcdefghijklmnop")
         verifyWritingInsets(pen)
         picture("PublicName-Corrected")
-        button("Fechar")
+        tap(app.navigationBars.buttons.element(boundBy: 0))
         XCTAssertTrue(pen.waitForNonExistence(timeout: waitTime))
-        if hadSearch { show(search) }
+        show(app.buttons["showcase"])
 
         app.terminate()
         open()
@@ -1580,8 +1586,7 @@ final class PlayTests: XCTestCase {
         XCTAssertEqual(app.images["first-laugh"].label, "最初の「笑った」が届きました")
         XCTAssertEqual(app.buttons["page-menu"].value as? String, "最初の「笑った」が届きました")
         picture("24-FirstLaugh")
-        button("page-menu")
-        button("代表作を選ぶ")
+        openShowcase()
         let selection = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'select-work-'")).firstMatch
         show(selection)
         let workCount = field("work-count")
@@ -1642,7 +1647,14 @@ final class PlayTests: XCTestCase {
         XCTAssertEqual(pen.value as? String, "Taro")
         picture("25-Showcase")
         button("save-showcase")
+        XCTAssertTrue(app.buttons["showcase"].waitForExistence(timeout: waitTime))
+        button("閉じる")
+        tap(app.tabBars.buttons["お題一覧"])
         button("page-menu")
+        XCTAssertTrue(app.buttons["もらった反応"].waitForExistence(timeout: waitTime))
+        XCTAssertFalse(app.buttons["showcase"].exists)
+        XCTAssertFalse(app.buttons["代表作を選ぶ"].exists)
+        XCTAssertFalse(app.buttons["代表作と公開名"].exists)
         button("もらった反応")
         let author = app.buttons["artist-" + key]
         show(author)
@@ -1656,13 +1668,19 @@ final class PlayTests: XCTestCase {
         tap(app.tabBars.buttons["お題一覧"])
         XCTAssertTrue(app.buttons["page-menu"].waitForExistence(timeout: waitTime))
         XCTAssertFalse(field("first-laugh").exists)
-        button("page-menu")
-        button("代表作を選ぶ")
+        openShowcase()
         button("選択をすべて解除")
         XCTAssertTrue(app.staticTexts["unfeature-note"].waitForExistence(timeout: waitTime))
         XCTAssertEqual(app.buttons["save-showcase"].label, "代表作と公開名を外す")
         picture("Copy-Unfeature")
+        button("save-showcase")
+        button("showcase")
+        XCTAssertTrue(field("work-count").waitForExistence(timeout: waitTime))
+        XCTAssertEqual(field("work-count").label, "0件を選択中、最大3件")
+        XCTAssertTrue(selection.exists)
+        tap(app.navigationBars.buttons.element(boundBy: 0))
         button("閉じる")
+        tap(app.tabBars.buttons["お題一覧"])
         XCTAssertNotEqual(app.buttons["page-menu"].value as? String, "最初の「笑った」が届きました")
         button("history-0.9")
         button("visibility")

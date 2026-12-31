@@ -24,6 +24,7 @@ flowchart TD
     Guide -->|今日のお題を見る・スキップ| Today[お題]
     Link[通知・お題リンク] --> Today
     Today -->|歯車| Settings[設定]
+    Settings -->|公開中の投稿あり| Showcase[代表作と公開名]
     Settings --> Prefs[起動先・通知・ブロックと非表示・ヘルプ・データの削除]
     Today --> Play[写真と自分のひとこと]
     Play -->|写真| Zoom[拡大・お題だけを共有]

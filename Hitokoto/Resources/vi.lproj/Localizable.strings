@@ -240,7 +240,7 @@
 "この写真のベスト" = "Hay nhất ảnh này";
 "この機能はまだ使えません。" = "Tính năng này chưa khả dụng.";
 "代表作" = "Bài nổi bật";
-"代表作を選ぶ" = "Chọn bài nổi bật";
+"代表作と公開名" = "Bài nổi bật và tên hiển thị";
 "%ld件を選択中、最大%ld件" = "Đã chọn %ld trên %ld";
 "公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。" = "Chọn tối đa 3 bài đã đăng. Chỉ những bài bạn chọn mới được tập hợp thành các bài nổi bật của bạn.";
 "公開名（任意）" = "Tên hiển thị (tùy chọn)";

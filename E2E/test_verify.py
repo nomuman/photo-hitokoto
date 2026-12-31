@@ -33,7 +33,15 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(verify.select(["Backend/public/privacy.html"]), {"web"})
         self.assertEqual(verify.select(["Hitokoto/Resources/ar.lproj/Localizable.strings"]), {"languages"})
         self.assertEqual(verify.select(["E2E/tests/links.spec.ts", "Hitokoto/Views/HistoryView.swift"]),
-                         {"web", "history", "showcase"})
+                         {"web", "history", "weekly"})
+
+    def test_showcase_is_edited_in_settings_and_absent_from_history_menu(self):
+        for view in ["SettingsView", "HistoryView", "Participation"]:
+            groups = verify.select([f"Hitokoto/Views/{view}.swift"])
+            cases = {test for group in groups for test in verify.NATIVE.get(group, [])}
+            self.assertIn("testOptInShowcaseAndFirstReaction", cases)
+            self.assertEqual("testMaximumTypeCanCorrectAnOverlongPublicName" in cases, view != "HistoryView")
+            self.assertEqual("testPickAndReturnToWeeklyPrompt" in cases, view != "SettingsView")
 
     def test_photo_delivery_and_review_access(self):
         for path in ["Backend/public/topics/v1/year-1.json", "Backend/public/topics/v1/1/scene-01.webp",

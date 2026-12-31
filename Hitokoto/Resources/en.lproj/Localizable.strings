@@ -240,7 +240,7 @@
 "この写真のベスト" = "Best for this photo";
 "この機能はまだ使えません。" = "This feature isn’t available yet.";
 "代表作" = "Showcase";
-"代表作を選ぶ" = "Edit showcase";
+"代表作と公開名" = "Showcase and public name";
 "%ld件を選択中、最大%ld件" = "%ld of %ld selected";
 "公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。" = "Choose up to three published captions. Only those you choose will be shown together as yours.";
 "公開名（任意）" = "Public name (optional)";

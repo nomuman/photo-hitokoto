@@ -240,7 +240,7 @@
 "この写真のベスト" = "Melhor desta foto";
 "この機能はまだ使えません。" = "Este recurso ainda não está disponível.";
 "代表作" = "Portfólio";
-"代表作を選ぶ" = "Editar portfólio";
+"代表作と公開名" = "Portfólio e nome público";
 "%ld件を選択中、最大%ld件" = "%ld de %ld selecionados";
 "公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。" = "Escolha até três legendas publicadas. Só as que você escolher aparecerão juntas como suas.";
 "公開名（任意）" = "Nome público (opcional)";

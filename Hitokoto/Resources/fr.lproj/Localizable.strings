@@ -240,7 +240,7 @@
 "この写真のベスト" = "Meilleure de la photo";
 "この機能はまだ使えません。" = "Cette fonction n’est pas encore disponible.";
 "代表作" = "Œuvres choisies";
-"代表作を選ぶ" = "Choisir mes œuvres";
+"代表作と公開名" = "Sélection et nom public";
 "%ld件を選択中、最大%ld件" = "Sélection de %ld sur %ld";
 "公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。" = "Choisissez jusqu’à trois légendes publiées. Seules ces légendes seront regroupées sous un même auteur.";
 "公開名（任意）" = "Nom public (facultatif)";

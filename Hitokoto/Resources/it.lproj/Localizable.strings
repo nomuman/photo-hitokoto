@@ -240,7 +240,7 @@
 "この写真のベスト" = "Migliore per la foto";
 "この機能はまだ使えません。" = "Questa funzione non è ancora disponibile.";
 "代表作" = "In vetrina";
-"代表作を選ぶ" = "Modifica vetrina";
+"代表作と公開名" = "Vetrina e nome pubblico";
 "%ld件を選択中、最大%ld件" = "Hai selezionato %ld su %ld";
 "公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。" = "Scegli fino a tre didascalie pubblicate. Solo queste compariranno insieme come tue.";
 "公開名（任意）" = "Nome pubblico (facoltativo)";

@@ -156,8 +156,6 @@ struct HistoryView: View {
                         if !model.journal.published.isEmpty {
                             Button(L("届いた笑い"), image: .pinLaugh) { model.showShelf(.responses) }
                                 .accessibilityIdentifier("received")
-                            Button(L("代表作を選ぶ"), image: .pinAlbum) { model.page = .showcase }
-                                .accessibilityIdentifier("showcase")
                         }
                         if let record = model.journal.fastest {
                             Button(L("自己最短") + " · " + record.seconds.thinkingTime, image: .pinStopwatch) {
