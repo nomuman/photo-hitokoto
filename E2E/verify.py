@@ -145,6 +145,15 @@ def run(*args):
     subprocess.run(args, cwd=ROOT, check=True)
 
 
+def check_control_icons():
+    standard = re.compile(r"\b(?:systemName|systemImage)\s*:")
+    for path in (ROOT / "Hitokoto").rglob("*.swift"):
+        source = path.read_text()
+        if match := standard.search(source):
+            number = source.count("\n", 0, match.start()) + 1
+            raise SystemExit(f"{path.relative_to(ROOT)}:{number}: 操作アイコンは Design/Controls.py の素材を使ってください")
+
+
 def test_device(selected):
     if not selected.intersection({"ios", "xcui", *NATIVE}):
         return nullcontext()
@@ -206,6 +215,7 @@ def main():
         ledger(args.report)
         return
     xcui = ledger([])
+    check_control_icons()
     selected = {"web", "ios", "xcui"} if args.all else select(changed_paths(args.base))
     print("実行するE2E", ", ".join(sorted(selected)) or "なし", flush=True)
     if "xcui" not in selected:

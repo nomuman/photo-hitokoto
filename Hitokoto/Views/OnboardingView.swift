@@ -67,8 +67,8 @@ struct OnboardingView: View {
             Button {
                 musicEnabled = !wantsMusic
             } label: {
-                Image(systemName: wantsMusic ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                    .font(.system(size: 16)).frame(width: 44, height: 44)
+                Pin(wantsMusic ? .pinSound : .pinMuted, size: 24)
+                    .frame(width: 44, height: 44)
                     .background(.white.opacity(0.12), in: Circle())
                     .contentShape(Rectangle())
             }
@@ -289,13 +289,12 @@ struct OnboardingView: View {
             if voiceOver { readingExample = true }
         } label: {
             ViewThatFits(in: .horizontal) {
-                Label(L("ほかの答えを見る"), systemImage: "arrow.clockwise").fixedSize()
-                Label(L("次の作例"), systemImage: "arrow.clockwise").fixedSize()
+                Label(L("ほかの答えを見る"), image: .pinRetry).fixedSize()
+                Label(L("次の作例"), image: .pinRetry).fixedSize()
                 if short {
                     Text(L("ほかの答えを見る")).fixedSize()
-                    Label(L("次の作例"), systemImage: "arrow.clockwise")
+                    Label { Text(L("次の作例")) } icon: { Pin(.pinRetry, size: 28) }
                         .labelStyle(.iconOnly)
-                        .font(.system(size: 28, weight: .semibold))
                         .frame(width: 52, height: 52)
                 } else {
                     Text(L("ほかの答えを見る")).fixedSize(horizontal: false, vertical: true)

@@ -395,3 +395,29 @@ save("List", points=20, template=True)
 line(arc((0, 0), 3.38, 0, -319, 48), .65)
 line([(-.17, 2.17), (2.79, 2.17), (2.79, 4.2)], .61)
 save("Retry", template=True)
+
+for muted in (False, True):
+    body = slate if muted else blue
+    slab(-3.14, 0, 2.46, 3.68, body, radius=.64, depth=1.4)
+    shape("Horn", (0, 0, 0), [(-2.85, -1.55), (-.46, -3.61), (.24, -3.61),
+                              (.24, 3.61), (-.46, 3.61), (-2.85, 1.55)], 1.3, .29, body, root)
+    slab(-.09, 0, .95, 7.42, ink, .45, .47)
+    if muted:
+        for d in (-1, 1):
+            line([(1.61, d * 1.38), (4.02, -d * 1.38)], .59, warning)
+    else:
+        for radius in (2.18, 4.08):
+            line(arc((0, 0), radius, -41, 41), .54, ink)
+    save("Muted" if muted else "Sound", points=24)
+
+for deg in range(0, 181, 45):
+    a = radians(deg)
+    line([(r*cos(a), .59 + .87*r*sin(a)) for r in (3.76, 4.33)], .44, gold)
+slab(0, -3.45, 2.51, 1.85, slate, radius=.83)
+slab(0, -1.99, 3.09, 2.14, sun, radius=.7)
+dot(0, .49, 2.93, gold, depth=.98)
+dot(0, .49, 2.51, sun, .43, 1.12)
+line([(-.96, .67), (0, -.35), (.96, .67)], .33, face, 1.52)
+line([(0, -.35), (0, -2.39)], .33, face, 1.52)
+slab(0, -2.89, 3.36, 1.08, ink, 1.59, .53)
+save("Hint", -9)

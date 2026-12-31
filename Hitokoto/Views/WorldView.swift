@@ -950,9 +950,7 @@ private struct WorldRow: View {
                     Text(verbatim: 0.formatted()).hidden()
                         .overlay {
                             if failedLaugh != nil && !post.reacted {
-                                Image(systemName: "exclamationmark.circle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(Color.warningInk)
+                                Pin(.pinAlert, size: 14)
                             }
                         }
                     if showCount { Text(verbatim: post.laughs.formatted()) }

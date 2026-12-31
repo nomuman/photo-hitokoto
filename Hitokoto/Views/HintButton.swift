@@ -20,7 +20,7 @@ struct HintButton: View {
                 HStack(alignment: type.isAccessibilitySize ? .top : .center, spacing: 0) {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 5) {
-                            Image(systemName: "lightbulb.fill").accessibilityHidden(true)
+                            Pin(.pinHint, size: 17)
                             Text(verbatim: angle.title)
                             if hint?.generated == true { Text(L("AI")) }
                         }
@@ -75,7 +75,7 @@ struct HintButton: View {
                     advance()
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "lightbulb.fill").foregroundStyle(Color.tertiaryInk)
+                        Pin(.pinHint)
                         Text(L("ヒント")).font(.seedSubheadlineBold)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 7)
