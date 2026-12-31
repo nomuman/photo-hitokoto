@@ -247,6 +247,8 @@ private struct TabEntry: ViewModifier {
         let animate = !reduce && !voiceOver && contrast == .standard
         let active = appeared && model.tab == screen
         content
+            .toolbarBackgroundVisibility(.hidden, for: .tabBar)
+            .scrollEdgeEffectHidden(for: .bottom)
             .animation(animate && active ? .easeOut(duration: 0.16) : nil) {
                 $0.opacity(animate && !active ? 0.70 : 1)
             }

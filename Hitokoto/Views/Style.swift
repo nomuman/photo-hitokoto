@@ -806,12 +806,11 @@ extension View {
             .frame(maxWidth: width).frame(maxWidth: .infinity)
     }
 
-    func pageScroll(bottom: CGFloat = LayoutScale.pageBottom, aboveTabs: Bool = false,
+    func pageScroll(bottom: CGFloat = LayoutScale.pageBottom,
                     width: CGFloat = LayoutScale.column, centered: Bool = false) -> some View {
         ScrollView { self.columns(bottom: bottom, width: width) }
             .defaultScrollAnchor(centered ? .center : .top, for: .alignment)
             .scrollDismissesKeyboard(.interactively)
-            .padding(.bottom, aboveTabs ? LayoutScale.tabGap : 0)
             .canvas()
     }
 }

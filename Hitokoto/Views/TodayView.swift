@@ -45,7 +45,7 @@ struct TodayView: View {
                 .padding(.top, 72)
             }
         }
-        .modifier(PlayScroll(topic: model.topic, layout: layout, aboveTabs: true))
+        .modifier(PlayScroll(topic: model.topic, layout: layout, bottom: LayoutScale.pageBottom + LayoutScale.tabGap))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ZStack {
                 if let latest = model.newPrompt {
@@ -55,8 +55,8 @@ struct TodayView: View {
                         Label(L("新しいお題を見る"), image: .pinPhoto)
                     }
                     .buttonStyle(ActionStyle(level: .secondary))
-                    .frame(maxWidth: .infinity)
-                    .background(Color.paper)
+                    .padding(.horizontal, LayoutScale.rowGap)
+                    .background(Color.paper, in: Capsule())
                     .accessibilityIdentifier("new-prompt")
                     .transition(.opacity)
                 }
@@ -72,12 +72,12 @@ struct TodayView: View {
 struct PlayScroll: ViewModifier {
     let topic: Topic
     let layout: PromptLayout
-    var aboveTabs = false
+    var bottom = LayoutScale.pageBottom
     @State private var position = ScrollPosition(edge: .top)
 
     func body(content: Content) -> some View {
         content
-            .pageScroll(aboveTabs: aboveTabs, width: layout.pageWidth, centered: layout.paired)
+            .pageScroll(bottom: bottom, width: layout.pageWidth, centered: layout.paired)
             .scrollPosition($position)
             .onChange(of: topic) { position.scrollTo(edge: .top) }
     }

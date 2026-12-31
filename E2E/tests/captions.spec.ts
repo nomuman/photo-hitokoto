@@ -87,7 +87,12 @@ test('Cancel then delete the second answer without losing the first', { platform
     await expect(send).toHaveAccessibleName('自分だけに保存')
     await send.tap()
     await expect(screen.getByTestId('answer')).toHaveText(line)
-    await screen.scrollUntilVisible(screen.getByTestId('write-again'), { direction: 'down' })
+    await screen.scrollTo('bottom')
+    await expect.poll(async () => {
+      const action = await screen.getByTestId('write-again').boundingBox()
+      const tabs = await screen.getByRole('tablist').boundingBox()
+      return action && tabs && action.y + action.height <= tabs.y
+    }).toBe(true)
   }
   const remove = async (choice: string) => {
     const more = screen.getByTestId('more-record')
