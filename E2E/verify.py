@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / ".build" / "checks"
 WEB = {"webkit", "chromium"}
 NATIVE = {
+    "hints": ["testDraftSurvivesRelaunchAndDefaultsToPrivate", "testLocalizedFlagChoiceAndAudience"],
     "publish": ["testPublicFromPrivateAndBack", "testWorldRevealsOnlyThePublishedSlotAndRelocksAfterWithdrawal",
                 "testFlagChoiceBelongsToOnePostAndCanBeRemoved"],
     "moderation": ["testContactDetailsCanOnlyBeSavedPrivately", "testEditingRejectedCaptionReenablesPublicSubmission"],
@@ -44,6 +45,7 @@ def changed_paths(base):
 
 
 SWIFT = {
+    "hints": {"Compose", "PhotoHint", "HintButton", "TopicPhotos"},
     "ios": {"OnboardingView", "HitokotoApp", "Topic", "Compose", "TodayView", "Journal", "Notebook", "Participation"},
     "history": {"HistoryView", "HistoryCalendar", "HistoryMonth", "Journal", "Notebook"},
     "showcase": {"HistoryView", "Participation"},

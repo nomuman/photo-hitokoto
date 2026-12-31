@@ -13,6 +13,10 @@ class SelectionTests(unittest.TestCase):
                  "HitokotoTests/ParticipationTests.swift", "Hitokoto/Resources/Assets.xcassets/icon.png"]
         self.assertEqual(verify.select(paths), set())
 
+    def test_hint_changes_check_drafts_and_languages(self):
+        for name in ("Services/PhotoHint", "Views/HintButton", "Services/TopicPhotos", "Views/Compose"):
+            self.assertIn("hints", verify.select([f"Hitokoto/{name}.swift"]))
+
     def test_onboarding(self):
         for path in ["Hitokoto/Views/OnboardingView.swift",
                      "Hitokoto/Resources/Assets.xcassets/GuideMusic.dataset/Coast.m4a",
@@ -20,7 +24,7 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(verify.select([path]), {"ios"})
 
     def test_public_and_private_paths(self):
-        self.assertEqual(verify.select(["Hitokoto/Views/Compose.swift"]), {"ios", "publish", "moderation"})
+        self.assertEqual(verify.select(["Hitokoto/Views/Compose.swift"]), {"ios", "publish", "moderation", "hints"})
         self.assertEqual(verify.select(["Hitokoto/Domain/Journal.swift"]), {"ios", "history", "publish"})
         self.assertEqual(verify.select(["Backend/worker.mjs"]), {"web", "publish"})
         self.assertEqual(verify.select(["Backend/app-transaction.mjs"]), {"publish", "moderation"})

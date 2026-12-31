@@ -344,6 +344,28 @@ final class PlayTests: XCTestCase {
     func testDraftSurvivesRelaunchAndDefaultsToPrivate() {
         open()
         enterCaption("Tomorrow")
+        picture("Hint-Before")
+        button("hint-open")
+        let prompt = field("hint-question")
+        XCTAssertTrue(prompt.waitForExistence(timeout: waitTime))
+        let next = app.buttons["hint-next"]
+        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: waitTime))
+        let first = field("hint-question").label
+        XCTAssertFalse(first.isEmpty)
+        picture("Hint-After")
+        button("hint-next")
+        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: waitTime))
+        XCTAssertNotEqual(first, field("hint-question").label)
+        XCTAssertEqual(field("caption").value as? String, "Tomorrow")
+        button("hint-close")
+        XCTAssertTrue(prompt.waitForNonExistence(timeout: waitTime))
+        let caption = field("caption")
+        XCTAssertEqual(caption.value as? String, "Tomorrow")
+        tap(caption)
+        caption.typeText("!")
+        XCTAssertTrue((caption.value as? String)?.contains("!") == true)
+        caption.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertEqual(caption.value as? String, "Tomorrow")
         selectAudience("同じお題の投稿者")
         XCTAssertEqual(app.buttons["send"].label, "公開する")
         button("閉じる")
@@ -833,6 +855,7 @@ final class PlayTests: XCTestCase {
 
     func testLocalizedFlagChoiceAndAudience() throws {
         for (language, locale, audience, flag, publish) in [
+            ("de", "de_DE", "Wer mitmacht", "Flagge für diesen Beitrag anzeigen", "Veröffentlichen"),
             ("ja", "ja_JP", "同じお題の投稿者", "この投稿に国旗を付ける", "公開する"),
             ("en", "en_US", "Others who post", "Add a flag to this post", "Publish"),
             ("ko", "ko_KR", "같은 주제의 작성자", "이 글에 국기 표시", "공개하기"),
@@ -845,12 +868,24 @@ final class PlayTests: XCTestCase {
             ("id", "id_ID", "Peserta lain", "Tampilkan bendera di unggahan ini", "Publikasikan"),
             ("th", "th_TH", "คนที่โพสต์ในโจทย์เดียวกัน", "แสดงธงในโพสต์นี้", "เผยแพร่"),
             ("vi", "vi_VN", "Người cùng đăng cho ảnh này", "Hiện cờ trên bài viết này", "Đăng"),
-            ("ar", "ar_EG", "المشاركون", "إظهار علم مع هذا المنشور", "نشر"),
-            ("de", "de_DE", "Wer mitmacht", "Flagge für diesen Beitrag anzeigen", "Veröffentlichen")
+            ("ar", "ar_EG", "المشاركون", "إظهار علم مع هذا المنشور", "نشر")
         ] {
             let size: UIContentSizeCategory? = language == "de" ? .accessibilityLarge : nil
             open(language, locale: locale, size: size)
             button("write")
+            button("hint-open")
+            let prompt = field("hint-question")
+            XCTAssertTrue(prompt.waitForExistence(timeout: waitTime), language)
+            let next = app.buttons["hint-next"]
+            XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: waitTime), language)
+            XCTAssertFalse(field("hint-question").label.isEmpty, language)
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: waitTime), language)
+            show(next)
+            let footerTop = min(app.buttons["audience"].frame.minY, app.buttons["send"].frame.minY)
+            XCTAssertLessThanOrEqual(next.frame.maxY, footerTop, language)
+            XCTAssertGreaterThanOrEqual(app.buttons["hint-close"].frame.minY, app.navigationBars.firstMatch.frame.maxY, language)
+            picture("Hint-" + language)
+            button("hint-close")
             selectAudience(audience)
             let notice = app.staticTexts["store-use"].firstMatch
             XCTAssertTrue(notice.waitForExistence(timeout: waitTime), language)
@@ -1706,7 +1741,10 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.frame.contains(action.frame))
         let publishFrame = action.frame
         let control = choice.switches.firstMatch
+        if control.frame.maxY > publishFrame.minY { app.swipeUp() }
         let initialFrame = control.frame
+        XCTAssertLessThanOrEqual(initialFrame.maxY, publishFrame.minY)
+        XCTAssertTrue(control.isHittable)
         let detail = enableFlag()
         XCTAssertEqual(control.frame, initialFrame)
         XCTAssertEqual(action.frame, publishFrame)

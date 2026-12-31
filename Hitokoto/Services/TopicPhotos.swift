@@ -254,6 +254,11 @@ actor TopicPhotos {
         return photo
     }
 
+    func hintDescription(for topic: Topic) -> String? {
+        if let picture = topic.firstYearPicture { return L(picture.alt) }
+        return localCatalog(topic.photoYear)?[topic.photoIndex].alt
+    }
+
     func cached(_ topic: Topic, size: PhotoSize = .full) async -> TopicPhoto? {
         if let ready = prepared(topic, size) { return ready }
         guard let picture = topic.firstYearPicture ?? localCatalog(topic.photoYear)?[topic.photoIndex],

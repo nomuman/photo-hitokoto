@@ -261,6 +261,12 @@ struct Composer: View {
                     }
             }
             .disabled(submitting || saved)
+            if !saved && !submitting && !overLimit && (!publish || focused) {
+                HintButton(topic: topic) {
+                    if !publish { focused = false }
+                }
+                .id(topic.id)
+            }
             if let errorText { ErrorNote(text: errorText) }
             if draftFailed { ErrorNote(text: L("下書きを保存できません。閉じる前に文章をコピーしてください。")) }
             if publish && rejection == nil && !saved {
@@ -277,7 +283,8 @@ struct Composer: View {
 
     private func photoHeight(in height: CGFloat, width: CGFloat) -> CGFloat? {
         if focused || !publish {
-            let room = writingHeight(in: height) - editorHeight - gap
+            let reserve: CGFloat = !publish && !overLimit && !type.isAccessibilitySize ? 88 + gap : 0
+            let room = writingHeight(in: height) - editorHeight - gap - reserve
             guard height >= 180, room >= minimumPhotoHeight else { return nil }
             let preferred = type.isAccessibilitySize ? 76 : min(192, width * 0.45)
             return min(room, preferred)
