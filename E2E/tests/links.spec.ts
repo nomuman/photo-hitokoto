@@ -24,21 +24,10 @@ test('Unavailable prompts never link to the app', { platforms: ['web'] }, async 
   }
 })
 
-test('Invalidated invitation loses its link and never reaches privacy', { platforms: ['web'] }, async ({ app, browser }) => {
-  const invitation = 'abcdef01'.repeat(6)
-  await app.open('/invite#' + invitation)
-  const open = browser.locator('#open')
-  await expect(open).toBeVisible()
-  await expect(open).toHaveAttribute('href', 'photohitokoto://join#' + invitation)
-  await browser.evaluate(() => { location.hash = 'invalid' })
-  await expect(browser.locator('#invalid')).toBeVisible()
-  await expect(open).toBeHidden()
-  await expect(browser.locator('#open[href]')).toHaveCount(0)
-  await browser.evaluate(value => { location.hash = value }, invitation)
-  await expect(open).toBeVisible()
-  await browser.locator('a[href^="/privacy"]').tap()
-  await expect(browser).toHaveURL(/\/privacy#(ja|ar)$/)
-  expect(await browser.evaluate(() => document.referrer)).toBe('')
+test('Retired links cannot open a group or redirect to another page', { platforms: ['web'] }, async ({ app, browser }) => {
+  await app.open('/invite#' + 'abcdef01'.repeat(6))
+  await expect(browser.locator('a, script')).toHaveCount(0)
+  expect(await browser.evaluate(async () => (await fetch(location.href, { redirect: 'error' })).status)).toBe(404)
 })
 
 test('Language selection shows one readable privacy article', { platforms: ['web'] }, async ({ app, browser }) => {

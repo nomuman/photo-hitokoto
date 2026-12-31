@@ -544,7 +544,7 @@ struct VisibilitySheet: View {
                             .accessibilityIdentifier("withdraw")
                     } else {
                         if !record.deliveries.isEmpty {
-                            Text(L("以前の「輪」のメンバーには、今も見える場合があります。「みんなの投稿」には載りません。"))
+                            Text(L("以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。"))
                             Button { withdraw(record) } label: {
                                 PendingLabel(pending: pending?.action == .withdraw) { Text(L("以前の共有を取り消す")) }
                             }

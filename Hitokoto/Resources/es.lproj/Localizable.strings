@@ -65,7 +65,7 @@
 "キャンセル" = "Cancelar";
 "公開範囲" = "Visibilidad";
 "自分だけに保存しました。" = "Guardado en privado.";
-"以前の「輪」のメンバーには、今も見える場合があります。「みんなの投稿」には載りません。" = "Los miembros de un grupo anterior aún podrían verlo. No aparece en «Publicaciones».";
+"以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。" = "Compartiste este texto en un grupo antiguo. No aparece en «Publicaciones».";
 "以前の共有を取り消す" = "Retirar de los grupos anteriores";
 "この投稿は公開を停止しています。" = "La publicación ya no está visible.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "No sabemos si se publicó. Aun así puedes retirarlo.";

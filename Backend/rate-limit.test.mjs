@@ -11,11 +11,11 @@ test('edge checks credentials and separates shared writes from privacy controls'
     return { success: key !== 'write:network' && key !== 'blocked' }
   } }
   const allowed = (action, user = 'user') => allowedAtEdge(limiter, action, user, 'network')
-  for (const action of ['create', 'join', 'post', 'rename', 'invite', 'publish', 'showcase', 'laugh', 'report']) {
+  for (const action of ['publish', 'showcase', 'laugh', 'report']) {
     assert.equal(await allowed(action), false)
     assert.deepEqual(keys.splice(0), ['user', 'write:network'])
   }
-  for (const action of ['withdraw', 'erase', 'removeFlag', 'forget', 'unshare', 'revoke', 'leave', 'remove', 'close']) {
+  for (const action of ['withdraw', 'erase', 'removeFlag', 'forget']) {
     assert.equal(await allowed(action), true)
     assert.deepEqual(keys.splice(0), ['user', 'delete:network'])
   }
@@ -43,7 +43,7 @@ test('local Worker limits one credential across v2 and v3 before calling the Dur
   const request = (path, key = credential) => fetch(new URL(path, root), {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify(path === '/v1' ? { action: 'list' } : { action: 'status', ticket }),
+    body: JSON.stringify(path === '/v1' ? { action: 'forget', entry: ticket } : { action: 'status', ticket }),
     redirect: 'error'
   })
   const untilNextWindow = 60000 - Date.now() % 60000

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { invitationPage, privacyPage } from '../Backend/pages.mjs'
+import { privacyPage } from '../Backend/pages.mjs'
 import { promptPage } from '../Backend/prompt.mjs'
 import { reviewCopy } from '../Backend/alerts/review-strings.mjs'
 import { alertCopy } from '../Backend/alerts/strings.mjs'
@@ -46,7 +46,6 @@ for (const file of readdirSync(new URL(app, root), { recursive: true })) {
 }
 
 const project = read('Hitokoto.xcodeproj/project.pbxproj')
-const invitation = read('Backend/invite.html')
 const privacy = read('Backend/public/privacy.html')
 const support = read('Backend/public/support.html')
 assert(!/TestFlight|<script\b/i.test(privacy + support))
@@ -86,9 +85,7 @@ for (const lang of languages) {
   const page = promptPage('/photo/0.9', lang, Date.UTC(2027, 0, 1))
   assert.equal(page.lang, lang)
   assert(page.body.includes('lang="' + lang + '" dir="' + direction + '"') && page.body.includes('<strong>' + name + '</strong>'), lang + ' shared link')
-  const invite = invitationPage(invitation, lang)
-  assert(!invite.includes('{{') && invite.includes('<small>' + name + '</small>'), lang + ' invitation')
-  assert(invite.includes('href="/privacy#' + lang + '">' + labels.get('プライバシー') + '</a>'), lang + ' privacy link')
+  assert(page.body.includes('href="hitokoto://photo/0.9"'), lang + ' open prompt')
   const policy = privacyPage(privacy, lang)
   assert(policy.includes('<title>' + name + ' · ' + labels.get('プライバシー') + '</title>'), lang + ' privacy title')
   assert(policy.includes('<article data-preferred id="' + lang + '"'), lang + ' preferred language')

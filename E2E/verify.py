@@ -80,13 +80,13 @@ def select(paths):
             if path.startswith("Backend/public/topics/") or name == "photos.wrangler":
                 selected.add("photos")
             if path.startswith(("Backend/alerts/", "Backend/public/privacy")) or name in {
-                "pages", "invite", "prompt", "worker", "alert-route", "review-data", "wrangler",
+                "pages", "prompt", "worker", "alert-route", "review-data", "wrangler",
                 "review-access", "review-passkey", "report-alerts", "_headers"
             }:
                 selected.add("web")
-            if name in {"worker", "world", "club", "rate-limit", "app-transaction", "wrangler", "package", "package-lock"}:
+            if name in {"worker", "world", "club", "validation", "rate-limit", "app-transaction", "wrangler", "package", "package-lock"}:
                 selected.add("publish")
-            if name in {"app-transaction", "world"}:
+            if name in {"app-transaction", "world", "validation"}:
                 selected.add("moderation")
         elif path.startswith("Hitokoto/"):
             if path.startswith("Hitokoto/Resources/Assets.xcassets/Guide"):

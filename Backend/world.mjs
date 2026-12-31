@@ -1,4 +1,4 @@
-import { ClubError, schedule, validated, counter } from './club.mjs'
+import { check, uuid, schedule, validated, counter } from './validation.mjs'
 
 const schema = [
   'CREATE TABLE IF NOT EXISTS writers (id TEXT PRIMARY KEY, credential TEXT NOT NULL UNIQUE, suspended INTEGER NOT NULL DEFAULT 0, storeKey TEXT)',
@@ -56,15 +56,6 @@ export function setupWorld(sql) {
   for (const statement of schema) {
     if (statement.startsWith('CREATE INDEX')) sql.exec(statement)
   }
-}
-
-function check(ok, code = 'invalid', status = 400) {
-  if (!ok) throw new ClubError(code, status)
-}
-
-function uuid(value) {
-  check(typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(value))
-  return value
 }
 
 function photo(input, now) {

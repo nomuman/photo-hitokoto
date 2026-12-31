@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { schedule, validated } from './club.mjs'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { schedule, validated } from './validation.mjs'
 
 const root = process.env.HITOKOTO_BASE ?? 'http://127.0.0.1:8797'
 assert.match(root, /^http:\/\/127\.0\.0\.1:\d+$/)
@@ -63,23 +63,20 @@ test('Japan release and Best cutoff are fixed across time zones', () => {
   assert.throws(() => schedule('2026-12-26', t))
 })
 
-test('only the approved invitation script can run on the public pages', async () => {
-  for (const path of ['/', '/privacy', '/photo/0.9', '/invite']) {
+test('public pages never run scripts', async () => {
+  for (const path of ['/privacy', '/photo/0.9']) {
     const response = await fetch(root + path)
     assert.equal(response.status, 200)
+    assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer')
     const policy = response.headers.get('Content-Security-Policy')
-    const scripts = [...(await response.text()).matchAll(/<script>([\s\S]*?)<\/script>/g)]
-    assert.equal(scripts.length, path === '/invite' ? 1 : 0)
-    const expected = scripts.length
-      ? "'sha256-" + createHash('sha256').update(scripts[0][1]).digest('base64') + "'"
-      : "'none'"
-    assert.equal(policy.split(';').map(s => s.trim()).find(s => s.startsWith('script-src ')), 'script-src ' + expected)
+    assert.doesNotMatch(await response.text(), /<script\b/i)
+    assert.match(policy, /script-src 'none';/)
     assert.match(policy, /frame-ancestors 'none'/)
     assert.match(policy, /base-uri 'none'/)
   }
 })
 
-test('private endpoints, iPhone invitation link and privacy page', async () => {
+test('private endpoints and retired public routes', async () => {
   for (const path of ['/moderate', '/moderation', '/queue', '/status']) {
     assert.equal((await fetch(root + path, { method: 'POST' })).status, 404)
   }
@@ -92,25 +89,21 @@ test('private endpoints, iPhone invitation link and privacy page', async () => {
   }
   assert.equal((await fetch(root + '/v1')).status, 404)
   assert.equal((await fetch(root + '/v1', {method:'POST'})).status, 401)
-  const invitation = await fetch(root + '/invite')
-  assert.equal(invitation.headers.get('Referrer-Policy'), 'no-referrer')
-  assert.match(await invitation.text(), /photohitokoto:\/\/join#/)
-  assert.match(await (await fetch(root + '/privacy')).text(), /プライバシー/)
-  const file = await (await fetch(root + '/.well-known/apple-app-site-association')).json()
-  assert.equal(file.applinks.details[0].components[0]['/'], '/invite')
+  for (const path of ['/', '/invite', '/.well-known/apple-app-site-association']) {
+    const response = await fetch(root + path, { redirect: 'error' })
+    assert.equal(response.status, 404)
+    assert.deepEqual(await response.json(), { error: 'route' })
+  }
 })
 
-test('links respect language preferences without using the visitor’s country or forwarding invitations', async () => {
+test('links respect language preferences without using the visitor’s country', async () => {
   for (const [header, lang] of [['ar-EG', 'ar'], ['en;q=0.4,vi-VN', 'vi'], ['zh-Hant-TW', 'zh-Hant'], ['th-TH', 'th']]) {
     const headers = { 'Accept-Language': header, 'CF-IPCountry': 'JP' }
-    for (const path of ['/photo/0.9', '/invite']) {
-      const res = await fetch(root + path, { headers })
-      assert.equal(res.headers.get('Content-Language'), lang)
-      assert.equal(res.headers.get('Vary'), 'Accept-Language')
-      const page = await res.text()
-      assert(page.includes('<html lang="' + lang + '" dir="' + (lang === 'ar' ? 'rtl' : 'ltr') + '">'))
-      if (path === '/invite') assert(page.includes('href="/privacy#' + lang + '"'))
-    }
+    const res = await fetch(root + '/photo/0.9', { headers })
+    assert.equal(res.headers.get('Content-Language'), lang)
+    assert.equal(res.headers.get('Vary'), 'Accept-Language')
+    const page = await res.text()
+    assert(page.includes('<html lang="' + lang + '" dir="' + (lang === 'ar' ? 'rtl' : 'ltr') + '">'))
     const response = await fetch(root + '/privacy', { headers })
     assert.equal(response.headers.get('Vary'), 'Accept-Language')
     assert.equal(response.headers.get('Content-Language'), lang)
@@ -121,79 +114,14 @@ test('links respect language preferences without using the visitor’s country o
   }
 })
 
-test('one-time invites, membership isolation, idempotent writes and deletion', async t => {
-  const host = client(), friend = client(), other = client()
-  t.after(async () => {
-    for (const user of [host, friend, other]) await user('erase')
-    assert.deepEqual((await host('list')).circles, [])
-  })
-  const first = randomUUID(), second = randomUUID()
-  const create = { circle: first, name: 'おためし', nickname: 'タルト' }
-  const key = { day, circle: first }
-  const account = await host('create', create)
-  assert.equal(account.circles.length, 1)
-  assert.equal((await host('create', create)).circles.length, 1)
-  await host('create', {...create, circle: second, name:'別の輪'})
-  await other('feed', key, 403)
-  const old = await host('invite', key)
-  const { invite } = await host('invite', key)
-  await friend('preview', { invite: old.invite }, 410)
-  assert.deepEqual((await friend('preview', { invite })).preview, { id: first, name: create.name })
-  await friend('feed', key, 403)
-  const member = await friend('join', { invite, nickname: 'プリン' })
-  await other('join', { invite, nickname: 'ナッツ' }, 410)
-  await friend('feed', { circle: second, day }, 403)
-  await friend('invite', key, 403)
-  await friend('close', key, 403)
-  await friend('remove', { ...key, member: account.me.id }, 403)
-  const message = { ...key, slot, entry: randomUUID(), message: '会議はおやつのあとです。' }
-  await host('post', { ...message, message: '　' }, 400)
-  await host('post', { ...message, message: 'あ'.repeat(41) }, 400)
-  await host('post', { ...message, day:'2099-12-31' }, 400)
-  const posted = await host('post', message)
-  const post = posted.items[0].id
-  assert.equal(posted.items[0].entry, message.entry)
-  assert.equal((await host('post', message)).items.length, 1)
-  await host('post', { ...message, message: '差し替え' }, 409)
-  await host('laugh', { ...key, post }, 403)
-  await friend('unshare', { ...key, post }, 403)
-  assert.equal((await friend('feed', key)).items[0].entry, null)
-  const reactions = await Promise.all([friend('laugh', { ...key, post }), friend('laugh', { ...key, post })])
-  for (const r of reactions) {
-    assert.deepEqual(r.items[0].laughs, [member.me.id])
-    assert.deepEqual(r.winners, [])
+test('legacy groups accept only deletion by the original client', async () => {
+  const send = client()
+  for (const action of ['create', 'preview', 'join', 'invite', 'revoke', 'list', 'feed', 'post', 'laugh', 'rename', 'close', 'remove', 'leave', 'unshare']) {
+    assert.deepEqual(await send(action, {}, 409), { error: 'unsupported' })
   }
-  assert.equal((await host('feed', {circle:second, day})).items.length, 0)
-  await host('post', { ...message, circle:second })
-  await friend('post', {...message, entry:randomUUID(), message:'やった！'})
-  await host('remove', { ...key, member:member.me.id })
-  await friend('feed', key, 403)
-  const left = await host('feed', key)
-  assert.equal(left.items.length, 1)
-  assert.equal(left.items[0].laughs.length, 0)
-  const pending = await host('invite', key)
-  await host('revoke', key)
-  await friend('join', { invite:pending.invite, nickname:'プリン' }, 410)
-  await host('forget', {entry:message.entry})
-  assert.equal((await host('feed', key)).items.length, 0)
-  assert.equal((await host('feed', { circle:second,day })).items.length, 0)
-  const link = await host('invite', key)
-  const join = async c => {
-    try {
-      await c('join', {invite:link.invite,nickname:'参加者'})
-      return true
-    } catch (err) {
-      if (err.actual !== 410) throw err
-      return false
-    }
-  }
-  const race = await Promise.all([join(friend), join(other)])
-  assert.equal(race.filter(Boolean).length, 1)
-  const winner = race[0] ? friend : other
-  await winner('leave', key)
-  assert.equal((await host('feed',key)).members.length, 1)
-  await host('close',key)
-  assert.equal((await host('list')).circles.length, 1)
+  await send('forget', { entry: 'invalid' }, 400)
+  assert.deepEqual(await send('forget', { entry: randomUUID() }), { ok: true })
+  assert.deepEqual(await send('erase'), { circles: [] })
 })
 
 test('alert registration has a separate scope and never exposes an unauthenticated moderation route', async () => {

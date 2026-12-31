@@ -65,7 +65,7 @@
 "キャンセル" = "Cancel";
 "公開範囲" = "Visibility";
 "自分だけに保存しました。" = "Saved privately.";
-"以前の「輪」のメンバーには、今も見える場合があります。「みんなの投稿」には載りません。" = "Members of a previous group may still see your caption. It doesn’t appear in Posts.";
+"以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。" = "You shared this caption in an old group. It doesn’t appear in Posts.";
 "以前の共有を取り消す" = "Remove from old groups";
 "この投稿は公開を停止しています。" = "This post is currently hidden from readers.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "We couldn’t confirm whether it was published. You can still take it down.";

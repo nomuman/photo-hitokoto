@@ -289,7 +289,7 @@ test('original Unicode preserved without external translation; personal data and
   }
 })
 
-test('local Worker keeps prior group data separate even with same installation, public and private erasure independent',async t=>{
+test('legacy deletion cannot remove a public caption using the same installation',async t=>{
   const root=process.env.HITOKOTO_BASE ?? 'http://127.0.0.1:8797'
   if (!/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(root)) return t.skip('Public writes run locally only')
   const auth=()=> 'Bearer '+randomBytes(32).toString('hex')
@@ -303,13 +303,11 @@ test('local Worker keeps prior group data separate even with same installation, 
     await send(host,{action:'erase'},'v1')
     for(const user of [host,guest]) await send(user,{action:'erase'})
   })
-  const circle = randomUUID()
-  await send(host,{action:'create',circle,nickname:'ひよこ',name:'昼休み'},'v1')
-  await send(host,{action:'post',day,slot:9,entry:randomUUID(),message:'private ' + circle.slice(0,4),circle},'v1')
   const feed={action:'feed',day,slot:9}
-  assert.ok(!(await send(guest,feed)).items.some(i=>i.message==='private '+circle.slice(0,4)))
   const data=caption('This meeting is over.')
   const {post}=await send(host,data)
+  await send(host,{action:'forget',entry:data.ticket},'v1')
+  await send(host,{action:'erase'},'v1')
   assert.deepEqual((await send(guest,feed)).items,[])
   assert.deepEqual((await send(guest,{action:'feed'})).items,[])
   await send(guest,{action:'laugh',post},'v2',403)
@@ -326,7 +324,7 @@ test('local Worker keeps prior group data separate even with same installation, 
   assert.deepEqual((await send(guest,feed)).items,[])
   await send(host,{action:'withdraw',ticket:data.ticket})
   assert.ok(!(await send(guest,feed)).items.some(i=>i.id===post))
-  assert.equal((await send(host,{action:'feed',day,circle},'v1')).items.length,1)
+  await send(host,feed,'v1',409)
 })
 
 test('rank across photos follows only eligible, visible posts after removal, restoration and erasure', t => {

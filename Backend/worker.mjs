@@ -1,5 +1,6 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
-import { ClubError, initialize, operate } from './club.mjs'
+import { RequestError } from './validation.mjs'
+import { initialize, operate } from './club.mjs'
 import { setupWorld, worldAction, reviewWorld } from './world.mjs'
 import { allowedAtEdge } from './rate-limit.mjs'
 import { verifyDownload } from './app-transaction.mjs'
@@ -7,8 +8,7 @@ import { ReviewAccess } from './review-access.mjs'
 import { ReportAlerts } from './report-alerts.mjs'
 import { alertRoute } from './alert-route.mjs'
 import { language, promptPage } from './prompt.mjs'
-import { invitationPage, privacyPage } from './pages.mjs'
-import invitation from './invite.html'
+import { privacyPage } from './pages.mjs'
 import privacy from './public/privacy.html'
 
 const headers = {
@@ -18,11 +18,10 @@ const headers = {
   'X-Frame-Options': 'DENY'
 }
 const json = (value, status = 200) => Response.json(value, { headers, status })
-const invitationScript = "'sha256-vJ7FgZpHAWgMTqCyyIHNQZW9IXg6t+ZU4KBCDhI52yw='"
-const html = (body, lang, scripts = "'none'") => new Response(body, { headers: {
+const html = (body, lang) => new Response(body, { headers: {
   ...headers, 'Content-Type': 'text/html; charset=utf-8',
   'Content-Language': lang, Vary: 'Accept-Language',
-  'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src ${scripts}; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`
+  'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`
 } })
 const hex = data => Array.from(data, n => n.toString(16).padStart(2, '0')).join('')
 async function digest(text) {
@@ -51,7 +50,6 @@ class LimitedObject extends DurableObject {
   execute(credential, network, input, perform) {
     const now = Date.now()
     if (!this.allow(network, 300, now) || !this.allow(credential, 90, now) ||
-        (input.action === 'create' && !this.allow('new:' + network, 24, now)) ||
         (input.action === 'publish' && (!this.allow('publish:' + network, 30, now) || !this.allow('write:' + credential, 8, now))) ||
         (input.action === 'showcase' && !this.allow('edit:' + credential, 10, now)) ||
         (['withdraw','erase'].includes(input.action) && !this.allow('delete:' + network, 60, now)) ||
@@ -62,7 +60,7 @@ class LimitedObject extends DurableObject {
       const body = this.ctx.storage.transactionSync(() => perform(this.ctx.storage.sql, now))
       return { status: 200, body }
     } catch (error) {
-      if (error instanceof ClubError) return { status: error.status, body: { error: error.message } }
+      if (error instanceof RequestError) return { status: error.status, body: { error: error.message } }
       return { status: 503, body: { error: 'unavailable' } }
     }
   }
@@ -74,8 +72,8 @@ export class HitokotoClub extends LimitedObject {
     initialize(ctx.storage.sql)
   }
 
-  run(credential, network, input, inviteHash) {
-    return this.execute(credential, network, input, (sql, now) => operate(sql, credential, input, now, inviteHash))
+  run(credential, network, input) {
+    return this.execute(credential, network, input, sql => operate(sql, credential, input))
   }
 }
 
@@ -185,14 +183,9 @@ export default {
       const preferences = request.headers.get('Accept-Language')
       const page = promptPage(pathname, preferences, Date.now())
       if (page) return html(page.body, page.lang)
-      if (pathname === '/invite' || pathname === '/' || pathname === '/privacy') {
+      if (pathname === '/privacy') {
         const lang = language(preferences)
-        return pathname === '/invite'
-          ? html(invitationPage(invitation, lang), lang, invitationScript)
-          : html(privacyPage(privacy, lang), lang)
-      }
-      if (pathname === '/.well-known/apple-app-site-association') {
-        return json({ applinks: { details: [{ appIDs: ['W7WQFW7K74.jp.nomuman.photo-hitokoto'], components: [{ '/': '/invite' }] }] } })
+        return html(privacyPage(privacy, lang), lang)
       }
     }
     if (!['/v1', '/v2', '/v3', '/v4'].includes(pathname) || request.method !== 'POST') return json({ error: 'route' }, 404)
@@ -211,19 +204,13 @@ export default {
     const proof = input.appTransaction
     delete input.appTransaction
     if (proof !== undefined && (!store || typeof proof !== 'string' || proof.length > 16_384)) return json({ error: 'store' }, 403)
-    const legacyWrite = world ? !store && publishing : input.action === 'post'
-    if (legacyWrite && (hostname !== '127.0.0.1' || env.ALLOW_LEGACY_POSTS !== 'true')) {
+    if (!world && !['forget', 'erase'].includes(input.action)) return json({ error: 'unsupported' }, 409)
+    if (!store && publishing && (hostname !== '127.0.0.1' || env.ALLOW_LEGACY_POSTS !== 'true')) {
       return json({ error: 'unsupported' }, 409)
     }
     if (store && new TextEncoder().encode(JSON.stringify(input)).length > 4096) return json({ error: 'size' }, 413)
-    const invite = !world && input.action === 'invite' ? hex(crypto.getRandomValues(new Uint8Array(24))) : input.invite
-    if (invite !== undefined && (typeof invite !== 'string' || !/^[a-f0-9]{48}$/.test(invite))) {
-      return json({ error: 'expired' }, 410)
-    }
-    delete input.invite
-    const [credential, network, inviteHash] = await Promise.all([
-      digest((world ? 'world:' : 'device:') + auth), digest('rate:' + (request.headers.get('CF-Connecting-IP') || 'local')),
-      invite ? digest('invite:' + invite) : null
+    const [credential, network] = await Promise.all([
+      digest((world ? 'world:' : 'device:') + auth), digest('rate:' + (request.headers.get('CF-Connecting-IP') || 'local'))
     ])
     if (!await allowedAtEdge(env.API_RATE_LIMITER, input.action, credential, network)) {
       const response = json({ error: 'limit' }, 429)
@@ -237,8 +224,7 @@ export default {
       const { status, body } = store
         ? await object.storeWrite(credential, network, input, country, proof)
         : world ? await object.run(credential, network, input, pathname === '/v3' ? 3 : 2, country)
-          : await object.run(credential, network, input, inviteHash)
-      if (status === 200 && input.action === 'invite') body.invite = invite
+          : await object.run(credential, network, input)
       const response = json(body, status)
       if (status === 429) response.headers.set('Retry-After', '60')
       return response

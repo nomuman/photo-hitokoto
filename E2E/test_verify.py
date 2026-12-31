@@ -27,6 +27,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(verify.select(["Hitokoto/Views/Compose.swift"]), {"ios", "publish", "moderation", "hints"})
         self.assertEqual(verify.select(["Hitokoto/Domain/Journal.swift"]), {"ios", "history", "publish"})
         self.assertEqual(verify.select(["Backend/worker.mjs"]), {"web", "publish"})
+        self.assertEqual(verify.select(["Backend/validation.mjs"]), {"publish", "moderation"})
         self.assertEqual(verify.select(["Backend/app-transaction.mjs"]), {"publish", "moderation"})
 
     def test_web_and_languages_are_independent(self):

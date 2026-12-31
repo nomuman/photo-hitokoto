@@ -65,7 +65,7 @@
 "キャンセル" = "Cancelar";
 "公開範囲" = "Visibilidade";
 "自分だけに保存しました。" = "Salva em privado.";
-"以前の「輪」のメンバーには、今も見える場合があります。「みんなの投稿」には載りません。" = "Os membros de um grupo antigo ainda podem ver a legenda. Ela não aparece em “Publicações”.";
+"以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。" = "Você compartilhou esta legenda em um grupo antigo. Ela não aparece em “Publicações”.";
 "以前の共有を取り消す" = "Retirar dos grupos antigos";
 "この投稿は公開を停止しています。" = "Esta publicação está oculta no momento.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Não foi possível confirmar a publicação. Você ainda pode retirá-la.";
