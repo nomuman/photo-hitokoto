@@ -96,6 +96,10 @@ for (const lang of languages) {
   assert(article && (lang !== 'ar' || article.startsWith(' dir="rtl"')), lang + ' privacy section')
   assert(article.split('</p>').some(p => p.includes(labels.get('お題一覧')) && p.includes('…') && p.includes(labels.get('代表作を選ぶ'))),
     lang + ' privacy missing showcase menu')
+  const formerVoters = [...article.matchAll(/<p data-former-voters>(.*?)<\/p>/g)]
+  assert.equal(formerVoters.length, 1, lang + ' former voter notice')
+  assert(formerVoters[0][1].includes('<strong>' + labels.get('公開した投稿と反応を削除') + '</strong>'),
+    lang + ' former voter deletion option')
   const storeNotice = [...article.matchAll(/<p data-store>([^<]+)<\/p>/g)]
   assert.equal(storeNotice.length, 2, lang + ' download verification and suspension')
   assert(storeNotice[0][1].includes('App Store') && storeNotice[1][1].includes('Apple'), lang + ' store purpose')
