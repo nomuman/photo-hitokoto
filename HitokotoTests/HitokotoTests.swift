@@ -283,7 +283,6 @@ final class TopicTests: XCTestCase {
             }
             for (message, control) in [
                 ("朝と夕方は別のお題です。下書きや「自分だけ」では、ほかの人の投稿は読めません。", "自分だけ"),
-                ("以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。", "みんなの投稿"),
                 ("端末に保存しました。公開できたか確認してください。", "公開状態を確認"),
                 ("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。", "お題一覧"),
                 ("「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。", "お題だけを送る"),
@@ -629,7 +628,6 @@ final class RecordTests: XCTestCase {
         let another = try book.save("別の答え", for: a, at: item.saved.addingTimeInterval(30))
         XCTAssertNotEqual(item.id, another.id)
         XCTAssertEqual(book.answers(for: a), [another, item])
-        XCTAssertEqual(item.deliveries, [:])
     }
 
     func testUpgradeAndMultipleCaptionsPreserveOriginalPublicationAndNextDraft() throws {
@@ -692,33 +690,17 @@ final class RecordTests: XCTestCase {
         XCTAssertNil(new.publication)
     }
 
-    func testBuildOneUpgradeCannotPublishPreviousGroupOrDraft() throws {
+    func testSavedAnswersAndDraftsStayPrivateAfterReload() throws {
         var book = Journal()
-        var old = try book.save("前の仲間だけ", for: a, at: a.release)
-        old.deliveries = ["old": .shared, "second": .unconfirmed]
-        book.records[old.id] = old
+        let record = try book.save("手元に残す", for: a, at: a.release)
         book.drafts[b.id] = "下書き"
-        book.hasJoined = true
-        book.nickname = "会長"
         book.notifications = [.morning]
         let file = JournalFile(directory: try location())
         try file.write(book)
-        let bytes = try Data(contentsOf: file.url)
-        let raw = try XCTUnwrap(String(data: bytes, encoding: .utf8))
-        XCTAssertFalse(raw.contains("publication"))
-        XCTAssertFalse(raw.contains("worldActivity"))
-        var upgraded = try file.load()
-        XCTAssertEqual(upgraded, book)
-        XCTAssertTrue(upgraded.hasLegacy)
-        XCTAssertFalse(upgraded.usesWorld)
-        upgraded.clearLegacy()
-        try file.write(upgraded)
         let after = try file.load()
-        XCTAssertEqual(after.answers(for: a).first?.text, old.text)
-        XCTAssertEqual(after.answers(for: a).first?.deliveries, [:])
-        XCTAssertEqual(after.drafts[b.id], "下書き")
-        XCTAssertEqual(after.notifications, [.morning])
-        XCTAssertFalse(after.hasLegacy)
+        XCTAssertEqual(after, book)
+        XCTAssertFalse(after.usesWorld)
+        XCTAssertEqual(after.answers(for: a).first, record)
         XCTAssertNil(after.answers(for: a).first?.publication)
     }
 
@@ -855,7 +837,7 @@ final class RecordTests: XCTestCase {
         try old.write(to: file.url)
         let model = Notebook(file: file)
         XCTAssertTrue(model.readError)
-        XCTAssertThrowsError(try model.change { $0.nickname = "テスト" })
+        XCTAssertThrowsError(try model.change { $0.publicName = "テスト" })
         XCTAssertEqual(try Data(contentsOf: file.url), old)
     }
 
@@ -864,8 +846,8 @@ final class RecordTests: XCTestCase {
         let model = Notebook(file: JournalFile(directory: dir))
         XCTAssertFalse(model.readError)
         try Data([0]).write(to: dir)
-        XCTAssertThrowsError(try model.change { $0.nickname = "テスト" })
-        XCTAssertEqual(model.journal.nickname, "")
+        XCTAssertThrowsError(try model.change { $0.publicName = "テスト" })
+        XCTAssertNil(model.journal.publicName)
     }
 
     @MainActor func testNotificationDuringCompositionDoesNotLoseDraft() throws {

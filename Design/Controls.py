@@ -294,12 +294,6 @@ for x, person in [(-2.35, blue), (2.35, sky)]:
     slab(x, -2.11, 4.06, 3.04, person, radius=1.48, depth=1.4)
     dot(x, 1.64, 1.65, person, depth=1.18)
 save("People")
-for x in (-3.13, 3.13):
-    slab(x, -1.43, 3.13, 2.56, sky, radius=1.22, depth=1.25)
-    dot(x, 1.2, 1.25, sky)
-slab(0, -2.1, 4.52, 3.3, blue, 2, 1.61, depth=1.54)
-dot(0, 1.99, 1.57, blue, 2)
-save("Group")
 for x in (-1.75, 1.75):
     slab(x, -2.68, 1.97, 3.39, gold, -.55, .36, 19 if x > 0 else -19)
 dot(0, 1.06, 3.58, sun, .4, 1.36)

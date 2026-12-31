@@ -113,10 +113,10 @@ test('only the current iPhone can stop or test, receipt is single use, revoke le
 test('new reports alone trigger alerts, the moderation queue stays private', t => {
   const { alerts, sql, join, status } = prepare(t)
   let signals = 0
-  const act = (id, input, version = 3) => worldAction(sql, id, input, now, version, null, when => {
+  const act = (id, input) => worldAction(sql, id, input, now, null, when => {
     signals++
     alerts.report(when)
-  })
+  }, id.padEnd(43, '_'))
   const publish = id => act(id, { action: 'publish', message: 'local example', ticket: randomUUID(), day: '2026-12-27', slot: 9 })
   const { post } = publish('writer')
   const report = { action: 'report', post, reason: 'privacy' }
@@ -126,7 +126,7 @@ test('new reports alone trigger alerts, the moderation queue stays private', t =
   assert.throws(() => act('reader', { ...report, reason: 'unknown' }), /invalid/)
   assert.equal(signals, 0)
   assert.deepEqual(act('reader', report), { ok: true })
-  act('reader', report, 2)
+  act('reader', report)
   assert.equal(signals, 1)
   assert.equal(status().queued, true)
   assert.equal(alerts.due(), undefined)

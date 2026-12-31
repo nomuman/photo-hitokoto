@@ -6,7 +6,6 @@ struct Record: Identifiable, Codable, Equatable, Sendable {
     let text: String
     let seconds: Int
     let saved: Date
-    var deliveries: [String: Delivery]
     var publication: Publication?
 
     var isPublished: Bool {
@@ -19,12 +18,8 @@ struct Record: Identifiable, Codable, Equatable, Sendable {
         case .visible: return isPublished ? L("公開中") : L("公開状態を確認")
         case .pending, .removing: return L("公開状態を確認")
         case .held: return L("公開停止中")
-        case nil: return deliveries.isEmpty ? L("自分だけ") : L("以前の共有あり")
+        case nil: return L("自分だけ")
         }
-    }
-
-    enum Delivery: String, Codable {
-        case unconfirmed, shared
     }
 }
 
@@ -167,10 +162,8 @@ struct Journal: Codable, Equatable {
     var reviewDays: Set<Int> = []
     var hidden: Set<String> = []
     var blocked: [String: String] = [:]
-    var nickname = ""
     var publicName: String?
     var lastNameChoice: NameChoice?
-    var hasJoined = false
     var worldActivity: Bool?
     var opensReader: Bool?
     var seenLaughs: Set<String>?
@@ -202,10 +195,6 @@ struct Journal: Codable, Equatable {
     var published: [Record] { _records.index.published }
     var publishedTopics: Set<Topic> { _records.index.publishedTopics }
 
-    var hasLegacy: Bool {
-        hasJoined || records.values.contains { !$0.deliveries.isEmpty }
-    }
-
     var usesWorld: Bool {
         worldActivity == true || records.values.contains { $0.publication != nil }
     }
@@ -227,7 +216,7 @@ struct Journal: Codable, Equatable {
         open(topic, at: now)
         let elapsed = max(1, Int(now.timeIntervalSince(opened[topic.id] ?? now)))
         let record = Record(id: id, topic: topic, text: line, seconds: elapsed, saved: now,
-                            deliveries: [:], publication: publish ? Publication(nameChoice: NameChoice(pen: pen, submitted: now)) : nil)
+                            publication: publish ? Publication(nameChoice: NameChoice(pen: pen, submitted: now)) : nil)
         records[id] = record
         opened[topic.id] = nil
         drafts[topic.id] = nil
@@ -246,12 +235,6 @@ struct Journal: Codable, Equatable {
         records[record.id]?.publication = value
         if value?.state == .visible { records[record.id]?.publication?.nameChoice = nil }
         if value != nil { worldActivity = true }
-    }
-
-    mutating func clearLegacy() {
-        for key in Array(records.keys) { records[key]?.deliveries.removeAll() }
-        nickname = ""
-        hasJoined = false
     }
 
     mutating func clearWorld() {

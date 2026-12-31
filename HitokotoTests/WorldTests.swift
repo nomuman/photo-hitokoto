@@ -132,7 +132,7 @@ final class WorldTests: XCTestCase {
             "Trash": [.warningInk], "Alert": [.warningInk], "Offline": [.softInk, .warningInk],
             "Book": [.paper, .secondaryInk], "Copy": [.secondaryInk, .softInk], "Check": [.secondaryInk],
             "Clock": [.softInk], "Help": [.secondaryInk],
-            "People": [.secondaryInk, .secondaryRule], "Group": [.secondaryInk, .secondaryRule],
+            "People": [.secondaryInk, .secondaryRule],
             "PhoneLock": [.softInk, .paper], "PhotoError": [.softInk, .paper, .warningInk],
             "Translate": [.secondaryInk, .softInk]
         ]
@@ -303,13 +303,6 @@ final class WorldTests: XCTestCase {
         XCTAssertNotEqual(ServerFailure(error: "invalid").localizedDescription, Problem.length.localizedDescription)
     }
 
-    func testOnlyPeopleWithOldGroupsSeeTheExtraWarningOnFullDeletion() {
-        let notice = L("以前の「輪」からも抜け、自分の投稿と「笑った」を削除します。自分が作った輪は閉じ、全員の投稿が消えます。")
-        XCTAssertFalse(Notebook.Erasure.all.details(hasLegacy: false).contains(notice))
-        XCTAssertTrue(Notebook.Erasure.all.details(hasLegacy: true).contains(notice))
-        XCTAssertFalse(Notebook.Erasure.world.details(hasLegacy: true).contains(notice))
-    }
-
     func testCanonicalPhotoDatesAndArrivalAcrossTimeZones() {
         for day in [0, 1, 31, 60, 67, 94, 403, 900] {
             for slot in Slot.allCases {
@@ -325,7 +318,7 @@ final class WorldTests: XCTestCase {
 
     func testPostBodyHasOriginalTextAndNoNamesOrMetadata() throws {
         var book = Journal()
-        book.nickname = "Private name"
+        book.publicName = "Private name"
         book.drafts["0.9"] = "Another private draft"
         let record = try book.save("散歩の件、持ち帰ります。", for: photo, at: photo.release)
         let ticket = Publication().ticket
@@ -343,7 +336,6 @@ final class WorldTests: XCTestCase {
         XCTAssertEqual(Set(named.keys), Set(object.keys).union(["pen"]))
         XCTAssertEqual(named["pen"] as? String, "公開する")
         let remove = Command(action: .removeFlag, ticket: ticket)
-        XCTAssertFalse(remove.compatibleWithV2)
         let removal = try JSONEncoder().encode(remove)
         XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: removal), ["action":"removeFlag", "ticket":ticket])
         let read = try JSONEncoder().encode(Command.page(for: nil, before: nil))
@@ -436,14 +428,14 @@ final class WorldTests: XCTestCase {
                               String(repeating: "W", count: 60), "لا يمكنني حضور الاجتماع، حان وقت المشي.",
                               "การประชุมนี้น่าจะพาไปเดินเล่นมากกว่า", "Tôi chỉ nhận lương bằng bánh quy."].enumerated() {
             var book = Journal()
-            book.nickname = "Secret"
+            book.publicName = "Secret"
             let record = try book.save(text, for: photo, at: photo.release)
             let post = try await SocialPost(record, photos: photos)
             XCTAssertEqual(post.image.size, CGSize(width: 1200, height: 1200))
             XCTAssertEqual(post.image.scale, 1)
             XCTAssertEqual(post.body, text + "\n\n" + SocialPost.hashtags + "\n" + photo.link.absoluteString)
             XCTAssertFalse(post.body.contains(record.id))
-            XCTAssertFalse(post.body.contains(book.nickname))
+            XCTAssertFalse(post.body.contains("Secret"))
             XCTAssertNil(book.answers(for: photo).first?.publication)
             let layout = try SocialPost.typeset(text, color: .black)
             XCTAssertEqual(layout.text.string, text)

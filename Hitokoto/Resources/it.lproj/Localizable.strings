@@ -8,7 +8,6 @@
 "公開状態を確認" = "Controlla visibilità";
 "公開停止中" = "Nascosto";
 "自分だけ" = "Solo io";
-"以前の共有あり" = "Condiviso in passato";
 "ひとことを入力してください。" = "Scrivi una didascalia.";
 "60文字まで書けます。" = "Usa al massimo 60 caratteri.";
 "改行や特殊な制御文字は使えません。" = "C’è un carattere non consentito. Rimuovi gli a capo e le tabulazioni o riscrivi il testo a mano.";
@@ -65,8 +64,6 @@
 "キャンセル" = "Annulla";
 "公開範囲" = "Visibilità";
 "自分だけに保存しました。" = "Salvato in privato.";
-"以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。" = "Hai condiviso questa didascalia in un vecchio gruppo. Non compare in «Post».";
-"以前の共有を取り消す" = "Rimuovi dai vecchi gruppi";
 "この投稿は公開を停止しています。" = "Questo post è momentaneamente nascosto.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Non sappiamo se la didascalia è stata pubblicata. Puoi comunque ritirarla.";
 "書いたもの" = "Salvate";
@@ -99,9 +96,7 @@
 "設定" = "Impostazioni";
 "削除する" = "Elimina";
 "公開した投稿と反応を削除" = "Elimina i miei post e le reazioni";
-"旧版の共有データを削除" = "Elimina i dati dei vecchi gruppi";
 "すべての記録を削除" = "Elimina tutti i dati";
-"旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。" = "Uscirai da tutti i gruppi e perderai i tuoi post e le reazioni. I gruppi che hai creato verranno chiusi e i post di tutti i membri saranno eliminati. Le didascalie e le bozze resteranno su questo dispositivo.";
 "投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。" = "Verranno eliminati le didascalie e le bozze su questo dispositivo, i tuoi post, la vetrina, il nome pubblico, le reazioni e le segnalazioni. Le notifiche si interromperanno. Non puoi annullare l’operazione.";
 "ブロックした人" = "Persone bloccate";
 "解除" = "Sblocca";
@@ -210,7 +205,6 @@
 "あと%ld文字減らしてください" = "Caratteri in eccesso (%ld)";
 "ひとことの操作" = "Opzioni della didascalia";
 "この人の投稿がすべて見えなくなります。設定の「ブロックと非表示」から解除できます。" = "Non vedrai più i suoi post. Puoi sbloccarla nelle impostazioni, in «Blocchi e post nascosti».";
-"以前の「輪」からも抜け、自分の投稿と「笑った」を削除します。自分が作った輪は閉じ、全員の投稿が消えます。" = "Uscirai anche dai vecchi gruppi. I gruppi che hai creato verranno chiusi e i post di tutti i membri saranno eliminati.";
 "古い通知の予約が残っています。予約を更新してください。" = "Ci sono ancora vecchi avvisi in programma. Aggiorna la programmazione.";
 "操作を受け付けられませんでした。画面を開き直してください。" = "Impossibile completare la richiesta. Riapri questa schermata.";
 "おすすめ" = "In evidenza";

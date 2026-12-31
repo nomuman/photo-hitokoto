@@ -422,7 +422,7 @@ private struct HistoryRow: View {
         if let record {
             HStack(spacing: 6) {
                 let label = model.timeline.visibilityLabel(for: record)
-                let isPrivate = record.publication == nil && record.deliveries.isEmpty
+                let isPrivate = record.publication == nil
                 if isPrivate || model.timeline.showsPublished(record) {
                     Label(label, image: isPrivate ? .pinLock : .pinPeople)
                         .labelStyle(.iconOnly)

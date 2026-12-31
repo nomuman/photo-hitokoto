@@ -14,7 +14,7 @@ export function uuid(value) {
   return value
 }
 
-export const counter = new Intl.Segmenter('ja', { granularity: 'grapheme' })
+const counter = new Intl.Segmenter('ja', { granularity: 'grapheme' })
 
 export function validated(value, max) {
   check(typeof value === 'string' && value.length <= max * 16)

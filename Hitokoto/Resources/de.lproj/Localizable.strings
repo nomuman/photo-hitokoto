@@ -8,7 +8,6 @@
 "公開状態を確認" = "Sichtbarkeit prüfen";
 "公開停止中" = "Ausgeblendet";
 "自分だけ" = "Nur ich";
-"以前の共有あり" = "Früher geteilt";
 "ひとことを入力してください。" = "Schreib einen Bildtext.";
 "60文字まで書けます。" = "Bis zu 60 Zeichen.";
 "改行や特殊な制御文字は使えません。" = "Ein Zeichen ist nicht zulässig. Entferne Zeilenumbrüche und Tabulatoren oder tippe den Text von Hand ein.";
@@ -65,8 +64,6 @@
 "キャンセル" = "Abbrechen";
 "公開範囲" = "Sichtbarkeit";
 "自分だけに保存しました。" = "Privat gespeichert.";
-"以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。" = "Du hast diesen Text in einer früheren Gruppe geteilt. Unter „Beiträge“ erscheint er nicht.";
-"以前の共有を取り消す" = "Aus früheren Gruppen entfernen";
 "この投稿は公開を停止しています。" = "Dieser Beitrag ist derzeit ausgeblendet.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Wir konnten die Veröffentlichung nicht bestätigen. Du kannst den Beitrag trotzdem zurückziehen.";
 "書いたもの" = "Gespeichert";
@@ -99,9 +96,7 @@
 "設定" = "Einstellungen";
 "削除する" = "Löschen";
 "公開した投稿と反応を削除" = "Meine Beiträge und Reaktionen löschen";
-"旧版の共有データを削除" = "Daten früherer Gruppen löschen";
 "すべての記録を削除" = "Alle Daten löschen";
-"旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。" = "Du verlässt alle Gruppen. Deine Beiträge und Reaktionen darin werden gelöscht. Eigene Gruppen werden mit allen Beiträgen der Mitglieder gelöscht. Texte und Entwürfe bleiben auf diesem Gerät.";
 "投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。" = "Gespeicherte Texte und Entwürfe auf diesem Gerät sowie deine Beiträge, Auswahl, dein Anzeigename, deine Reaktionen und Meldungen werden gelöscht. Mitteilungen werden gestoppt. Das lässt sich nicht rückgängig machen.";
 "ブロックした人" = "Blockierte Personen";
 "解除" = "Freigeben";
@@ -210,7 +205,6 @@
 "あと%ld文字減らしてください" = "%ld Zeichen zu viel";
 "ひとことの操作" = "Optionen für den Text";
 "この人の投稿がすべて見えなくなります。設定の「ブロックと非表示」から解除できます。" = "Du siehst keine Beiträge dieser Person mehr. Unter „Blockiert und ausgeblendet“ in den Einstellungen kannst du die Blockierung aufheben.";
-"以前の「輪」からも抜け、自分の投稿と「笑った」を削除します。自分が作った輪は閉じ、全員の投稿が消えます。" = "Du verlässt auch alle früheren Gruppen. Gruppen, die du erstellt hast, werden mit allen Beiträgen der Mitglieder gelöscht.";
 "古い通知の予約が残っています。予約を更新してください。" = "Alte Mitteilungen sind noch eingeplant. Wähle „Zeitplan aktualisieren“.";
 "操作を受け付けられませんでした。画面を開き直してください。" = "Die Anfrage konnte nicht ausgeführt werden. Öffne diese Ansicht noch einmal.";
 "おすすめ" = "Tipps";

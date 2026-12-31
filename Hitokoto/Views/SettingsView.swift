@@ -8,13 +8,11 @@ struct SettingsView: View {
     @Environment(\.openURL) private var launch
     @State private var errorText: String?
     @State private var erasure: Notebook.Erasure?
-    @State private var oldIdentity = false
     @State private var publicIdentity = false
     @State private var showDeletion = false
     @State private var confirmPhotos = false
     @State private var clearedPhotos = false
 
-    private var hasLegacy: Bool { model.journal.hasLegacy || oldIdentity }
     private var selections: Set<Slot> { model.journal.notifications }
 
     var body: some View {
@@ -127,7 +125,6 @@ struct SettingsView: View {
                         if model.journal.usesWorld || publicIdentity {
                             eraseButton(.world)
                         }
-                        if hasLegacy { eraseButton(.legacy) }
                         eraseButton(.all)
                     }
                     if let errorText { ErrorNote(text: errorText) }
@@ -143,7 +140,6 @@ struct SettingsView: View {
             .interactiveDismissDisabled(model.working)
             .task {
                 publicIdentity = await model.api.hasIdentity()
-                oldIdentity = await model.api.hasIdentity(legacy: true)
             }
             .alert(L("保存したお題写真を削除"), isPresented: $confirmPhotos) {
                 Button(L("削除する"), role: .destructive) {
@@ -165,7 +161,7 @@ struct SettingsView: View {
                 Button(L("削除する"), role: .destructive) { erase(mode) }
                     .accessibilityIdentifier("accept-erasure")
                 Button(L("キャンセル"), role: .cancel) {}
-            } message: { mode in Text(mode.details(hasLegacy: hasLegacy)) }
+            } message: { mode in Text(mode.details) }
         }
         .overlay(alignment: .bottom) {
             ConfirmationNotice(result: model.confirmation).padding(.bottom, 16)
@@ -175,7 +171,6 @@ struct SettingsView: View {
     private func eraseButton(_ mode: Notebook.Erasure) -> some View {
         let symbol: ImageResource = switch mode {
         case .world: .pinPeople
-        case .legacy: .pinGroup
         case .all: .pinTrash
         }
         return Button(role: .destructive) { erasure = mode } label: {
@@ -223,18 +218,15 @@ extension Notebook.Erasure {
     var title: String {
         switch self {
         case .world: L("公開した投稿と反応を削除")
-        case .legacy: L("旧版の共有データを削除")
         case .all: L("すべての記録を削除")
         }
     }
 
-    func details(hasLegacy: Bool) -> String {
+    var details: String {
         switch self {
         case .world: return L("公開した投稿、代表作、公開名、反応、通報を削除します。端末の記録と下書きは残ります。")
-        case .legacy: return L("旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。")
         case .all:
-            let summary = L("投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。")
-            return hasLegacy ? summary + "\n\n" + L("以前の「輪」からも抜け、自分の投稿と「笑った」を削除します。自分が作った輪は閉じ、全員の投稿が消えます。") : summary
+            return L("投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。")
         }
     }
 }

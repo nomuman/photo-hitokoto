@@ -1,4 +1,4 @@
-import { check, uuid, schedule, validated, counter } from './validation.mjs'
+import { check, uuid, schedule, validated } from './validation.mjs'
 
 const schema = [
   'CREATE TABLE IF NOT EXISTS writers (id TEXT PRIMARY KEY, credential TEXT NOT NULL UNIQUE, suspended INTEGER NOT NULL DEFAULT 0, storeKey TEXT)',
@@ -18,7 +18,6 @@ const schema = [
   'CREATE TABLE IF NOT EXISTS retired (credential TEXT NOT NULL, ticket TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY(credential, ticket))',
   'CREATE INDEX IF NOT EXISTS expires ON retired(until)',
   'CREATE INDEX IF NOT EXISTS slotLeaders ON captions(day,slot,held,score DESC,seq)',
-  'CREATE TABLE IF NOT EXISTS extended (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE)',
   'CREATE TABLE IF NOT EXISTS publicNames (writer TEXT PRIMARY KEY REFERENCES writers(id) ON DELETE CASCADE, normalized TEXT NOT NULL UNIQUE, pen TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS signatures (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE, pen TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS showcase (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE,writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE,pen TEXT)',
@@ -34,8 +33,6 @@ function createTables(sql) {
 }
 
 export function setupWorld(sql) {
-  sql.exec('DROP TABLE IF EXISTS selections')
-  sql.exec('DROP TABLE IF EXISTS weeklyTotals')
   createTables(sql)
   const [writers] = sql.exec("SELECT sql FROM sqlite_master WHERE type='table' AND name='writers'").toArray()
   if (!/\bstoreKey\b/i.test(writers.sql)) sql.exec('ALTER TABLE writers ADD COLUMN storeKey TEXT')
@@ -43,7 +40,7 @@ export function setupWorld(sql) {
   if (!/\bcountry\b/i.test(existing.sql)) sql.exec('ALTER TABLE captions ADD COLUMN country TEXT')
   const migrate = /UNIQUE\(writer,day,slot\)/i.test(existing?.sql.replace(/\s/g, '') ?? '')
   if (migrate) {
-    const tables = ['captions', 'reactions', 'reports', 'pendingReviews', 'extended', 'showcase', 'signatures', 'notices']
+    const tables = ['captions', 'reactions', 'reports', 'pendingReviews', 'showcase', 'signatures', 'notices']
     for (const table of tables) sql.exec('ALTER TABLE ' + table + ' RENAME TO old_' + table)
     createTables(sql)
     for (const table of tables) {
@@ -129,13 +126,12 @@ function published(all, reader, day, slot) {
   return !!reader && all('SELECT 1 FROM captions WHERE writer=? AND day=? AND slot=? AND held=0 LIMIT 1', reader, day, slot).length > 0
 }
 
-function readPage(all, reader, input, now, modern) {
+function readPage(all, reader, input, now) {
   const before = input.before ?? Number.MAX_SAFE_INTEGER
   check(Number.isSafeInteger(before) && before > 0)
   const filtered = input.day !== undefined || input.slot !== undefined
   const shelf = input.shelf ?? 'latest'
   check(['latest', 'picks', 'liked', 'responses', 'portfolio'].includes(shelf))
-  check(modern || shelf === 'latest')
   check(!filtered || shelf === 'latest')
   check(input.author === undefined || shelf === 'portfolio')
   if (filtered) {
@@ -151,7 +147,6 @@ function readPage(all, reader, input, now, modern) {
   const params = []
   let limit = pageSize
   let ranked = false
-  if (!modern) condition += ' AND NOT EXISTS (SELECT 1 FROM extended WHERE post=c.id)'
   if (filtered) {
     condition += ' AND c.day=? AND c.slot=?'
     params.push(input.day, input.slot)
@@ -186,14 +181,14 @@ function readPage(all, reader, input, now, modern) {
     }
     limit = 3
   }
-  const extra = shelf === 'portfolio' ? ', c.country,p.pen,1 AS featured' : modern ? ', c.country,s.pen,s.post IS NOT NULL AS featured' : ''
-  const join = (modern && shelf !== 'portfolio' ? ' LEFT JOIN showcase s ON s.post=c.id' : '') +
-    (modern ? ' LEFT JOIN signatures sig ON sig.post=c.id' : '')
+  const extra = shelf === 'portfolio' ? ', c.country,p.pen,1 AS featured' : ', c.country,s.pen,s.post IS NOT NULL AS featured'
+  const join = (shelf !== 'portfolio' ? ' LEFT JOIN showcase s ON s.post=c.id' : '') +
+    ' LEFT JOIN signatures sig ON sig.post=c.id'
   const order = ranked ? 'c.day DESC,c.slot DESC,c.seq DESC' : cursor + ' DESC'
   const rows = all(
     'SELECT ' + cursor + ' AS seq,c.id,c.writer AS author,c.day,c.slot,c.message,' +
     ' CASE WHEN c.writer=? THEN c.ticket END AS ticket,c.laughs,c.score,' +
-    ' EXISTS (SELECT 1 FROM reactions WHERE post=c.id AND writer=?) AS reacted' + extra + (modern ? ',sig.pen AS signature' : '') +
+    ' EXISTS (SELECT 1 FROM reactions WHERE post=c.id AND writer=?) AS reacted' + extra + ',sig.pen AS signature' +
     ' FROM ' + source + join + ' WHERE ' + condition + ' AND ' + cursor + ' < ?' +
     ' ORDER BY ' + order + ' LIMIT ?', reader, reader, ...params, before, limit + 1)
   const more = rows.length > limit
@@ -224,16 +219,14 @@ function readPage(all, reader, input, now, modern) {
         const [best] = all('SELECT score FROM captions WHERE day=? AND held=0 ORDER BY score DESC LIMIT 1', item.day)
         scores.set(item.day, best.score)
       }
-      if (modern && !scores.has(slotKey)) {
+      if (!scores.has(slotKey)) {
         const [best] = all('SELECT score FROM captions WHERE day=? AND slot=? AND held=0 ORDER BY score DESC LIMIT 1', item.day, item.slot)
         scores.set(slotKey, best.score)
       }
     }
     item.best = item.score === scores.get(item.day)
-    if (modern) {
-      item.featured = Boolean(item.featured)
-      item.slotBest = item.score === scores.get(slotKey)
-    }
+    item.featured = Boolean(item.featured)
+    item.slotBest = item.score === scores.get(slotKey)
     delete item.score
     items.push(item)
   }
@@ -250,17 +243,14 @@ const countries = new Set((
   'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'
 ).split(' '))
 
-export function worldAction(sql, credential, input, now, version = 2, networkCountry = null, onReport, verifiedKey) {
-  const modern = version === 3 || version === 4
+export function worldAction(sql, credential, input, now, networkCountry = null, onReport, verifiedKey) {
   const exec = (query, ...params) => sql.exec(query, ...params)
   const all = (query, ...params) => exec(query, ...params).toArray()
   const one = (query, ...params) => all(query, ...params)[0]
   const { action } = input
-  const account = one(version === 4
-    ? 'SELECT id,suspended,storeKey FROM writers WHERE credential=?'
-    : 'SELECT id,suspended FROM writers WHERE credential=?', credential)
+  const account = one('SELECT id,suspended,storeKey FROM writers WHERE credential=?', credential)
   const reader = account?.id ?? ''
-  if (action === 'feed') return readPage(all, account?.suspended ? '' : reader, input, now, modern)
+  if (action === 'feed') return readPage(all, account?.suspended ? '' : reader, input, now)
   if (action === 'status') {
     const row = one('SELECT id,held FROM captions WHERE writer=? AND ticket=?', reader, uuid(input.ticket))
     return row ? { state: row.held ? 'held' : 'public', post: row.id } : { state: 'absent' }
@@ -275,14 +265,14 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
     exec('DELETE FROM captions WHERE writer=? AND ticket=?', reader, ticket)
     return { ok: true }
   }
-  if (modern && action === 'removeName') {
+  if (action === 'removeName') {
     const row = one('SELECT id FROM captions WHERE writer=? AND ticket=?', reader, uuid(input.ticket))
     check(row, 'gone', 404)
     exec('DELETE FROM signatures WHERE post=?', row.id)
     exec('UPDATE showcase SET pen=NULL WHERE post=?', row.id)
     return { ok: true }
   }
-  if (modern && action === 'removeFlag') {
+  if (action === 'removeFlag') {
     check(one('UPDATE captions SET country=NULL WHERE writer=? AND ticket=? RETURNING id', reader, uuid(input.ticket)), 'gone', 404)
     return { ok: true }
   }
@@ -296,26 +286,24 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
   check(!account?.suspended, 'suspended', 403)
   check(!one("SELECT 1 FROM retired WHERE credential=? AND ticket='*' AND until>?", credential, now), 'retired', 409)
   const writer = () => {
-    if (version === 4) {
-      if (account?.storeKey) {
-        check(!verifiedKey || account.storeKey === verifiedKey, 'storeMismatch', 403)
-      } else {
-        check(typeof verifiedKey === 'string' && /^[A-Za-z0-9_-]{43}$/.test(verifiedKey), 'storeRequired', 403)
-        check(!one('SELECT 1 FROM storeStops WHERE storeKey=?', verifiedKey), 'suspended', 403)
-        if (account) exec('UPDATE writers SET storeKey=? WHERE id=?', verifiedKey, account.id)
-      }
+    if (account?.storeKey) {
+      check(!verifiedKey || account.storeKey === verifiedKey, 'storeMismatch', 403)
+    } else {
+      check(typeof verifiedKey === 'string' && /^[A-Za-z0-9_-]{43}$/.test(verifiedKey), 'storeRequired', 403)
+      check(!one('SELECT 1 FROM storeStops WHERE storeKey=?', verifiedKey), 'suspended', 403)
+      if (account) exec('UPDATE writers SET storeKey=? WHERE id=?', verifiedKey, account.id)
     }
     if (account) return account.id
     const id = crypto.randomUUID()
-    exec('INSERT INTO writers(id,credential,storeKey) VALUES(?,?,?)', id, credential, version === 4 ? verifiedKey : null)
+    exec('INSERT INTO writers(id,credential,storeKey) VALUES(?,?,?)', id, credential, verifiedKey)
     return id
   }
-  if (modern && action === 'showcase') return showcase(one, exec, reader, input)
+  if (action === 'showcase') return showcase(one, exec, reader, input)
   if (action === 'publish') {
     const ticket = uuid(input.ticket)
     check(!one('SELECT 1 FROM retired WHERE credential=? AND ticket=? AND until>?', credential, ticket, now), 'retired', 409)
     photo(input, now)
-    const message = publicCaption(input.message, modern ? 60 : 40)
+    const message = publicCaption(input.message)
     const author = writer()
     const previous = one('SELECT * FROM captions WHERE writer=? AND ticket=?', author, ticket)
     if (previous) {
@@ -323,13 +311,12 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
       return { state: previous.held ? 'held' : 'public', post: previous.id }
     }
     const post = crypto.randomUUID()
-    const country = modern && input.showFlag === true && countries.has(networkCountry) ? networkCountry : null
+    const country = input.showFlag === true && countries.has(networkCountry) ? networkCountry : null
     exec('INSERT INTO captions(id,writer,ticket,day,slot,message,sent,country) VALUES(?,?,?,?,?,?,?,?)',
       post, author, ticket, input.day, input.slot, message, now, country)
-    if (modern && input.pen !== undefined) {
+    if (input.pen !== undefined) {
       exec('INSERT INTO signatures(post,pen) VALUES(?,?)', post, claimName(one, author, input.pen))
     }
-    if (modern && [...counter.segment(message)].length > 40) exec('INSERT INTO extended VALUES(?)', post)
     return { state: 'public', post }
   }
   check(action === 'laugh' || action === 'report')

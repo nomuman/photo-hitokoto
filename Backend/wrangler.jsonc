@@ -3,7 +3,6 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "vars": { "ALLOW_LEGACY_POSTS": "false" },
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false },
@@ -21,7 +20,6 @@
   ],
   "durable_objects": {
     "bindings": [
-      { "name": "CLUB", "class_name": "HitokotoClub" },
       { "name": "WORLD", "class_name": "HitokotoWorld" }
     ]
   },

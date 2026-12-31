@@ -610,13 +610,13 @@ struct VisibilitySheet: View {
     var body: some View {
         NavigationStack {
             if let record = pending?.record ?? model.journal.records[recordID] {
-                let canPublish = record.publication == nil && record.deliveries.isEmpty && rejection == nil
+                let canPublish = record.publication == nil && rejection == nil
                 let pinAction = canPublish && !type.isAccessibilitySize && height != .compact
                 VStack(spacing: 16) {
                     TopicImage(topic: record.topic).frame(maxHeight: canPublish ? 144 : LayoutScale.photoHeight)
                     AnswerText(value: record.text)
                         .padding(.vertical, 4)
-                    if record.publication == nil && record.deliveries.isEmpty {
+                    if record.publication == nil {
                         Label(record.visibility, image: .pinLock)
                             .font(.seedSubheadline)
                             .foregroundStyle(Color.softInk)
@@ -646,14 +646,7 @@ struct VisibilitySheet: View {
                             .buttonStyle(ActionStyle(level: .withdrawal, pending: pending?.action == .withdraw))
                             .accessibilityIdentifier("withdraw")
                     } else {
-                        if !record.deliveries.isEmpty {
-                            Text(L("以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。"))
-                            Button { withdraw(record) } label: {
-                                PendingLabel(pending: pending?.action == .withdraw) { Text(L("以前の共有を取り消す")) }
-                            }
-                                .buttonStyle(ActionStyle(level: .withdrawal, pending: pending?.action == .withdraw))
-                                .accessibilityIdentifier("withdraw-legacy")
-                        } else if let rejection {
+                        if let rejection {
                             ErrorNote(text: rejection)
                         } else {
                             PublicationInfo()

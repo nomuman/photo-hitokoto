@@ -8,7 +8,6 @@
 "公開状態を確認" = "Check visibility";
 "公開停止中" = "Hidden";
 "自分だけ" = "Only me";
-"以前の共有あり" = "Earlier sharing";
 "ひとことを入力してください。" = "Enter a caption.";
 "60文字まで書けます。" = "Use up to 60 characters.";
 "改行や特殊な制御文字は使えません。" = "This caption contains an unsupported character. Remove line breaks and tabs, or try typing it instead of pasting.";
@@ -65,8 +64,6 @@
 "キャンセル" = "Cancel";
 "公開範囲" = "Visibility";
 "自分だけに保存しました。" = "Saved privately.";
-"以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。" = "You shared this caption in an old group. It doesn’t appear in Posts.";
-"以前の共有を取り消す" = "Remove from old groups";
 "この投稿は公開を停止しています。" = "This post is currently hidden from readers.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "We couldn’t confirm whether it was published. You can still take it down.";
 "書いたもの" = "Saved";
@@ -99,9 +96,7 @@
 "設定" = "Settings";
 "削除する" = "Delete";
 "公開した投稿と反応を削除" = "Delete my posts and reactions";
-"旧版の共有データを削除" = "Delete old group data";
 "すべての記録を削除" = "Delete all data";
-"旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。" = "You’ll leave all groups and lose your group posts and reactions. Groups you created will close and everyone’s posts in them will be deleted. Saved captions and drafts stay on this device.";
 "投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。" = "This permanently deletes your saved captions and drafts on this device, posts, showcase, public name, reactions and reports. Notifications will stop.";
 "ブロックした人" = "Blocked people";
 "解除" = "Unblock";
@@ -210,7 +205,6 @@
 "あと%ld文字減らしてください" = "Over the limit by %ld";
 "ひとことの操作" = "Caption options";
 "この人の投稿がすべて見えなくなります。設定の「ブロックと非表示」から解除できます。" = "You won’t see any posts from this person. You can unblock them in Settings under Blocked and hidden.";
-"以前の「輪」からも抜け、自分の投稿と「笑った」を削除します。自分が作った輪は閉じ、全員の投稿が消えます。" = "You’ll also leave all old groups. Groups you created will close and everyone’s posts in them will be deleted.";
 "古い通知の予約が残っています。予約を更新してください。" = "Some old notifications are still scheduled. Choose Update notifications to try again.";
 "操作を受け付けられませんでした。画面を開き直してください。" = "Couldn’t complete the request. Reopen this screen and try again.";
 "おすすめ" = "Picks";

@@ -72,7 +72,7 @@ enum Report: String, CaseIterable, Identifiable, Encodable {
 
 struct Command: Encodable {
     enum Action: String, Encodable {
-        case feed, publish, removeFlag, removeName, withdraw, status, laugh, report, erase, forget, showcase
+        case feed, publish, removeFlag, removeName, withdraw, status, laugh, report, erase, showcase
     }
     let action: Action
     var day: String?
@@ -82,7 +82,6 @@ struct Command: Encodable {
     var post: String?
     var before: Int64?
     var reason: Report?
-    var entry: String?
     var shelf: Shelf?
     var author: String?
     var pen: String?
@@ -98,13 +97,6 @@ struct Command: Encodable {
     static func page(for topic: Topic?, before: Int64?, shelf: Shelf = .latest, author: String? = nil) -> Self {
         Self(action: .feed, day: topic?.dayKey, slot: topic?.slot, before: before,
              shelf: shelf == .latest ? nil : shelf, author: author)
-    }
-
-    var compatibleWithV2: Bool {
-        switch action {
-        case .status, .withdraw, .erase: true
-        default: false
-        }
     }
 }
 
@@ -142,7 +134,7 @@ final class NoRedirect: NSObject, URLSessionTaskDelegate {
 
 actor WorldAPI {
     private enum Limit: Hashable {
-        case world, legacy, operation(Command.Action)
+        case world, operation(Command.Action)
     }
 
     private var retryAfter: [Limit: ContinuousClock.Instant] = [:]
@@ -160,7 +152,6 @@ actor WorldAPI {
     private let refreshProof: DownloadProof?
     private var refreshOnNextWrite = false
     private static let verified = Data("store-v1".utf8)
-    private var usePrevious = false
 
     init(account: String = "world-installation", base: URL = service, configuration config: URLSessionConfiguration = .ephemeral,
          downloadProof: DownloadProof? = nil, refreshProof: DownloadProof? = nil) {
@@ -170,11 +161,17 @@ actor WorldAPI {
         config.urlCache = nil
         config.urlCredentialStorage = nil
         session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
-        endpoint = base
+        endpoint = base.appending(path: "api/v1")
         self.account = account
         #if DEBUG && targetEnvironment(simulator)
         if base.host == "127.0.0.1" {
-            self.downloadProof = downloadProof
+            if let downloadProof {
+                self.downloadProof = downloadProof
+            } else if base == Self.service {
+                self.downloadProof = { "local-test" }
+            } else {
+                self.downloadProof = nil
+            }
             self.refreshProof = refreshProof
             return
         }
@@ -207,11 +204,11 @@ actor WorldAPI {
         return try await refreshProof()
     }
 
-    private func identity(_ legacy: Bool) -> [String: Any] {
+    private var identity: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "jp.nomuman.photo-hitokoto",
-            kSecAttrAccount as String: legacy ? "circle-installation" : account
+            kSecAttrAccount as String: account
         ]
     }
 
@@ -221,8 +218,8 @@ actor WorldAPI {
         var token: String { data.map { String(format: "%02x", $0) }.joined() }
     }
 
-    private func stored(_ legacy: Bool) throws -> Access? {
-        var query = identity(legacy)
+    private func stored() throws -> Access? {
+        var query = identity
         query[kSecReturnData as String] = true
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -235,49 +232,45 @@ actor WorldAPI {
     }
 
     func needsStoreCheck() -> Bool {
-        (try? stored(false))?.verified != true
+        (try? stored())?.verified != true
     }
 
     private func setVerified(_ verified: Bool, for access: Access) {
-        guard let current = try? stored(false), current.data == access.data, current.verified != verified else { return }
+        guard let current = try? stored(), current.data == access.data, current.verified != verified else { return }
         let change = [kSecAttrGeneric as String: verified ? Self.verified : Data()]
-        SecItemUpdate(identity(false) as CFDictionary, change as CFDictionary)
+        SecItemUpdate(identity as CFDictionary, change as CFDictionary)
     }
 
-    private func access(for action: Command.Action, legacy: Bool) throws -> Access {
-        if let current = try stored(legacy) { return current }
-        guard !legacy, action == .publish else { throw Problem.credential }
+    private func access(for action: Command.Action) throws -> Access {
+        if let current = try stored() { return current }
+        guard action == .publish else { throw Problem.credential }
         var bytes = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { throw Problem.credential }
         let data = Data(bytes)
-        var item = identity(legacy)
+        var item = identity
         item[kSecValueData as String] = data
         item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Problem.credential }
         return Access(data: data, verified: false)
     }
 
-    func hasIdentity(legacy: Bool = false) -> Bool {
-        SecItemCopyMatching(identity(legacy) as CFDictionary, nil) == errSecSuccess
+    func hasIdentity() -> Bool {
+        SecItemCopyMatching(identity as CFDictionary, nil) == errSecSuccess
     }
 
-    func clearIdentity(legacy: Bool = false) throws {
-        let status = SecItemDelete(identity(legacy) as CFDictionary)
+    func clearIdentity() throws {
+        let status = SecItemDelete(identity as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw Problem.credential }
     }
 
-    func send<T: Decodable>(_ command: Command, legacy: Bool = false, as type: T.Type = T.self) async throws -> T {
-        guard !legacy || command.action == .forget || command.action == .erase else { throw Problem.changed }
-        let scope: Limit = legacy ? .legacy : .world
+    func send<T: Decodable>(_ command: Command, as type: T.Type = T.self) async throws -> T {
         let now = ContinuousClock.now
-        if let deadline = retryAfter[scope], deadline > now { throw ServerFailure(error: "limit") }
-        if !legacy, let deadline = retryAfter[.operation(command.action)], deadline > now {
+        if let deadline = retryAfter[.world], deadline > now { throw ServerFailure(error: "limit") }
+        if let deadline = retryAfter[.operation(command.action)], deadline > now {
             throw ServerFailure(error: "limit")
         }
-        let store = !legacy && downloadProof != nil && command.action == .publish
-        let route = legacy ? "v1" : (store ? "v4" : (usePrevious ? "v2" : "v3"))
-        if route == "v2", !command.compatibleWithV2 { throw ServerFailure(error: "unsupported") }
-        let access = try access(for: command.action, legacy: legacy)
+        let store = downloadProof != nil && command.action == .publish
+        let access = try access(for: command.action)
         var body = command
         body.appTransaction = nil
         if store, !access.verified, let downloadProof {
@@ -288,7 +281,7 @@ actor WorldAPI {
                 throw ServerFailure(error: "store")
             }
         }
-        var request = URLRequest(url: endpoint.appending(path: route))
+        var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer " + access.token, forHTTPHeaderField: "Authorization")
@@ -298,19 +291,14 @@ actor WorldAPI {
             guard let result = response as? HTTPURLResponse else { throw Problem.connection }
             if result.statusCode == 429 {
                 let seconds = result.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init)
-                let limit: Limit = legacy || seconds != nil ? scope : .operation(command.action)
+                let limit: Limit = seconds != nil ? .world : .operation(command.action)
                 let deadline = ContinuousClock.now.advanced(by: .seconds(min(3600, max(1, seconds ?? 60))))
                 retryAfter[limit] = max(retryAfter[limit] ?? deadline, deadline)
                 throw ServerFailure(error: "limit")
             }
-            if route == "v4", result.statusCode == 404 { throw ServerFailure(error: "unsupported") }
-            if route == "v3", result.statusCode == 404,
-               (try? JSONDecoder().decode(ServerFailure.self, from: data))?.error == "route" {
-                usePrevious = true
-                return try await send(command, as: type)
-            }
             guard result.statusCode == 200 else {
                 let failure = (try? JSONDecoder().decode(ServerFailure.self, from: data)) ?? ServerFailure(error: "server")
+                if result.statusCode == 404, failure.error == "route" { throw ServerFailure(error: "unsupported") }
                 if result.statusCode == 403, body.appTransaction != nil, failure.error == "store" {
                     refreshOnNextWrite = true
                 }
@@ -328,11 +316,5 @@ actor WorldAPI {
         } catch {
             throw Problem.connection
         }
-    }
-
-    func clearLegacy() async throws {
-        struct Previous: Decodable { let circles: [String] }
-        let result: Previous = try await send(Command(action: .erase), legacy: true)
-        guard result.circles.isEmpty else { throw Problem.changed }
     }
 }

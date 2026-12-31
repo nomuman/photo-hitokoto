@@ -455,7 +455,7 @@ private struct ReaderPage: View {
 
     private func actionTitle(_ topic: Topic) -> String {
         if let record = promptRecord(topic) {
-            return record.publication == nil && record.deliveries.isEmpty ? L("公開範囲を確認") : L("公開状態を確認")
+            return record.publication == nil ? L("公開範囲を確認") : L("公開状態を確認")
         }
         return model.journal.drafts[topic.id]?.clean.isEmpty == false ? L("下書きのつづき") : L("ひとことを書く")
     }

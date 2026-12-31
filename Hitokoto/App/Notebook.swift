@@ -265,8 +265,7 @@ final class Notebook {
 
     func publish(_ record: Record, showFlag: Bool = false, pen: String? = nil) async throws {
         try await exclusive {
-            guard journal.records[record.id] == record, record.publication == nil,
-                  record.deliveries.isEmpty else { throw Problem.changed }
+            guard journal.records[record.id] == record, record.publication == nil else { throw Problem.changed }
             try await review(record.text)
             guard journal.records[record.id] == record else { throw Problem.changed }
             let link = Publication(nameChoice: NameChoice(pen: pen))
@@ -354,18 +353,10 @@ final class Notebook {
         try change { try $0.setPublication(nil, for: record) }
     }
 
-    private func removeLegacy(_ record: Record) async throws {
-        guard !record.deliveries.isEmpty else { return }
-        let result: Receipt = try await api.send(Command(action: .forget, entry: record.id), legacy: true)
-        guard result.ok else { throw Problem.changed }
-        try change { $0.records[record.id]?.deliveries.removeAll() }
-    }
-
     func makePrivate(_ record: Record) async throws {
         try await exclusive {
             guard let current = journal.records[record.id], current.topic == record.topic else { throw Problem.changed }
             try await withdrawPublic(current)
-            try await removeLegacy(current)
         }
     }
 
@@ -373,7 +364,6 @@ final class Notebook {
         try await exclusive {
             guard let current = journal.records[record.id], current.topic == record.topic else { throw Problem.changed }
             try await withdrawPublic(current)
-            try await removeLegacy(current)
             try change { try $0.delete(current) }
             confirm(L("ひとことを削除しました"))
         }
@@ -572,7 +562,7 @@ final class Notebook {
     }
 
     enum Erasure: String, Identifiable {
-        case world, legacy, all
+        case world, all
         var id: String { rawValue }
     }
 
@@ -580,9 +570,8 @@ final class Notebook {
         guard pendingLaughs.isEmpty else { throw Problem.busy }
         cancelShare()
         try await exclusive {
-            let legacy = await api.hasIdentity(legacy: true)
             let online = await api.hasIdentity()
-            if mode != .legacy && (journal.usesWorld || online) {
+            if journal.usesWorld || online {
                 let receipt: Receipt = try await api.send(Command(action: .erase))
                 guard receipt.ok else { throw Problem.changed }
                 readerPath = []
@@ -591,11 +580,6 @@ final class Notebook {
                 feedback.invalidate()
                 try change { $0.clearWorld() }
                 try await api.clearIdentity()
-            }
-            if mode != .world && (journal.hasLegacy || legacy) {
-                try await api.clearLegacy()
-                try change { $0.clearLegacy() }
-                try await api.clearIdentity(legacy: true)
             }
             if mode == .all {
                 try change { $0 = Journal() }

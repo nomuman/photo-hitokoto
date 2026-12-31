@@ -11,7 +11,7 @@ const slot = 9
 test('store-gated publishing does not accept client identifiers or unsigned data', async () => {
   const headers = { Authorization: 'Bearer ' + randomBytes(32).toString('hex'), 'Content-Type': 'application/json' }
   const post = { action: 'publish', day, slot, ticket: randomUUID(), message: '窓際の席' }
-  const send = async (input, status, error, path = '/v4') => {
+  const send = async (input, status, error, path = '/api/v1') => {
     const response = await fetch(root + path, { method: 'POST', headers, body: JSON.stringify(input) })
     assert.equal(response.status, status)
     assert.equal(response.headers.get('Cache-Control'), 'no-store')
@@ -20,32 +20,22 @@ test('store-gated publishing does not accept client identifiers or unsigned data
     return body
   }
   await send(post, 403, 'storeRequired')
-  await send({ action: 'week' }, 409, 'unsupported', '/v3')
-  await send({ action: 'choose', day, slot }, 409, 'unsupported', '/v3')
-  await send({ action: 'choose', day, slot, appTransaction: 'unverified' }, 409, 'unsupported')
+  for (const path of ['/v1', '/v2', '/v3', '/v4', '/api/v2', '/api/v1/']) {
+    await send(post, 404, 'route', path)
+    await send({ action: 'erase' }, 404, 'route', path)
+  }
+  for (const action of ['forget', 'week', 'choose', 'join', 'invite']) {
+    await send({ action }, 400, 'invalid')
+  }
   await send({ ...post, storeKey: randomBytes(32).toString('base64url'), appTransactionId: 'example' }, 403, 'storeRequired')
   await send({ ...post, appTransaction: 'unverified' }, 403, 'store')
-  await send({ ...post, appTransaction: 'unverified' }, 403, 'store', '/v3')
-  await send({ action: 'erase' }, 400, 'invalid')
+  await send({ action: 'erase', appTransaction: 'local-test' }, 403, 'store')
+  await send({ ...post, appTransaction: 'x'.repeat(16_385) }, 403, 'store')
+  await send({ ...post, appTransaction: 'local-test', excess: 'x'.repeat(4100) }, 413, 'size')
   await send({ ...post, excess: 'a'.repeat(4100) }, 413, 'size')
-  const status = await send({ action: 'status', ticket: post.ticket }, 200, null, '/v3')
+  const status = await send({ action: 'status', ticket: post.ticket }, 200)
   assert.equal(status.state, 'absent')
 })
-
-function client() {
-  const auth = randomBytes(32).toString('hex')
-  return async (action, data = {}, status = 200) => {
-    const res = await fetch(root + '/v1', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + auth, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, ...data }),
-      signal: AbortSignal.timeout(45000)
-    })
-    const body = await res.json()
-    assert.equal(res.status, status, action + ': ' + (body.error || res.status))
-    return body
-  }
-}
 
 test('Japanese graphemes, private information and blanks', () => {
   const text = '👩🏻‍🍳'.repeat(40)
@@ -82,13 +72,13 @@ test('private endpoints and retired public routes', async () => {
   }
   const headers = { Authorization: 'Bearer ' + randomBytes(32).toString('hex'), 'Content-Type': 'application/json' }
   for (const action of ['queue', 'suspend', 'restore', 'remove']) {
-    const res = await fetch(root + '/v3', { method: 'POST', headers, body: JSON.stringify({ action }) })
+    const res = await fetch(root + '/api/v1', { method: 'POST', headers, body: JSON.stringify({ action }) })
     assert.equal(res.status, 400)
     assert.equal(res.headers.get('Cache-Control'), 'no-store')
     assert.deepEqual(await res.json(), { error: 'invalid' })
   }
-  assert.equal((await fetch(root + '/v1')).status, 404)
-  assert.equal((await fetch(root + '/v1', {method:'POST'})).status, 401)
+  assert.equal((await fetch(root + '/api/v1')).status, 404)
+  assert.equal((await fetch(root + '/api/v1', {method:'POST'})).status, 401)
   for (const path of ['/', '/invite', '/.well-known/apple-app-site-association']) {
     const response = await fetch(root + path, { redirect: 'error' })
     assert.equal(response.status, 404)
@@ -112,16 +102,6 @@ test('links respect language preferences without using the visitor’s country',
     assert(policy.includes('<article data-preferred id="' + lang + '"'))
     assert.equal(policy.match(/<article data-preferred/g).length, 1)
   }
-})
-
-test('legacy groups accept only deletion by the original client', async () => {
-  const send = client()
-  for (const action of ['create', 'preview', 'join', 'invite', 'revoke', 'list', 'feed', 'post', 'laugh', 'rename', 'close', 'remove', 'leave', 'unshare']) {
-    assert.deepEqual(await send(action, {}, 409), { error: 'unsupported' })
-  }
-  await send('forget', { entry: 'invalid' }, 400)
-  assert.deepEqual(await send('forget', { entry: randomUUID() }), { ok: true })
-  assert.deepEqual(await send('erase'), { circles: [] })
 })
 
 test('alert registration has a separate scope and never exposes an unauthenticated moderation route', async () => {

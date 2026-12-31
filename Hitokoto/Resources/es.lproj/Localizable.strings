@@ -8,7 +8,6 @@
 "公開状態を確認" = "Verificar visibilidad";
 "公開停止中" = "Oculto";
 "自分だけ" = "Solo yo";
-"以前の共有あり" = "Compartido antes";
 "ひとことを入力してください。" = "Escribe un pie de foto.";
 "60文字まで書けます。" = "Usa hasta 60 caracteres.";
 "改行や特殊な制御文字は使えません。" = "Hay un carácter no admitido. Quita los saltos de línea y las tabulaciones o escribe el texto a mano.";
@@ -65,8 +64,6 @@
 "キャンセル" = "Cancelar";
 "公開範囲" = "Visibilidad";
 "自分だけに保存しました。" = "Guardado en privado.";
-"以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。" = "Compartiste este texto en un grupo antiguo. No aparece en «Publicaciones».";
-"以前の共有を取り消す" = "Retirar de los grupos anteriores";
 "この投稿は公開を停止しています。" = "La publicación ya no está visible.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "No sabemos si se publicó. Aun así puedes retirarlo.";
 "書いたもの" = "Guardadas";
@@ -99,9 +96,7 @@
 "設定" = "Ajustes";
 "削除する" = "Eliminar";
 "公開した投稿と反応を削除" = "Eliminar mis publicaciones y reacciones";
-"旧版の共有データを削除" = "Eliminar datos de grupos anteriores";
 "すべての記録を削除" = "Eliminar todos los datos";
-"旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。" = "Saldrás de todos los grupos. Se borrarán tus publicaciones y reacciones en ellos. Los grupos que creaste se cerrarán y se borrarán las publicaciones de todos sus miembros. Los textos y borradores se conservarán en este dispositivo.";
 "投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。" = "Se eliminarán los textos y borradores de este dispositivo y tus publicaciones, selección, nombre público, reacciones y denuncias. Dejarás de recibir notificaciones. Esta acción no se puede deshacer.";
 "ブロックした人" = "Personas bloqueadas";
 "解除" = "Desbloquear";
@@ -210,7 +205,6 @@
 "あと%ld文字減らしてください" = "Caracteres de más (%ld)";
 "ひとことの操作" = "Opciones del texto";
 "この人の投稿がすべて見えなくなります。設定の「ブロックと非表示」から解除できます。" = "Dejarás de ver sus publicaciones. Puedes desbloquearla en «Bloqueos y contenido oculto», en los ajustes.";
-"以前の「輪」からも抜け、自分の投稿と「笑った」を削除します。自分が作った輪は閉じ、全員の投稿が消えます。" = "También saldrás de todos los grupos anteriores. Los grupos que creaste se cerrarán y se borrarán las publicaciones de todos sus miembros.";
 "古い通知の予約が残っています。予約を更新してください。" = "Todavía hay avisos antiguos programados. Elige Actualizar avisos.";
 "操作を受け付けられませんでした。画面を開き直してください。" = "No se pudo completar la solicitud. Vuelve a abrir esta pantalla.";
 "おすすめ" = "Destacados";

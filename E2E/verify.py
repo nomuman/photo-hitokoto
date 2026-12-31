@@ -84,7 +84,7 @@ def select(paths):
                 "review-access", "review-passkey", "report-alerts", "_headers"
             }:
                 selected.add("web")
-            if name in {"worker", "world", "club", "validation", "rate-limit", "app-transaction", "wrangler", "package", "package-lock"}:
+            if name in {"worker", "world", "validation", "rate-limit", "app-transaction", "wrangler", "package", "package-lock"}:
                 selected.add("publish")
             if name in {"app-transaction", "world", "validation"}:
                 selected.add("moderation")

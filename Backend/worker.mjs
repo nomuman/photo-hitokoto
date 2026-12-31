@@ -1,6 +1,5 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
 import { RequestError } from './validation.mjs'
-import { initialize, operate } from './club.mjs'
 import { setupWorld, worldAction, reviewWorld } from './world.mjs'
 import { allowedAtEdge } from './rate-limit.mjs'
 import { verifyDownload } from './app-transaction.mjs'
@@ -28,10 +27,16 @@ async function digest(text) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))))
 }
 
-class LimitedObject extends DurableObject {
+export class HitokotoClub extends DurableObject {}
+
+export class HitokotoWorld extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env)
     this.buckets = new Map()
+    ctx.storage.transactionSync(() => setupWorld(ctx.storage.sql))
+    this.alerts = new ReportAlerts(ctx.storage.sql)
+    this.reviews = new ReviewAccess(this.alerts, ctx.storage)
+    if (env.REPORT_VAPID) ctx.waitUntil(this.scheduleAlerts())
   }
 
   allow(key, count, now) {
@@ -64,48 +69,25 @@ class LimitedObject extends DurableObject {
       return { status: 503, body: { error: 'unavailable' } }
     }
   }
-}
 
-export class HitokotoClub extends LimitedObject {
-  constructor(ctx, env) {
-    super(ctx, env)
-    initialize(ctx.storage.sql)
-  }
-
-  run(credential, network, input) {
-    return this.execute(credential, network, input, sql => operate(sql, credential, input))
-  }
-}
-
-export class HitokotoWorld extends LimitedObject {
-  constructor(ctx, env) {
-    super(ctx, env)
-    ctx.storage.transactionSync(() => setupWorld(ctx.storage.sql))
-    this.alerts = new ReportAlerts(ctx.storage.sql)
-    this.reviews = new ReviewAccess(this.alerts, ctx.storage)
-    if (env.REPORT_VAPID) ctx.waitUntil(this.scheduleAlerts())
-  }
-
-  async storeWrite(credential, network, input, country, proof) {
-    let key
-    if (proof !== undefined) {
+  async run(credential, network, input, country, proof, localTest) {
+    let verifiedKey
+    if (localTest && this.env.LOCAL_TEST_PUBLISH === 'true' && proof === 'local-test') {
+      verifiedKey = credential.slice(0, 43)
+    } else if (proof !== undefined) {
       const now = Date.now()
       if (!this.allow('store:' + network, 30, now) || !this.allow('proof:' + credential, 8, now)) {
         return { status: 429, body: { error: 'limit' } }
       }
       try {
-        key = await verifyDownload(proof, this.env.STORE_SUSPENSION_KEY)
+        verifiedKey = await verifyDownload(proof, this.env.STORE_SUSPENSION_KEY)
       } catch {
         return { status: 403, body: { error: 'store' } }
       }
     }
-    return this.run(credential, network, input, 4, country, key)
-  }
-
-  run(credential, network, input, version, country, verifiedKey) {
     let wake = false
     const result = this.execute(credential, network, input, (sql, now) =>
-      worldAction(sql, credential, input, now, version, country, time => {
+      worldAction(sql, credential, input, now, country, time => {
         this.reviews.invalidatePost(input.post, time)
         wake = this.alerts.report(time)
       }, verifiedKey))
@@ -188,29 +170,24 @@ export default {
         return html(privacyPage(privacy, lang), lang)
       }
     }
-    if (!['/v1', '/v2', '/v3', '/v4'].includes(pathname) || request.method !== 'POST') return json({ error: 'route' }, 404)
+    if (pathname !== '/api/v1' || request.method !== 'POST') return json({ error: 'route' }, 404)
     const auth = request.headers.get('Authorization')
     if (!/^Bearer [0-9a-f]{64}$/.test(auth || '')) return json({ error: 'auth' }, 401)
     if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json' ||
         !['identity', null].includes(request.headers.get('Content-Encoding'))) return json({ error: 'format' }, 415)
-    const store = pathname === '/v4'
-    if (!request.headers.has('Content-Length') || Number(request.headers.get('Content-Length')) > (store ? 20_480 : 4096)) return json({ error: 'size' }, 413)
+    const size = Number(request.headers.get('Content-Length'))
+    if (!size || size > 20_480) return json({ error: 'size' }, 413)
     const input = await request.json().catch(() => null)
     if (!input || typeof input.action !== 'string') return json({ error: 'invalid' }, 400)
-    const world = pathname !== '/v1'
-    if (world && (input.action === 'week' || input.action === 'choose')) return json({ error: 'unsupported' }, 409)
     const publishing = input.action === 'publish'
-    if (store && !publishing) return json({ error: 'invalid' }, 400)
     const proof = input.appTransaction
     delete input.appTransaction
-    if (proof !== undefined && (!store || typeof proof !== 'string' || proof.length > 16_384)) return json({ error: 'store' }, 403)
-    if (!world && !['forget', 'erase'].includes(input.action)) return json({ error: 'unsupported' }, 409)
-    if (!store && publishing && (hostname !== '127.0.0.1' || env.ALLOW_LEGACY_POSTS !== 'true')) {
-      return json({ error: 'unsupported' }, 409)
+    if (proof !== undefined && (!publishing || typeof proof !== 'string' || proof.length > 16_384)) return json({ error: 'store' }, 403)
+    if (size > 4096 && (proof === undefined || new TextEncoder().encode(JSON.stringify(input)).length > 4096)) {
+      return json({ error: 'size' }, 413)
     }
-    if (store && new TextEncoder().encode(JSON.stringify(input)).length > 4096) return json({ error: 'size' }, 413)
     const [credential, network] = await Promise.all([
-      digest((world ? 'world:' : 'device:') + auth), digest('rate:' + (request.headers.get('CF-Connecting-IP') || 'local'))
+      digest('world:' + auth), digest('rate:' + (request.headers.get('CF-Connecting-IP') || 'local'))
     ])
     if (!await allowedAtEdge(env.API_RATE_LIMITER, input.action, credential, network)) {
       const response = json({ error: 'limit' }, 429)
@@ -218,13 +195,9 @@ export default {
       return response
     }
     try {
-      const country = (store || pathname === '/v3') && publishing && input.showFlag === true
-        ? request.cf?.country : null
-      const object = world ? env.WORLD.getByName('captions-v2') : env.CLUB.getByName('testflight-v1')
-      const { status, body } = store
-        ? await object.storeWrite(credential, network, input, country, proof)
-        : world ? await object.run(credential, network, input, pathname === '/v3' ? 3 : 2, country)
-          : await object.run(credential, network, input)
+      const country = publishing && input.showFlag === true ? request.cf?.country : null
+      const object = env.WORLD.getByName('captions-v2')
+      const { status, body } = await object.run(credential, network, input, country, proof, hostname === '127.0.0.1')
       const response = json(body, status)
       if (status === 429) response.headers.set('Retry-After', '60')
       return response

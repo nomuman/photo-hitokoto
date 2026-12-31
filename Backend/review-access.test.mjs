@@ -37,7 +37,7 @@ function context(t) {
   const hash = id()
   alerts.set('device', { hash })
   alerts.set('delivery', { confirmed: true })
-  const send = (user, data, when = now) => storage.transactionSync(() => worldAction(sql, user, data, when, 3, 'JP'))
+  const send = (user, data, when = now) => storage.transactionSync(() => worldAction(sql, user, data, when, 'JP', undefined, user.padEnd(43, '_')))
   const flag = (post, user = 'reader', reason = 'privacy', when = now) =>
     send(user, { action: 'report', post, reason }, when)
   const account = entry('昨日のつづき')
@@ -165,7 +165,7 @@ test('deleting a held post removes only its server content, reactions, reasons, 
   flag(post)
   const { view, page } = listReviews(sql, now)
   assert.ok(decideReview(sql, view, { operation: 'delete', ref: page.items[0].ref }, now))
-  for (const table of ['extended', 'reports', 'showcase', 'notices', 'reactions', 'pendingReviews']) {
+  for (const table of ['reports', 'showcase', 'notices', 'reactions', 'pendingReviews']) {
     assert.equal(db.prepare('SELECT count(*) n FROM ' + table).get().n, 0)
   }
   assert.equal(send('writer', { action: 'status', ticket: item.ticket }).state, 'absent')

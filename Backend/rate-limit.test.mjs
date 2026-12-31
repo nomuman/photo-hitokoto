@@ -15,7 +15,7 @@ test('edge checks credentials and separates shared writes from privacy controls'
     assert.equal(await allowed(action), false)
     assert.deepEqual(keys.splice(0), ['user', 'write:network'])
   }
-  for (const action of ['withdraw', 'erase', 'removeFlag', 'removeName', 'forget']) {
+  for (const action of ['withdraw', 'erase', 'removeFlag', 'removeName']) {
     assert.equal(await allowed(action), true)
     assert.deepEqual(keys.splice(0), ['user', 'delete:network'])
   }
@@ -36,31 +36,30 @@ test('a temporary limiter error does not discard a denial or stop the object fro
 const root = new URL(process.env.HITOKOTO_BASE ?? 'http://127.0.0.1:8797')
 const token = () => randomBytes(32).toString('hex')
 
-test('local Worker limits one credential across v2 and v3 before calling the Durable Object', async t => {
+test('local Worker limits one credential before calling the Durable Object', async t => {
   if (root.hostname !== '127.0.0.1' || root.protocol !== 'http:') return t.skip('loopback only')
   const credential = token()
   const ticket = randomUUID()
-  const request = (path, key = credential) => fetch(new URL(path, root), {
+  const request = (key = credential) => fetch(new URL('/api/v1', root), {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-    body: JSON.stringify(path === '/v1' ? { action: 'forget', entry: ticket } : { action: 'status', ticket }),
+    body: JSON.stringify({ action: 'status', ticket }),
     redirect: 'error'
   })
   const untilNextWindow = 60000 - Date.now() % 60000
   if (untilNextWindow < 30000) await wait(untilNextWindow)
   for (let batch = 0; batch < 9; batch++) {
-    await Promise.all(Array.from({ length: 10 }, async (_, i) => {
-      const response = await request(i % 2 ? '/v2' : '/v3')
+    await Promise.all(Array.from({ length: 10 }, async () => {
+      const response = await request()
       assert.equal(response.status, 200)
       assert.deepEqual(await response.json(), { state: 'absent' })
     }))
   }
-  const limited = await request('/v3')
+  const limited = await request()
   assert.equal(limited.status, 429)
   assert.equal(limited.headers.get('Retry-After'), '60')
   assert.equal(limited.headers.get('Cache-Control'), 'no-store')
   assert.deepEqual(await limited.json(), { error: 'limit' })
-  assert.equal((await request('/v3', token())).status, 200)
-  assert.equal((await request('/v1')).status, 200)
+  assert.equal((await request(token())).status, 200)
   assert.equal((await fetch(new URL('/privacy', root))).status, 200)
 })

@@ -8,7 +8,6 @@
 "公開状態を確認" = "Kiểm tra trạng thái đăng";
 "公開停止中" = "Tạm ẩn";
 "自分だけ" = "Chỉ mình tôi";
-"以前の共有あり" = "Đã chia sẻ trong nhóm cũ";
 "ひとことを入力してください。" = "Hãy nhập chú thích.";
 "60文字まで書けます。" = "Bạn có thể viết tối đa 60 ký tự.";
 "改行や特殊な制御文字は使えません。" = "Có ký tự không được hỗ trợ. Hãy xóa dấu xuống dòng và dấu tab hoặc thử gõ thay vì dán văn bản.";
@@ -65,8 +64,6 @@
 "キャンセル" = "Hủy";
 "公開範囲" = "Ai có thể đọc";
 "自分だけに保存しました。" = "Đã lưu riêng tư.";
-"以前の「輪」で共有したひとことです。「みんなの投稿」には載りません。" = "Bạn từng chia sẻ chú thích này trong nhóm cũ. Chú thích không xuất hiện trong mục “Bài viết”.";
-"以前の共有を取り消す" = "Gỡ khỏi các nhóm cũ";
 "この投稿は公開を停止しています。" = "Bài viết này đang tạm ẩn với người đọc.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Chưa xác nhận được bài đã đăng hay chưa. Bạn vẫn có thể gỡ bài.";
 "書いたもの" = "Đã lưu";
@@ -99,9 +96,7 @@
 "設定" = "Cài đặt";
 "削除する" = "Xóa";
 "公開した投稿と反応を削除" = "Xóa bài viết và cảm xúc của tôi";
-"旧版の共有データを削除" = "Xóa dữ liệu nhóm cũ";
 "すべての記録を削除" = "Xóa tất cả dữ liệu";
-"旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。" = "Bạn sẽ rời tất cả các nhóm. Bài viết và cảm xúc của bạn trong nhóm sẽ bị xóa. Các nhóm bạn tạo sẽ đóng và mọi bài viết trong đó sẽ bị xóa. Chú thích và bản nháp đã lưu vẫn còn trên thiết bị này.";
 "投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。" = "Thao tác này sẽ xóa vĩnh viễn chú thích và bản nháp trên thiết bị này, bài viết, bài nổi bật, tên hiển thị, cảm xúc và báo cáo của bạn. Thông báo sẽ dừng.";
 "ブロックした人" = "Người bạn đã chặn";
 "解除" = "Bỏ chặn";
@@ -210,7 +205,6 @@
 "あと%ld文字減らしてください" = "Hãy bớt %ld ký tự";
 "ひとことの操作" = "Tùy chọn chú thích";
 "この人の投稿がすべて見えなくなります。設定の「ブロックと非表示」から解除できます。" = "Bạn sẽ không thấy bài viết của người này nữa. Để bỏ chặn, mở Cài đặt rồi chọn “Người bạn đã chặn và bài đã ẩn”.";
-"以前の「輪」からも抜け、自分の投稿と「笑った」を削除します。自分が作った輪は閉じ、全員の投稿が消えます。" = "Bạn cũng sẽ rời các nhóm cũ và mất bài viết cùng cảm xúc của mình trong đó. Các nhóm bạn tạo sẽ đóng và mọi bài viết trong các nhóm đó sẽ bị xóa.";
 "古い通知の予約が残っています。予約を更新してください。" = "Một số thông báo cũ vẫn còn trong lịch. Chọn “Cập nhật thông báo” để thử lại.";
 "操作を受け付けられませんでした。画面を開き直してください。" = "Không hoàn tất được thao tác. Hãy mở lại màn hình này và thử lại.";
 "おすすめ" = "Đề xuất";

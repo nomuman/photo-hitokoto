@@ -555,7 +555,7 @@ extension PhotoTests {
             for n in 0..<2000 {
                 let topic = Topic(day: n / 2, slot: n.isMultiple(of: 2) ? .morning : .evening)
                 journal.records["\(n)"] = Record(id: "\(n)", topic: topic, text: "test \(n)", seconds: n + 1,
-                                                 saved: topic.release, deliveries: [:])
+                                                 saved: topic.release)
             }
         }
         for topic in topics { _ = try await store.photo(for: topic, size: size) }

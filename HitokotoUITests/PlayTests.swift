@@ -625,7 +625,6 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(warning.label.contains("代表作、公開名"))
         XCTAssertTrue(warning.label.contains("「笑った」、通報"))
         XCTAssertFalse(warning.label.contains("投票"))
-        XCTAssertFalse(warning.label.contains("輪"))
         picture("Copy-EraseAll")
         tap(dialog.buttons["キャンセル"])
         XCTAssertTrue(app.buttons["erase-all"].waitForExistence(timeout: waitTime))
@@ -1616,7 +1615,7 @@ final class PlayTests: XCTestCase {
         let token = (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
 
         func publish(_ text: String, slot: Int = 18) async throws -> String {
-            let data = try await send(["action":"publish", "ticket":UUID().uuidString.lowercased(),
+            let data = try await send(["action":"publish", "appTransaction":"local-test", "ticket":UUID().uuidString.lowercased(),
                                        "day":"2026-12-27", "slot":slot, "message":text])
             struct Published: Decodable { let post: String }
             return try JSONDecoder().decode(Published.self, from: data).post
@@ -1631,7 +1630,7 @@ final class PlayTests: XCTestCase {
         }
 
         private func send(_ fields: [String:Any]) async throws -> Data {
-            var request = URLRequest(url: URL(string: "http://127.0.0.1:8797/v2")!)
+            var request = URLRequest(url: URL(string: "http://127.0.0.1:8797/api/v1")!)
             request.httpMethod = "POST"
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -1727,8 +1726,6 @@ final class PlayTests: XCTestCase {
     func testPublicFromPrivateAndBack() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         open()
-        XCTAssertFalse(app.buttons["new-circle"].exists)
-        XCTAssertFalse(app.tabBars.buttons["輪"].exists)
         let photo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'photo-'")).firstMatch
         let historyID = photo.identifier.replacingOccurrences(of: "photo-", with: "history-")
         func openSavedCaption() {

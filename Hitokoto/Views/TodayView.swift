@@ -141,7 +141,7 @@ struct PlayView: View {
             }
             Button(L("キャンセル"), role: .cancel) {}
         } message: { record in
-            if record.publication == nil && record.deliveries.isEmpty {
+            if record.publication == nil {
                 Text(L("この端末から削除します。元に戻せません。ほかのアプリで共有した画像や文章は残ります。"))
             } else if model.timeline.showsPublished(record) && model.journal.isLastPublished(record) {
                 Text(L("この端末のひとことと、アプリ内の投稿を削除します。元に戻せません。このお題の投稿は読めなくなります。ほかのアプリで共有した画像や文章は残ります。"))
@@ -299,7 +299,7 @@ struct PlayView: View {
         Button { model.page = .visibility(record.id) } label: {
             HStack(spacing: 6) {
                 if type < .accessibility4 {
-                    Pin(record.publication == nil && record.deliveries.isEmpty ? .pinLock : .pinPeople, size: 18)
+                    Pin(record.publication == nil ? .pinLock : .pinPeople, size: 18)
                 }
                 Text(verbatim: model.timeline.visibilityLabel(for: record))
                     .fixedSize(horizontal: false, vertical: true)

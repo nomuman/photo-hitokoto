@@ -30,10 +30,10 @@ function setup(t, legacy = false) {
   }
   setupWorld(sql)
   setupWorld(sql)
-  const send = (user, input, key, time = now, version = input.action === 'publish' ? 4 : 3) => {
+  const send = (user, input, key, time = now) => {
     db.exec('BEGIN')
     try {
-      const result = worldAction(sql, user, input, time, version, 'JP', undefined, key)
+      const result = worldAction(sql, user, input, time, 'JP', undefined, key)
       db.exec('COMMIT')
       return result
     } catch (error) {
@@ -98,14 +98,12 @@ test('only first publication needs proof, and app data never grants ownership of
 test('retired actions cannot register a writer even with a verified download', t => {
   const { all, send } = setup(t)
   const topic = { day: '2027-01-01', slot: 9 }
-  for (const version of [3, 4]) {
-    assert.throws(() => send('guest', { action: 'week' }, undefined, now, version), /invalid/)
-    assert.throws(() => send('guest', { action: 'choose', ...topic }, first, now, version), /invalid/)
-  }
+  assert.throws(() => send('guest', { action: 'week' }), /invalid/)
+  assert.throws(() => send('guest', { action: 'choose', ...topic }, first), /invalid/)
   assert.equal(all('SELECT * FROM writers').length, 0)
 })
 
-test('upgrade removes only the old ballot data and keeps visible posts, reactions and showcase', t => {
+test('startup leaves retired data untouched and preserves posts, reactions and showcase', t => {
   const { sql, all, send } = setup(t)
   const retired = () => all("SELECT name FROM sqlite_master WHERE name IN ('selections','weeklyTotals')")
   assert.deepEqual(retired(), [])
@@ -127,7 +125,9 @@ test('upgrade removes only the old ballot data and keeps visible posts, reaction
     all('BEGIN')
     setupWorld(sql)
     all('COMMIT')
-    assert.deepEqual(retired(), [])
+    assert.equal(retired().length, 2)
+    assert.equal(all('SELECT * FROM selections').length, 1)
+    assert.equal(all('SELECT total FROM weeklyTotals')[0].total, 1)
     assert.deepEqual(all('PRAGMA foreign_key_check'), [])
     assert.deepEqual(snapshot(), before)
   }
@@ -159,7 +159,6 @@ test('suspension covers other installations, deletion and reinstalls without ret
     assert.equal(send('b', { action: 'status', ticket: b.ticket }).state, 'held')
     for (const user of ['a','b']) {
       assert.throws(() => send(user, caption()), /suspended/)
-      assert.throws(() => send(user, caption(), undefined, now, 3), /suspended/)
       assert(send(user, { action: 'erase' }).ok)
     }
     assert.equal(all('SELECT * FROM writers WHERE storeKey=?', first).length, 0)
@@ -187,8 +186,9 @@ test('deleting a reported caption or restoring it does not ban a download', t =>
 test('unlinked legacy suspension cannot spill over to other anonymous writers', t => {
   const { sql, send, flag, all } = setup(t)
   send('reader', caption(), second)
-  const post = send('old', caption(), undefined, now, 3).post
-  send('unrelated', caption(), undefined, now, 3)
+  const post = send('old', caption(), first).post
+  send('unrelated', caption(), first)
+  sql.exec('UPDATE writers SET storeKey=NULL WHERE storeKey=?', first)
   flag(post)
   reviewWorld(sql, { action: 'suspend', post }, now)
   assert.equal(all('SELECT * FROM storeStops').length, 0)
@@ -199,7 +199,9 @@ test('unlinked legacy suspension cannot spill over to other anonymous writers', 
 test('a moderator must review again if the writer links a download before confirmation', t => {
   const { sql, send, flag, all } = setup(t)
   send('reader', caption(), second)
-  flag(send('author', caption(), undefined, now, 3).post)
+  const { post } = send('author', caption(), first)
+  sql.exec('UPDATE writers SET storeKey=NULL WHERE storeKey=?', first)
+  flag(post)
   const { page, view } = listReviews(sql, now)
   send('author', caption(), first)
   const decision = { operation: 'suspend', ref: page.items[0].ref }

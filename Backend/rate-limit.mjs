@@ -1,5 +1,5 @@
 const writes = new Set(['publish', 'showcase', 'laugh', 'report'])
-const removals = new Set(['withdraw', 'erase', 'removeFlag', 'removeName', 'forget'])
+const removals = new Set(['withdraw', 'erase', 'removeFlag', 'removeName'])
 
 export async function allowedAtEdge(limiter, action, credential, network) {
   const keys = [credential]
