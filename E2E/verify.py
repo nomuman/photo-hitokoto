@@ -15,7 +15,7 @@ OUTPUT = ROOT / ".build" / "checks"
 WEB = {"webkit", "chromium"}
 NATIVE = {
     "hints": ["testDraftSurvivesRelaunchAndDefaultsToPrivate", "testLocalizedFlagChoiceAndAudience"],
-    "publish": ["testPublicFromPrivateAndBack", "testWorldRevealsOnlyThePublishedSlotAndRelocksAfterWithdrawal",
+    "publish": ["testDirectPublicAndDelete", "testPublicFromPrivateAndBack", "testWorldRevealsOnlyThePublishedSlotAndRelocksAfterWithdrawal",
                 "testFlagChoiceBelongsToOnePostAndCanBeRemoved"],
     "moderation": ["testContactDetailsCanOnlyBeSavedPrivately", "testEditingRejectedCaptionReenablesPublicSubmission"],
     "history": ["testCalendarReopensEachAnswerOnItsWritingDay", "testCaptionPersistsAndDeletesInHistory",

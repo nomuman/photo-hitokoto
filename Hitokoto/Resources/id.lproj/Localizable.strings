@@ -239,7 +239,7 @@
 "すべて外す" = "Batalkan semua pilihan";
 "代表作と公開名を外す" = "Hapus pilihan dan nama";
 "選んだ作品と公開名を表示" = "Tampilkan dengan nama publik";
-"自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Nama tampilan hanya bisa dicantumkan pada karya pilihanmu. Hanya kamu yang bisa melihat waktu yang dibutuhkan untuk menyimpan tulisan.";
+"名前を出すかは投稿ごとに選べます。前回公開したときの設定が次も選ばれます。保存までの時間は見えません。" = "Pilih apakah namamu ditampilkan di setiap unggahan. Pilihan terakhir tetap berlaku. Waktu menulis tidak ditampilkan.";
 "公開した投稿、代表作、公開名、反応、通報を削除します。端末の記録と下書きは残ります。" = "Unggahan, karya pilihan, nama tampilan, reaksi, dan laporanmu akan dihapus. Blokir akan dibuka dan unggahan yang disembunyikan akan terlihat lagi. Tulisan tersimpan dan draf tetap ada di perangkat ini.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Tawa sebelum pukul 21.00 waktu Jepang menentukan tulisan terbaik per foto dan per hari.";
 "同票の場合と主催者について" = "Kamu bisa menandai setiap unggahan orang lain sebagai “Lucu” satu kali. Jika ada beberapa unggahan dengan jumlah tawa terbanyak yang sama, semuanya terpilih. Unggahan tanpa tawa tidak dihitung. Partisipasi gratis dan tidak ada hadiah. Kegiatan ini diselenggarakan oleh OUR ENGINEERING. Apple tidak mensponsori atau terlibat dalam bentuk apa pun.";
@@ -260,7 +260,7 @@
 "削除しました" = "Dihapus";
 "読み込み中…" = "Memuat…";
 "処理中…" = "Memproses…";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Hanya orang yang juga memublikasikan tulisan untuk foto ini yang bisa membacanya. Awalnya namamu tidak ditampilkan.";
+"このお題で公開中の人だけが読めます。" = "Hanya orang yang sudah memposting untuk tantangan ini yang bisa membaca.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Kamu hanya bisa membaca tulisan lain di foto yang sama selama tulisanmu masih dipublikasikan.";
 "公開範囲を確認" = "Periksa siapa yang bisa membaca";
 "公開にはApple Intelligence対応の端末が必要です。" = "Untuk memublikasikan tulisan, kamu perlu perangkat yang mendukung Apple Intelligence.";
@@ -1031,7 +1031,12 @@
 "遊び方" = "Cara bermain";
 "投稿を見る" = "Lihat unggahan";
 "App StoreのIDを確認します" = "ID dari App Store untuk aplikasi ini akan diperiksa";
-"このお題で公開中の人だけが読めます。最初は匿名です。" = "Hanya yang masih memublikasikan jawaban di sini yang bisa membaca. Awalnya kamu anonim.";
 "ルールとお問い合わせ" = "Aturan & kontak";
 "自分" = "Saya";
 "AI写真にひとこと" = "Beri teks pada foto AI";
+"名前を出す" = "Tampilkan nama";
+"名前を外す" = "Hapus nama";
+"この名前を使う" = "Gunakan nama ini";
+"この名前は使われています。別の名前を選んでください。" = "Nama sudah dipakai. Pilih nama lain.";
+"登録した公開名を使ってください。" = "Gunakan nama publik yang terdaftar.";
+"公開後は名前を変更できません。本名や連絡先は入れないでください。" = "Nama tidak bisa diubah setelah diposting. Jangan cantumkan nama asli atau kontak.";

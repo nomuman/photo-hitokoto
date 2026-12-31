@@ -239,7 +239,7 @@
 "すべて外す" = "Auswahl aufheben";
 "代表作と公開名を外す" = "Auswahl und Namen entfernen";
 "選んだ作品と公開名を表示" = "Mit Anzeigenamen zeigen";
-"自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Dein Anzeigename kann nur bei deinen ausgewählten Beiträgen erscheinen. Die Zeit bis zum Speichern siehst nur du.";
+"名前を出すかは投稿ごとに選べます。前回公開したときの設定が次も選ばれます。保存までの時間は見えません。" = "Du entscheidest bei jedem Beitrag, ob dein Name erscheint. Die letzte Wahl bleibt voreingestellt. Deine Schreibzeit bleibt privat.";
 "公開した投稿、代表作、公開名、反応、通報を削除します。端末の記録と下書きは残ります。" = "Deine Beiträge, Auswahl, dein Anzeigename, deine Reaktionen und Meldungen werden gelöscht. Blockierungen werden aufgehoben und Beiträge wieder eingeblendet. Gespeicherte Texte und Entwürfe bleiben auf diesem Gerät.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Lacher vor 21 Uhr in Japan entscheiden über die besten Beiträge pro Foto und Tag.";
 "同票の場合と主催者について" = "Du kannst jeden Beitrag anderer einmal als „Lustig“ markieren. Bei Gleichstand teilen sich alle mit den meisten Lachern den ersten Platz. Beiträge ohne Lacher zählen nicht. Die Teilnahme ist kostenlos, es gibt keine Preise. Veranstalter ist OUR ENGINEERING. Apple ist weder Sponsor noch anderweitig beteiligt.";
@@ -260,7 +260,7 @@
 "削除しました" = "Gelöscht";
 "読み込み中…" = "Wird geladen …";
 "処理中…" = "Wird verarbeitet …";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Nur wer selbst einen Beitrag zu diesem Foto online hat, kann deinen lesen. Dein Name bleibt zunächst verborgen.";
+"このお題で公開中の人だけが読めます。" = "Nur wer zu diesem Bild gepostet hat, kann das lesen.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Du kannst die anderen Beiträge zu einem Foto nur lesen, solange dein eigener Beitrag dazu veröffentlicht ist.";
 "公開範囲を確認" = "Sichtbarkeit prüfen";
 "公開にはApple Intelligence対応の端末が必要です。" = "Zum Veröffentlichen brauchst du ein Gerät mit Unterstützung für Apple Intelligence.";
@@ -1031,7 +1031,12 @@
 "遊び方" = "Spielanleitung";
 "投稿を見る" = "Beiträge ansehen";
 "App StoreのIDを確認します" = "Wir prüfen die vom App Store vergebene ID für diese App";
-"このお題で公開中の人だけが読めます。最初は匿名です。" = "Nur wer hier einen öffentlichen Beitrag hat, kann deinen lesen. Du bist anfangs anonym.";
 "ルールとお問い合わせ" = "Regeln & Kontakt";
 "自分" = "Ich";
 "AI写真にひとこと" = "Ein Spruch zum KI-Foto";
+"名前を出す" = "Namen anzeigen";
+"名前を外す" = "Namen entfernen";
+"この名前を使う" = "Diesen Namen verwenden";
+"この名前は使われています。別の名前を選んでください。" = "Dieser Name ist vergeben. Wähle einen anderen.";
+"登録した公開名を使ってください。" = "Verwende deinen registrierten öffentlichen Namen.";
+"公開後は名前を変更できません。本名や連絡先は入れないでください。" = "Nach dem Posten lässt sich der Name nicht ändern. Gib keinen echten Namen und keine Kontaktdaten an.";

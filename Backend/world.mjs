@@ -19,6 +19,8 @@ const schema = [
   'CREATE INDEX IF NOT EXISTS expires ON retired(until)',
   'CREATE INDEX IF NOT EXISTS slotLeaders ON captions(day,slot,held,score DESC,seq)',
   'CREATE TABLE IF NOT EXISTS extended (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE)',
+  'CREATE TABLE IF NOT EXISTS publicNames (writer TEXT PRIMARY KEY REFERENCES writers(id) ON DELETE CASCADE, normalized TEXT NOT NULL UNIQUE, pen TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS signatures (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE, pen TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS showcase (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE,writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE,pen TEXT)',
   'CREATE INDEX IF NOT EXISTS byArtist ON showcase(writer)',
   'CREATE TABLE IF NOT EXISTS notices (seq INTEGER PRIMARY KEY AUTOINCREMENT,post TEXT NOT NULL UNIQUE REFERENCES captions(id) ON DELETE CASCADE,writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE)',
@@ -41,7 +43,7 @@ export function setupWorld(sql) {
   if (!/\bcountry\b/i.test(existing.sql)) sql.exec('ALTER TABLE captions ADD COLUMN country TEXT')
   const migrate = /UNIQUE\(writer,day,slot\)/i.test(existing?.sql.replace(/\s/g, '') ?? '')
   if (migrate) {
-    const tables = ['captions', 'reactions', 'reports', 'pendingReviews', 'extended', 'showcase', 'notices']
+    const tables = ['captions', 'reactions', 'reports', 'pendingReviews', 'extended', 'showcase', 'signatures', 'notices']
     for (const table of tables) sql.exec('ALTER TABLE ' + table + ' RENAME TO old_' + table)
     createTables(sql)
     for (const table of tables) {
@@ -80,15 +82,32 @@ const pageSize = 20
 const dayMS = 86_400_000
 const dayKey = timestamp => new Date(timestamp + 9 * 3600000).toISOString().slice(0, 10)
 
+function claimName(one, writer, value) {
+  const pen = publicCaption(value, 16)
+  const normalized = pen.normalize('NFKC').toLowerCase().replace(/[\s\p{Default_Ignorable_Code_Point}]/gu, '')
+  check(normalized && !/[✓✔☑✅]/u.test(normalized), 'invalid')
+  const current = one('SELECT pen FROM publicNames WHERE writer=?', writer)
+  if (current) {
+    check(current.pen === pen, 'nameOwned', 409)
+  } else {
+    check(one('INSERT INTO publicNames(writer,normalized,pen) VALUES(?,?,?) ON CONFLICT(normalized) DO NOTHING RETURNING writer',
+      writer, normalized, pen), 'nameTaken', 409)
+  }
+  return pen
+}
+
 function showcase(one, exec, reader, input) {
   const works = input.works
   check(Array.isArray(works) && works.length <= 3 && new Set(works).size === works.length)
-  const pen = input.pen === undefined || input.pen === '' ? null : publicCaption(input.pen, 16)
   for (const id of works) {
     check(one('SELECT 1 FROM captions WHERE writer=? AND id=? AND held=0', reader, uuid(id)), 'gone', 404)
   }
+  const pen = !works.length || input.pen === undefined || input.pen === '' ? null : claimName(one, reader, input.pen)
   exec('DELETE FROM showcase WHERE writer=?', reader)
-  for (const id of works) exec('INSERT INTO showcase VALUES(?,?,?)', id, reader, pen)
+  for (const id of works) {
+    exec('DELETE FROM signatures WHERE post=?', id)
+    exec('INSERT INTO showcase VALUES(?,?,?)', id, reader, pen)
+  }
   return { ok: true }
 }
 
@@ -168,12 +187,13 @@ function readPage(all, reader, input, now, modern) {
     limit = 3
   }
   const extra = shelf === 'portfolio' ? ', c.country,p.pen,1 AS featured' : modern ? ', c.country,s.pen,s.post IS NOT NULL AS featured' : ''
-  const join = modern && shelf !== 'portfolio' ? ' LEFT JOIN showcase s ON s.post=c.id' : ''
+  const join = (modern && shelf !== 'portfolio' ? ' LEFT JOIN showcase s ON s.post=c.id' : '') +
+    (modern ? ' LEFT JOIN signatures sig ON sig.post=c.id' : '')
   const order = ranked ? 'c.day DESC,c.slot DESC,c.seq DESC' : cursor + ' DESC'
   const rows = all(
     'SELECT ' + cursor + ' AS seq,c.id,c.writer AS author,c.day,c.slot,c.message,' +
     ' CASE WHEN c.writer=? THEN c.ticket END AS ticket,c.laughs,c.score,' +
-    ' EXISTS (SELECT 1 FROM reactions WHERE post=c.id AND writer=?) AS reacted' + extra +
+    ' EXISTS (SELECT 1 FROM reactions WHERE post=c.id AND writer=?) AS reacted' + extra + (modern ? ',sig.pen AS signature' : '') +
     ' FROM ' + source + join + ' WHERE ' + condition + ' AND ' + cursor + ' < ?' +
     ' ORDER BY ' + order + ' LIMIT ?', reader, reader, ...params, before, limit + 1)
   const more = rows.length > limit
@@ -194,6 +214,7 @@ function readPage(all, reader, input, now, modern) {
       if (!access.get(key)) continue
     }
     delete item.seq
+    if (!item.signature) delete item.signature
     if (!item.country) delete item.country
     item.reacted = Boolean(item.reacted)
     const { close } = schedule(item.day, now)
@@ -254,6 +275,13 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
     exec('DELETE FROM captions WHERE writer=? AND ticket=?', reader, ticket)
     return { ok: true }
   }
+  if (modern && action === 'removeName') {
+    const row = one('SELECT id FROM captions WHERE writer=? AND ticket=?', reader, uuid(input.ticket))
+    check(row, 'gone', 404)
+    exec('DELETE FROM signatures WHERE post=?', row.id)
+    exec('UPDATE showcase SET pen=NULL WHERE post=?', row.id)
+    return { ok: true }
+  }
   if (modern && action === 'removeFlag') {
     check(one('UPDATE captions SET country=NULL WHERE writer=? AND ticket=? RETURNING id', reader, uuid(input.ticket)), 'gone', 404)
     return { ok: true }
@@ -298,6 +326,9 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
     const country = modern && input.showFlag === true && countries.has(networkCountry) ? networkCountry : null
     exec('INSERT INTO captions(id,writer,ticket,day,slot,message,sent,country) VALUES(?,?,?,?,?,?,?,?)',
       post, author, ticket, input.day, input.slot, message, now, country)
+    if (modern && input.pen !== undefined) {
+      exec('INSERT INTO signatures(post,pen) VALUES(?,?)', post, claimName(one, author, input.pen))
+    }
     if (modern && [...counter.segment(message)].length > 40) exec('INSERT INTO extended VALUES(?)', post)
     return { state: 'public', post }
   }
@@ -331,6 +362,7 @@ function suspend(sql, writer, storeKey) {
   const members = storeKey ? 'SELECT id FROM writers WHERE storeKey=?' : 'SELECT ?'
   const where = ' WHERE writer IN (' + members + ')'
   const key = storeKey ?? writer
+  sql.exec('DELETE FROM signatures WHERE post IN (SELECT id FROM captions' + where + ')', key)
   sql.exec('DELETE FROM showcase' + where, key)
   sql.exec('UPDATE captions INDEXED BY byWriterPhoto SET held=1' + where + ' AND held=0', key)
   sql.exec('UPDATE writers SET suspended=1 WHERE id IN (' + members + ')', key)
@@ -346,8 +378,8 @@ export function reviewWorld(sql, decision, now) {
       'WITH pending AS (SELECT post,reason,sent FROM reports WHERE resolved IS NULL UNION ALL ' +
       'SELECT p.post,NULL,NULL FROM pendingReviews p WHERE NOT EXISTS ' +
       '(SELECT 1 FROM reports WHERE post=p.post AND resolved IS NULL)) ' +
-      'SELECT c.id,c.day,c.slot,c.message,s.pen,r.reason,r.sent FROM pending r ' +
-      'JOIN captions c ON c.id=r.post LEFT JOIN showcase s ON s.post=c.id ' +
+      'SELECT c.id,c.day,c.slot,c.message,COALESCE(sig.pen,s.pen) AS pen,r.reason,r.sent FROM pending r ' +
+      'JOIN captions c ON c.id=r.post LEFT JOIN showcase s ON s.post=c.id LEFT JOIN signatures sig ON sig.post=c.id ' +
       'ORDER BY COALESCE(r.sent,c.sent),c.id LIMIT 20').toArray()
   }
   const post = uuid(decision.post)
@@ -358,6 +390,7 @@ export function reviewWorld(sql, decision, now) {
     suspend(sql, caption.writer, caption.storeKey)
   } else {
     sql.exec('DELETE FROM showcase WHERE post=?', post)
+    sql.exec('DELETE FROM signatures WHERE post=?', post)
     if (decision.action === 'restore') {
       sql.exec('UPDATE captions SET held=0 WHERE id=? AND writer IN (SELECT id FROM writers WHERE suspended=0)', post)
     }

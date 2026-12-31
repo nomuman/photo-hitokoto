@@ -239,7 +239,7 @@
 "すべて外す" = "Tout désélectionner";
 "代表作と公開名を外す" = "Retirer la sélection et le nom";
 "選んだ作品と公開名を表示" = "Afficher avec mon nom public";
-"自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Seules les légendes que vous mettez en avant peuvent porter votre nom public. Vous seul voyez le temps écoulé avant l’enregistrement.";
+"名前を出すかは投稿ごとに選べます。前回公開したときの設定が次も選ばれます。保存までの時間は見えません。" = "Vous pouvez afficher votre nom à chaque publication. Le dernier choix est conservé. Le temps de rédaction reste privé.";
 "公開した投稿、代表作、公開名、反応、通報を削除します。端末の記録と下書きは残ります。" = "Vos publications, votre sélection, votre nom public, vos réactions et vos signalements seront supprimés. Les blocages et les masquages seront levés. Vos légendes enregistrées et vos brouillons resteront sur cet appareil.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Les rires avant 21 h au Japon déterminent la meilleure légende par photo et par jour.";
 "同票の場合と主催者について" = "Vous pouvez réagir une fois à chaque publication d’une autre personne. En cas d’égalité en tête, toutes les légendes ex æquo sont retenues. Celles sans réaction sont exclues. La participation est gratuite et il n’y a aucun lot à gagner. OUR ENGINEERING organise cette activité. Apple ne la parraine pas et n’y participe d’aucune façon.";
@@ -260,7 +260,7 @@
 "削除しました" = "Suppression effectuée";
 "読み込み中…" = "Chargement…";
 "処理中…" = "En cours…";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Seules les personnes ayant une légende publiée pour cette photo peuvent lire la vôtre. Votre nom est masqué au départ.";
+"このお題で公開中の人だけが読めます。" = "Seules les personnes ayant publié pour ce sujet peuvent vous lire.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Vous pouvez lire les autres légendes d’une photo tant que la vôtre y est publiée.";
 "公開範囲を確認" = "Vérifier la visibilité";
 "公開にはApple Intelligence対応の端末が必要です。" = "Pour publier, il faut un appareil compatible avec Apple Intelligence.";
@@ -1031,7 +1031,12 @@
 "遊び方" = "Comment jouer";
 "投稿を見る" = "Voir les réponses";
 "App StoreのIDを確認します" = "Vérification de l’identifiant fourni par l’App Store pour cette app";
-"このお題で公開中の人だけが読めます。最初は匿名です。" = "Seuls ceux qui ont une réponse publique ici peuvent vous lire. Au début, votre nom est masqué.";
 "ルールとお問い合わせ" = "Règles et contact";
 "自分" = "Moi";
 "AI写真にひとこと" = "Légendez une photo créée par IA";
+"名前を出す" = "Afficher mon nom";
+"名前を外す" = "Retirer le nom";
+"この名前を使う" = "Utiliser ce nom";
+"この名前は使われています。別の名前を選んでください。" = "Ce nom est déjà pris. Choisissez-en un autre.";
+"登録した公開名を使ってください。" = "Utilisez votre nom public enregistré.";
+"公開後は名前を変更できません。本名や連絡先は入れないでください。" = "Une fois la publication en ligne, ce nom sera définitif. Évitez votre vrai nom et vos coordonnées.";

@@ -6,6 +6,38 @@ final class ParticipationTests: XCTestCase {
     private let first = Topic(day: 0, slot: .morning)
     private let second = Topic(day: 0, slot: .evening)
 
+    func testPublicNameDefaultRequiresSuccessfulPublicationAndSurvivesRelaunch() throws {
+        let file = JournalFile(directory: try folder())
+        var journal = Journal()
+        XCTAssertNil(journal.lastNameChoice)
+        let named = try journal.save("朝", for: first, at: first.release, publish: true, pen: "こよみ")
+        var firstLink = try XCTUnwrap(named.publication)
+        XCTAssertNil(journal.lastNameChoice)
+        firstLink.state = .visible
+        firstLink.post = UUID().uuidString
+        try journal.setPublication(firstLink, for: named)
+        _ = try file.write(journal)
+        journal = try file.load()
+        XCTAssertEqual(journal.lastNameChoice?.pen, "こよみ")
+        _ = try journal.save("非公開", for: second, at: second.release)
+        let delayed = try journal.save("途中", for: second, at: second.release, publish: true, pen: "こよみ")
+        XCTAssertEqual(journal.lastNameChoice?.pen, "こよみ")
+        let hidden = try journal.save("夕", for: second, at: second.release.addingTimeInterval(2), publish: true)
+        var secondLink = try XCTUnwrap(hidden.publication)
+        secondLink.state = .visible
+        try journal.setPublication(secondLink, for: hidden)
+        var late = try XCTUnwrap(delayed.publication)
+        late.state = .visible
+        try journal.setPublication(late, for: delayed)
+        _ = try file.write(journal)
+        journal = try file.load()
+        XCTAssertNil(journal.lastNameChoice?.pen)
+        XCTAssertEqual(journal.publicName, "こよみ")
+        journal.clearWorld()
+        XCTAssertNil(journal.publicName)
+        XCTAssertNil(journal.lastNameChoice)
+    }
+
     private func folder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -291,7 +323,7 @@ final class ParticipationTests: XCTestCase {
 
         author.note { $0.nickname = "以前の名前" }
         let phrase = String(repeating: "絵", count: 59) + "👩‍🚀"
-        try await author.save(phrase, for: first, publish: true)
+        try await author.save(phrase, for: first, publish: true, pen: "こたつ")
         try await author.save("内緒のひとこと", for: second, publish: false)
         let published = try XCTUnwrap(author.journal.answers(for: first).first)
         let id = try XCTUnwrap(published.publication?.post)
@@ -309,6 +341,16 @@ final class ParticipationTests: XCTestCase {
         XCTAssertEqual(post.message, phrase)
         XCTAssertFalse(post.mine)
         XCTAssertNil(post.pen)
+        XCTAssertEqual(post.signature, "こたつ")
+        do {
+            try await reader.save("書き直さないで済む", for: second, publish: true, pen: "こたつ")
+            XCTFail("Duplicate name")
+        } catch let failure as ServerFailure {
+            XCTAssertEqual(failure.error, "nameTaken")
+        }
+        XCTAssertEqual(try reader.file.load().drafts[second.id], "書き直さないで済む")
+        XCTAssertTrue(reader.journal.answers(for: second).isEmpty)
+        XCTAssertNil(reader.journal.publicName)
         let identity = await reader.api.hasIdentity()
         XCTAssertTrue(identity)
         try await reader.laugh(post)

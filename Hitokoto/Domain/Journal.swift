@@ -35,6 +35,12 @@ struct Publication: Codable, Equatable, Sendable {
     var ticket = UUID().uuidString.lowercased()
     var state = State.pending
     var post: String?
+    var nameChoice: NameChoice?
+}
+
+struct NameChoice: Codable, Equatable, Sendable {
+    let pen: String?
+    var submitted = Date()
 }
 
 enum Problem: Error, LocalizedError {
@@ -164,6 +170,8 @@ struct Journal: Codable, Equatable {
     var hidden: Set<String> = []
     var blocked: [String: String] = [:]
     var nickname = ""
+    var publicName: String?
+    var lastNameChoice: NameChoice?
     var hasJoined = false
     var worldActivity: Bool?
     var opensReader: Bool?
@@ -215,7 +223,7 @@ struct Journal: Codable, Equatable {
         }
     }
 
-    mutating func save(_ text: String, for topic: Topic, at now: Date, publish: Bool = false,
+    mutating func save(_ text: String, for topic: Topic, at now: Date, publish: Bool = false, pen: String? = nil,
                        id: String = UUID().uuidString.lowercased()) throws -> Record {
         guard topic.release <= now, topic.day >= 0 else { throw Problem.future }
         guard records[id] == nil else { throw Problem.changed }
@@ -223,7 +231,7 @@ struct Journal: Codable, Equatable {
         open(topic, at: now)
         let elapsed = max(1, Int(now.timeIntervalSince(opened[topic.id] ?? now)))
         let record = Record(id: id, topic: topic, text: line, seconds: elapsed, saved: now,
-                            deliveries: [:], publication: publish ? Publication() : nil)
+                            deliveries: [:], publication: publish ? Publication(nameChoice: NameChoice(pen: pen, submitted: now)) : nil)
         records[id] = record
         opened[topic.id] = nil
         drafts[topic.id] = nil
@@ -235,7 +243,12 @@ struct Journal: Codable, Equatable {
         if let old = records[record.id]?.publication?.post, old != value?.post {
             seenLaughs?.remove(old)
         }
+        if value?.state == .visible, let choice = value?.nameChoice {
+            if choice.submitted > (lastNameChoice?.submitted ?? .distantPast) { lastNameChoice = choice }
+            if let pen = choice.pen { publicName = pen }
+        }
         records[record.id]?.publication = value
+        if value?.state == .visible { records[record.id]?.publication?.nameChoice = nil }
         if value != nil { worldActivity = true }
     }
 
@@ -248,6 +261,8 @@ struct Journal: Codable, Equatable {
     mutating func clearWorld() {
         for key in Array(records.keys) { records[key]?.publication = nil }
         worldActivity = nil
+        publicName = nil
+        lastNameChoice = nil
         laughed = []
         seenLaughs = nil
         blocked = [:]

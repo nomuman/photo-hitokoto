@@ -255,8 +255,6 @@ private struct ReaderPage: View {
         let preview = pendingPhoto
         if let target = timeline.filter {
             photo(target)
-        } else if timeline.shelf == .portfolio, let pen = rows.first?.pen {
-            Text(verbatim: pen).font(.seedHeadline).fixedSize(horizontal: false, vertical: true)
         }
         if let topic = firstPhoto ?? preview {
             TopicHeading(topic: topic, waiting: firstPhoto == nil)
@@ -749,6 +747,21 @@ private struct WorldRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 20)
             .padding(.bottom, 8)
+            if let name = post.signature ?? post.pen {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Capsule()
+                        .fill(Color.softInk.opacity(0.65))
+                        .frame(width: 18, height: 1.5)
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+                        .accessibilityHidden(true)
+                    Text(verbatim: name)
+                        .font(.seedSubheadline)
+                        .foregroundStyle(Color.softInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("signature-" + post.id)
+                }
+                .padding(.bottom, 2)
+            }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
                     byline.fixedSize()
@@ -802,7 +815,6 @@ private struct WorldRow: View {
         if post.featured == true, !isPortfolio {
             Button { model.showShelf(.portfolio, author: post.author) } label: {
                 HStack(spacing: 4) {
-                    if let pen = post.pen { Text(verbatim: pen) }
                     Text(L("代表作"))
                     Pin(.pinForward, size: 14, directional: true)
                 }
@@ -872,6 +884,10 @@ private struct WorldRow: View {
     private var options: some View {
         Menu {
             if post.mine {
+                if post.signature != nil || post.pen != nil {
+                    Button(L("名前を外す")) { perform { try await model.removeName(post) } }
+                        .accessibilityIdentifier("remove-name")
+                }
                 if post.flag != nil {
                     Button(L("国旗を外す")) { perform { try await model.removeFlag(post) } }
                         .accessibilityIdentifier("remove-flag")

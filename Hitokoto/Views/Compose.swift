@@ -14,12 +14,11 @@ private struct PublicationInfo: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(L("このお題で公開中の人だけが読めます。最初は匿名です。"))
+            Text(L("このお題で公開中の人だけが読めます。"))
                 .font(.seedSubheadline)
                 .lineSpacing(2)
                 .foregroundStyle(Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。"))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     if needsCheck { storeDetails.fixedSize() }
@@ -70,6 +69,102 @@ private struct PublicationInfo: View {
         .foregroundStyle(Color.softInk)
         .accessibilityLabel(Text(verbatim: storeMessage))
         .accessibilityIdentifier("store-use")
+    }
+}
+
+private struct NameSelection {
+    var enabled: Bool?
+    var draft = ""
+    var conflict = false
+
+    func selected(in journal: Journal) -> String? {
+        guard enabled ?? (journal.lastNameChoice?.pen != nil) else { return nil }
+        let name = journal.publicName ?? draft
+        return name.isEmpty ? nil : name
+    }
+}
+
+private struct NameChoiceRow: View {
+    @Environment(Notebook.self) private var model
+    @Binding var selection: NameSelection
+    @State private var editing = false
+    @State private var input = ""
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    private var selected: String? { selection.selected(in: model.journal) }
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { selected != nil }, set: { show in
+            if show && model.journal.publicName == nil {
+                input = selection.draft
+                error = nil
+                editing = true
+            } else {
+                selection.enabled = show
+            }
+        })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("名前を出す"))
+                if let selected {
+                    Text(verbatim: selected)
+                        .font(.seedSubheadline)
+                        .foregroundStyle(Color.softInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .font(.seedBody)
+        .toggleStyle(ReadingToggleStyle())
+        .tint(.secondaryInk)
+        .frame(minHeight: LayoutScale.control)
+        .accessibilityIdentifier("show-name")
+        .onChange(of: selection.conflict) {
+            guard selection.conflict else { return }
+            selection.conflict = false
+            input = selection.draft
+            error = ServerFailure(error: "nameTaken").localizedDescription
+            editing = true
+        }
+        .sheet(isPresented: $editing) {
+            NavigationStack {
+                VStack(alignment: .leading, spacing: 12) {
+                    WritingField(focus: $focused) {
+                        NotebookTextField(label: L("公開名（任意・16文字まで）"), identifier: "post-name",
+                                          text: $input, focus: $focused)
+                            .font(.seedTitle3)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .onChange(of: input) { error = nil }
+                    }
+                    CharacterCount(count: input.clean.count, limit: 16)
+                        .foregroundStyle(input.clean.count > 16 ? Color.warningInk : Color.softInk)
+                    if let error { ErrorNote(text: error) }
+                    Text(L("公開後は名前を変更できません。本名や連絡先は入れないでください。"))
+                        .font(.seedSubheadline)
+                    Button(L("この名前を使う")) {
+                        do {
+                            let name = try input.checkedCaption(forPublic: true)
+                            guard name.rangeOfCharacter(from: CharacterSet(charactersIn: "✓✔☑✅")) == nil else {
+                                throw Problem.invalid
+                            }
+                            selection.draft = name
+                            selection.enabled = true
+                            editing = false
+                        } catch {
+                            self.error = error.localizedDescription
+                        }
+                    }
+                    .buttonStyle(ActionStyle(level: .main))
+                    .accessibilityIdentifier("use-name")
+                    .disabled(input.clean.isEmpty || input.clean.count > 16 || input.clean.utf16.count > 256)
+                }
+                .pageScroll()
+                .navigationTitle(L("名前を出す"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { CloseButton(disabled: false) }
+            }
+        }
     }
 }
 
@@ -135,6 +230,7 @@ struct Composer: View {
     @State private var editorHeight: CGFloat = LayoutScale.control
     @State private var publish = false
     @State private var showFlag = false
+    @State private var nameSelection = NameSelection()
     @State private var errorText: String?
     @State private var rejection: String?
     @State private var draftFailed = false
@@ -151,7 +247,7 @@ struct Composer: View {
     private var overLimit: Bool { text.clean.count > CaptionLimit.characters }
     private var countInTitle: Bool { type.isAccessibilitySize && focused && showsCount && !overLimit }
 
-    private var disclosureHeight: CGFloat { 12 * lineHeight }
+    private var disclosureHeight: CGFloat { 14 * lineHeight }
 
     private func needsInlineActions(in height: CGFloat) -> Bool {
         if saved { return true }
@@ -307,6 +403,8 @@ struct Composer: View {
                 PublicationInfo()
                     .padding(.top, type.isAccessibilitySize || compact ? 0 : 4)
                 FlagChoice(showFlag: $showFlag)
+                    .disabled(submitting)
+                NameChoiceRow(selection: $nameSelection)
                     .disabled(submitting)
             }
             if inlineActions {
@@ -471,11 +569,15 @@ struct Composer: View {
         let id = UUID().uuidString.lowercased()
         let share = publish
         let includeFlag = share && showFlag
+        let pen = share ? nameSelection.selected(in: model.journal) : nil
         Task {
             do {
-                try await model.save(line, for: topic, publish: share, showFlag: includeFlag, id: id)
+                try await model.save(line, for: topic, publish: share, showFlag: includeFlag, pen: pen, id: id)
                 dismiss()
                 return
+            } catch let failure as ServerFailure where failure.error == "nameTaken" && model.journal.records[id] == nil {
+                focused = false
+                nameSelection.conflict = true
             } catch where error.blocksPublication {
                 focused = false
                 rejection = error.localizedDescription
@@ -503,6 +605,7 @@ struct VisibilitySheet: View {
     private var busy: Bool { pending != nil }
     @State private var confirmingWithdrawal = false
     @State private var showFlag = false
+    @State private var nameSelection = NameSelection()
 
     var body: some View {
         NavigationStack {
@@ -555,6 +658,7 @@ struct VisibilitySheet: View {
                         } else {
                             PublicationInfo()
                             FlagChoice(showFlag: $showFlag)
+                            NameChoiceRow(selection: $nameSelection)
                             if !pinAction { publishButton(record) }
                         }
                     }
@@ -580,7 +684,7 @@ struct VisibilitySheet: View {
     }
 
     private func publishButton(_ record: Record) -> some View {
-        Button { run(.publish) { try await model.publish(record, showFlag: showFlag) } } label: {
+        Button { run(.publish) { try await model.publish(record, showFlag: showFlag, pen: nameSelection.selected(in: model.journal)) } } label: {
             PendingLabel(pending: pending?.action == .publish, checking: model.reviewing) {
                 Text(L("公開する"))
             }.tint(Color.paper)
@@ -613,6 +717,8 @@ struct VisibilitySheet: View {
             do {
                 try await action()
                 if kind != .check { dismiss(); return }
+            } catch let failure as ServerFailure where failure.error == "nameTaken" {
+                nameSelection.conflict = true
             } catch where error.blocksPublication {
                 rejection = error.localizedDescription
             } catch {

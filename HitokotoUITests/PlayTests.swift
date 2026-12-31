@@ -753,7 +753,7 @@ final class PlayTests: XCTestCase {
         let submit = app.buttons["send"]
         XCTAssertTrue(submit.isHittable)
         XCTAssertTrue(app.frame.contains(submit.frame))
-        XCTAssertTrue(app.staticTexts["このお題でひとことを公開している人だけが読めます。はじめは名前を表示しません。"].isHittable)
+        XCTAssertTrue(app.staticTexts["このお題で公開中の人だけが読めます。"].isHittable)
         let action = app.buttons["send"]
         if action.frame.maxY > app.frame.maxY {
             picture("Copy-LargePublishInfo")
@@ -1574,11 +1574,12 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["name-excess"].waitForNonExistence(timeout: waitTime))
         XCTAssertEqual(save.label, "匿名で代表作にする")
         XCTAssertTrue(keyboard.waitForExistence(timeout: waitTime))
-        pen.typeText("Taro")
+        let displayName = "Taro" + UUID().uuidString.prefix(6)
+        pen.typeText(displayName)
         verifyWritingInsets(pen)
         XCTAssertTrue(app.staticTexts["name-excess"].waitForNonExistence(timeout: waitTime))
         XCTAssertEqual(save.label, "公開名付きで代表作にする")
-        XCTAssertEqual(pen.value as? String, "Taro")
+        XCTAssertEqual(pen.value as? String, displayName)
         picture("25-Showcase")
         button("save-showcase")
         button("page-menu")
@@ -1587,7 +1588,7 @@ final class PlayTests: XCTestCase {
         show(author)
         let authorY = author.frame.midY
         tap(author)
-        XCTAssertTrue(app.staticTexts["Taro"].waitForExistence(timeout: waitTime))
+        XCTAssertTrue(app.staticTexts[displayName].waitForExistence(timeout: waitTime))
         picture("26-Portfolio")
         tap(app.navigationBars.buttons.firstMatch)
         XCTAssertTrue(author.waitForExistence(timeout: waitTime))
@@ -1615,7 +1616,7 @@ final class PlayTests: XCTestCase {
         verifyVisibility("自分だけ")
         tap(app.tabBars.buttons["みんなの投稿"])
         XCTAssertTrue(field("world-locked").waitForExistence(timeout: waitTime))
-        XCTAssertFalse(app.staticTexts["Taro"].exists)
+        XCTAssertFalse(app.staticTexts[displayName].exists)
     }
 
     private struct LocalWriter: Sendable {
@@ -1838,19 +1839,56 @@ final class PlayTests: XCTestCase {
     func testDirectPublicAndDelete() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]?.hasPrefix("Hitokoto-Preview-") == true)
         open()
+        let photo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'photo-'")).firstMatch
+        let historyID = photo.identifier.replacingOccurrences(of: "photo-", with: "history-")
         enterCaption("This is the last one.")
         selectAudience("同じお題の投稿者")
         XCTAssertEqual(app.buttons["send"].label, "公開する")
-        XCTAssertTrue(app.staticTexts["このお題でひとことを公開している人だけが読めます。はじめは名前を表示しません。"].exists)
+        XCTAssertTrue(app.staticTexts["このお題で公開中の人だけが読めます。"].exists)
+        let nameChoice = app.switches["show-name"].firstMatch
+        show(nameChoice)
+        XCTAssertEqual(nameChoice.value as? String, "0")
+        tap(nameChoice.switches.firstMatch)
+        let name = field("post-name")
+        tap(name)
+        let displayName = "Pen" + String(UUID().uuidString.prefix(6))
+        name.typeText(displayName)
+        button("use-name")
+        XCTAssertTrue(app.buttons["use-name"].waitForNonExistence(timeout: waitTime))
+        XCTAssertEqual(nameChoice.value as? String, "1")
         picture("17-Publish")
         button("send")
         XCTAssertTrue(app.buttons["send"].waitForNonExistence(timeout: 40))
         verifyVisibility("公開中")
+        button("see-world")
+        let signature = app.staticTexts[displayName].firstMatch
+        XCTAssertTrue(signature.waitForExistence(timeout: waitTime))
+        picture("17-Signature")
+        tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'options-'")).firstMatch)
+        button("名前を外す")
+        XCTAssertTrue(signature.waitForNonExistence(timeout: waitTime))
+        XCTAssertTrue(app.staticTexts["This is the last one."].exists)
+        tap(app.tabBars.buttons["お題一覧"])
+        if !app.staticTexts["answer"].exists { button(historyID) }
         deleteAnswer(attachment: "Copy-Delete")
         tap(app.tabBars.buttons["みんなの投稿"])
         XCTAssertTrue(field("world-locked").waitForExistence(timeout: waitTime))
         XCTAssertFalse(app.staticTexts["This is the last one."].exists)
         picture("18-WorldLocked")
+        tap(app.tabBars.buttons["お題"])
+        enterCaption("A quiet morning")
+        selectAudience("同じお題の投稿者")
+        show(nameChoice)
+        XCTAssertEqual(nameChoice.value as? String, "1")
+        tap(nameChoice.switches.firstMatch)
+        XCTAssertEqual(nameChoice.value as? String, "0")
+        button("send")
+        verifyVisibility("公開中")
+        deleteAnswer(attachment: "Delete-Anonymous")
+        enterCaption("No signature")
+        selectAudience("同じお題の投稿者")
+        show(nameChoice)
+        XCTAssertEqual(nameChoice.value as? String, "0")
     }
     #endif
 

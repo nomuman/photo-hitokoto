@@ -239,7 +239,7 @@
 "すべて外す" = "Deseleziona tutto";
 "代表作と公開名を外す" = "Rimuovi vetrina e nome";
 "選んだ作品と公開名を表示" = "Mostra con il nome pubblico";
-"自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Puoi mostrare il nome pubblico solo sulle didascalie che metti in vetrina. Solo tu vedi il tempo trascorso prima del salvataggio.";
+"名前を出すかは投稿ごとに選べます。前回公開したときの設定が次も選ばれます。保存までの時間は見えません。" = "Scegli per ogni post se mostrare il nome. Rimane selezionata l’ultima scelta. Il tempo di scrittura resta privato.";
 "公開した投稿、代表作、公開名、反応、通報を削除します。端末の記録と下書きは残ります。" = "Verranno eliminati i tuoi post, la vetrina, il nome pubblico, le reazioni e le segnalazioni. I blocchi verranno rimossi e i post nascosti torneranno visibili. Le didascalie salvate e le bozze resteranno su questo dispositivo.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Le risate prima delle 21 in Giappone scelgono il meglio per foto e per giorno.";
 "同票の場合と主催者について" = "Puoi reagire una volta a ogni post altrui. In caso di parità al primo posto, vincono tutte le didascalie a pari merito. Quelle senza risate sono escluse. La partecipazione è gratuita e non ci sono premi. Organizza OUR ENGINEERING. Apple non sponsorizza l’iniziativa e non vi partecipa in alcun modo.";
@@ -260,7 +260,7 @@
 "削除しました" = "Eliminazione completata";
 "読み込み中…" = "Caricamento…";
 "処理中…" = "Operazione in corso…";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Solo chi ha una didascalia pubblicata per questa foto può leggere la tua. All’inizio il tuo nome non è visibile.";
+"このお題で公開中の人だけが読めます。" = "Può leggere solo chi ha pubblicato per questa foto.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Puoi leggere le altre didascalie di una foto solo finché la tua è pubblicata.";
 "公開範囲を確認" = "Controlla la visibilità";
 "公開にはApple Intelligence対応の端末が必要です。" = "Per pubblicare serve un dispositivo compatibile con Apple Intelligence.";
@@ -1031,7 +1031,12 @@
 "遊び方" = "Come si gioca";
 "投稿を見る" = "Vedi i post";
 "App StoreのIDを確認します" = "Verifichiamo l’ID fornito dall’App Store per questa app";
-"このお題で公開中の人だけが読めます。最初は匿名です。" = "Ti legge solo chi ha una risposta pubblica qui. All’inizio il nome è nascosto.";
 "ルールとお問い合わせ" = "Regole e contatti";
 "自分" = "Io";
 "AI写真にひとこと" = "Una frase per una foto IA";
+"名前を出す" = "Mostra il mio nome";
+"名前を外す" = "Rimuovi nome";
+"この名前を使う" = "Usa questo nome";
+"この名前は使われています。別の名前を選んでください。" = "Nome già in uso. Scegline un altro.";
+"登録した公開名を使ってください。" = "Usa il nome pubblico registrato.";
+"公開後は名前を変更できません。本名や連絡先は入れないでください。" = "Dopo la pubblicazione non potrai cambiare nome. Evita nome vero e recapiti.";

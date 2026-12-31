@@ -15,7 +15,7 @@ test('edge checks credentials and separates shared writes from privacy controls'
     assert.equal(await allowed(action), false)
     assert.deepEqual(keys.splice(0), ['user', 'write:network'])
   }
-  for (const action of ['withdraw', 'erase', 'removeFlag', 'forget']) {
+  for (const action of ['withdraw', 'erase', 'removeFlag', 'removeName', 'forget']) {
     assert.equal(await allowed(action), true)
     assert.deepEqual(keys.splice(0), ['user', 'delete:network'])
   }

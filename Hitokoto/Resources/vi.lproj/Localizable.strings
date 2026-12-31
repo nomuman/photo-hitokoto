@@ -239,7 +239,7 @@
 "すべて外す" = "Bỏ chọn tất cả";
 "代表作と公開名を外す" = "Gỡ bài nổi bật và tên";
 "選んだ作品と公開名を表示" = "Hiện kèm tên của tôi";
-"自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Bạn chỉ có thể thêm tên hiển thị vào các bài đã chọn làm bài nổi bật. Chỉ bạn thấy thời gian từ lúc mở ảnh đến khi lưu chú thích.";
+"名前を出すかは投稿ごとに選べます。前回公開したときの設定が次も選ばれます。保存までの時間は見えません。" = "Bạn có thể chọn hiện tên cho từng bài. Lựa chọn lần trước được giữ lại. Thời gian viết được giữ riêng tư.";
 "公開した投稿、代表作、公開名、反応、通報を削除します。端末の記録と下書きは残ります。" = "Thao tác này xóa bài viết, bài nổi bật, tên hiển thị, cảm xúc và báo cáo của bạn, đồng thời bỏ chặn và bỏ ẩn tất cả. Chú thích và bản nháp vẫn còn trên thiết bị này.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Số lượt “Cười” trước 21 giờ theo giờ Nhật Bản quyết định chú thích hay nhất của từng ảnh và của cả ngày.";
 "同票の場合と主催者について" = "Bạn có thể nhấn “Cười” một lần cho mỗi bài của người khác. Nếu nhiều bài cùng có số lượt “Cười” cao nhất, tất cả đều được chọn. Bài không có lượt “Cười” nào sẽ không được tính. Tham gia miễn phí và không có giải thưởng. OUR ENGINEERING tổ chức hoạt động này. Apple không tài trợ hay tham gia dưới bất kỳ hình thức nào.";
@@ -260,7 +260,7 @@
 "削除しました" = "Đã xóa";
 "読み込み中…" = "Đang tải…";
 "処理中…" = "Đang xử lý…";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Chỉ những ai đang có bài đăng cho ảnh này mới đọc được bài của bạn. Lúc đầu, tên bạn được ẩn.";
+"このお題で公開中の人だけが読めます。" = "Chỉ người đã đăng bài cho cùng ảnh này mới đọc được.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Bạn chỉ đọc được chú thích của người khác khi vẫn còn ít nhất một chú thích của bạn được đăng cho cùng ảnh đó.";
 "公開範囲を確認" = "Kiểm tra ai có thể đọc";
 "公開にはApple Intelligence対応の端末が必要です。" = "Bạn cần thiết bị hỗ trợ Apple Intelligence để đăng bài.";
@@ -1031,7 +1031,12 @@
 "遊び方" = "Cách chơi";
 "投稿を見る" = "Xem bài đăng";
 "App StoreのIDを確認します" = "Sẽ kiểm tra ID do App Store cấp cho ứng dụng này";
-"このお題で公開中の人だけが読めます。最初は匿名です。" = "Chỉ người đang công khai câu trả lời cho đề này mới đọc được. Lúc đầu bạn sẽ ẩn danh.";
 "ルールとお問い合わせ" = "Quy tắc và liên hệ";
 "自分" = "Tôi";
 "AI写真にひとこと" = "Viết chú thích cho ảnh AI";
+"名前を出す" = "Hiện tên";
+"名前を外す" = "Gỡ tên";
+"この名前を使う" = "Dùng tên này";
+"この名前は使われています。別の名前を選んでください。" = "Tên đã có người dùng. Hãy chọn tên khác.";
+"登録した公開名を使ってください。" = "Hãy dùng tên công khai đã đăng ký.";
+"公開後は名前を変更できません。本名や連絡先は入れないでください。" = "Bạn không thể đổi tên sau khi đăng. Đừng nhập tên thật hoặc thông tin liên hệ.";

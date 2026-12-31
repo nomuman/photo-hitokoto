@@ -99,6 +99,15 @@ final class Timeline: Hashable {
         edit { $0.removeAll { $0.ticket == ticket } }
     }
 
+    func removeName(ticket: String) {
+        edit { items in
+            if let index = items.firstIndex(where: { $0.ticket == ticket }) {
+                items[index].signature = nil
+                items[index].pen = nil
+            }
+        }
+    }
+
     func removeFlag(ticket: String) {
         edit { items in
             if let index = items.firstIndex(where: { $0.ticket == ticket }) {

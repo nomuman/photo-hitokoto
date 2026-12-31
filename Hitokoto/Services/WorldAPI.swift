@@ -15,6 +15,7 @@ struct WorldPost: Identifiable, Decodable, Equatable, Sendable {
     var slotBest: Bool?
     var featured: Bool?
     var pen: String?
+    var signature: String?
     var country: String?
 
     var flag: PostFlag? { country.flatMap(PostFlag.init) }
@@ -71,7 +72,7 @@ enum Report: String, CaseIterable, Identifiable, Encodable {
 
 struct Command: Encodable {
     enum Action: String, Encodable {
-        case feed, publish, removeFlag, withdraw, status, laugh, report, erase, forget, showcase
+        case feed, publish, removeFlag, removeName, withdraw, status, laugh, report, erase, forget, showcase
     }
     let action: Action
     var day: String?
@@ -89,9 +90,9 @@ struct Command: Encodable {
     var showFlag: Bool?
     var appTransaction: String?
 
-    static func publish(_ record: Record, ticket: String, showFlag: Bool = false) -> Self {
+    static func publish(_ record: Record, ticket: String, showFlag: Bool = false, pen: String? = nil) -> Self {
         Self(action: .publish, day: record.topic.dayKey, slot: record.topic.slot,
-             ticket: ticket, message: record.text, showFlag: showFlag ? true : nil)
+             ticket: ticket, message: record.text, pen: pen, showFlag: showFlag ? true : nil)
     }
 
     static func page(for topic: Topic?, before: Int64?, shelf: Shelf = .latest, author: String? = nil) -> Self {
@@ -116,6 +117,8 @@ struct ServerFailure: Decodable, LocalizedError, Equatable {
         case "gone": L("このひとことは公開されていません。")
         case "self": L("自分の投稿には使えません。")
         case "locked": L("公開状態を確認")
+        case "nameTaken": L("この名前は使われています。別の名前を選んでください。")
+        case "nameOwned": L("登録した公開名を使ってください。")
         case "content": Problem.privateData.localizedDescription
         case "future": Problem.future.localizedDescription
         case "length": Problem.length.localizedDescription

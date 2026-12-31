@@ -246,7 +246,7 @@ final class Notebook {
         successCount += 1
     }
 
-    func save(_ text: String, for target: Topic, publish: Bool, showFlag: Bool = false,
+    func save(_ text: String, for target: Topic, publish: Bool, showFlag: Bool = false, pen: String? = nil,
               id: String = UUID().uuidString.lowercased()) async throws {
         try await exclusive {
             let submitted = Date()
@@ -255,21 +255,21 @@ final class Notebook {
                 try await review(text)
                 guard journal.drafts[target.id] == draft else { throw Problem.changed }
             }
-            let record = try change { try $0.save(text, for: target, at: submitted, publish: publish, id: id) }
+            let record = try change { try $0.save(text, for: target, at: submitted, publish: publish, pen: publish ? pen : nil, id: id) }
             if tab == .world, timeline.filter != target { showWorld(target) }
             if let link = record.publication {
-                try await sendPublic(record, link: link, showFlag: showFlag)
+                try await sendPublic(record, link: link, showFlag: showFlag, draft: text)
             }
         }
     }
 
-    func publish(_ record: Record, showFlag: Bool = false) async throws {
+    func publish(_ record: Record, showFlag: Bool = false, pen: String? = nil) async throws {
         try await exclusive {
             guard journal.records[record.id] == record, record.publication == nil,
                   record.deliveries.isEmpty else { throw Problem.changed }
             try await review(record.text)
             guard journal.records[record.id] == record else { throw Problem.changed }
-            let link = Publication()
+            let link = Publication(nameChoice: NameChoice(pen: pen))
             try change { try $0.setPublication(link, for: record) }
             try await sendPublic(record, link: link, showFlag: showFlag)
         }
@@ -284,13 +284,22 @@ final class Notebook {
         if case .block(let reason) = verdict { throw reason }
     }
 
-    private func sendPublic(_ record: Record, link: Publication, showFlag: Bool) async throws {
+    private func sendPublic(_ record: Record, link: Publication, showFlag: Bool, draft: String? = nil) async throws {
         do {
-            let result: PublicStatus = try await api.send(.publish(record, ticket: link.ticket, showFlag: showFlag))
+            let result: PublicStatus = try await api.send(.publish(record, ticket: link.ticket, showFlag: showFlag, pen: link.nameChoice?.pen))
             guard result.state != .absent else { throw Problem.unknownPublication }
             try apply(result, to: record, link: link)
-        } catch let failure as ServerFailure where ["content","invalid","future","length","limit","suspended","conflict","retired","unsupported","store","storeRequired","storeMismatch"].contains(failure.error) {
-            try change { try $0.setPublication(nil, for: record) }
+        } catch let failure as ServerFailure where ["nameTaken","nameOwned","content","invalid","future","length","limit","suspended","conflict","retired","unsupported","store","storeRequired","storeMismatch"].contains(failure.error) {
+            try change { journal in
+                if failure.error == "nameTaken", let draft, journal.drafts[record.topic.id] == nil,
+                   journal.records[record.id] == record {
+                    try journal.delete(record)
+                    journal.drafts[record.topic.id] = draft
+                    journal.opened[record.topic.id] = record.saved.addingTimeInterval(-Double(record.seconds))
+                } else {
+                    try journal.setPublication(nil, for: record)
+                }
+            }
             throw failure
         } catch Problem.credential {
             try change { try $0.setPublication(nil, for: record) }
@@ -428,6 +437,7 @@ final class Notebook {
             guard (name?.count ?? 0) <= 16, (name?.utf16.count ?? 0) <= 256 else { throw Problem.invalid }
             let receipt: Receipt = try await api.send(Command(action: .showcase, pen: name, works: works.sorted()))
             guard receipt.ok else { throw Problem.changed }
+            if let name { try change { $0.publicName = name } }
             timelines.forEach { $0.invalidate() }
             feedback.invalidate()
         }
@@ -455,6 +465,16 @@ final class Notebook {
                 try await retract(ticket: ticket)
             }
             confirm(L("公開を取り消しました"))
+        }
+    }
+
+    func removeName(_ post: WorldPost) async throws {
+        guard let ticket = post.ticket else { throw Problem.changed }
+        try await exclusive {
+            let receipt: Receipt = try await api.send(Command(action: .removeName, ticket: ticket))
+            guard receipt.ok else { throw Problem.changed }
+            timelines.forEach { $0.removeName(ticket: ticket) }
+            feedback.removeName(ticket: ticket)
         }
     }
 

@@ -239,7 +239,7 @@
 "すべて外す" = "Desmarcar tudo";
 "代表作と公開名を外す" = "Remover portfólio e nome";
 "選んだ作品と公開名を表示" = "Exibir com meu nome público";
-"自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "Só as legendas que você colocar no portfólio podem mostrar seu nome público. Só você vê quanto tempo levou para salvar.";
+"名前を出すかは投稿ごとに選べます。前回公開したときの設定が次も選ばれます。保存までの時間は見えません。" = "Escolha se quer mostrar seu nome em cada publicação. A última escolha é mantida. O tempo de escrita é privado.";
 "公開した投稿、代表作、公開名、反応、通報を削除します。端末の記録と下書きは残ります。" = "Isso apaga suas publicações, seu portfólio, seu nome público, suas reações e denúncias. Os bloqueios serão removidos e as publicações ocultas voltarão a aparecer. As legendas salvas e os rascunhos ficam neste dispositivo.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "As risadas antes das 21h no Japão definem a melhor legenda por foto e por dia.";
 "同票の場合と主催者について" = "Você pode marcar “Ri” uma vez em cada publicação de outra pessoa. Se houver empate em primeiro lugar, todas as legendas empatadas ficam em destaque. Legendas sem risadas ficam de fora. A participação é gratuita e não há prêmios. A organização é da OUR ENGINEERING. A Apple não patrocina nem participa de nenhuma forma.";
@@ -260,7 +260,7 @@
 "削除しました" = "Exclusão concluída";
 "読み込み中…" = "Carregando…";
 "処理中…" = "Processando…";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Só quem tem uma legenda publicada para esta foto pode ler a sua. A princípio, seu nome não aparece.";
+"このお題で公開中の人だけが読めます。" = "Só quem publicou neste desafio pode ler.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "Você só pode ler as outras legendas de uma foto enquanto a sua estiver publicada.";
 "公開範囲を確認" = "Ver quem pode ler";
 "公開にはApple Intelligence対応の端末が必要です。" = "Para publicar, você precisa de um dispositivo compatível com Apple Intelligence.";
@@ -1031,7 +1031,12 @@
 "遊び方" = "Como jogar";
 "投稿を見る" = "Ver publicações";
 "App StoreのIDを確認します" = "Vamos verificar o ID emitido pela App Store para este app";
-"このお題で公開中の人だけが読めます。最初は匿名です。" = "Só quem mantém uma resposta pública aqui pode ler a sua. Seu nome começa oculto.";
 "ルールとお問い合わせ" = "Regras e contato";
 "自分" = "Eu";
 "AI写真にひとこと" = "Crie uma legenda para uma foto de IA";
+"名前を出す" = "Mostrar meu nome";
+"名前を外す" = "Remover nome";
+"この名前を使う" = "Usar este nome";
+"この名前は使われています。別の名前を選んでください。" = "Nome em uso. Escolha outro.";
+"登録した公開名を使ってください。" = "Use seu nome público registrado.";
+"公開後は名前を変更できません。本名や連絡先は入れないでください。" = "Depois de publicar, não será possível mudar o nome. Evite seu nome real e dados de contato.";

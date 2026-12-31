@@ -239,7 +239,7 @@
 "すべて外す" = "Deselect all";
 "代表作と公開名を外す" = "Remove showcase and name";
 "選んだ作品と公開名を表示" = "Show with my public name";
-"自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。" = "You can add a public name to just the captions you select for your showcase. Only you see how long you took to save a caption.";
+"名前を出すかは投稿ごとに選べます。前回公開したときの設定が次も選ばれます。保存までの時間は見えません。" = "Choose whether to show your name on each post. Your last choice carries over. Time spent writing stays private.";
 "公開した投稿、代表作、公開名、反応、通報を削除します。端末の記録と下書きは残ります。" = "This deletes your posts, showcase, public name, reactions and reports. It also clears your blocked and hidden lists. Saved captions and drafts stay on this device.";
 "日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。" = "Laughs before 9 PM in Japan decide the best caption for each photo and for the whole day.";
 "同票の場合と主催者について" = "You can give each post by someone else one laugh. Tied posts share first place. Posts with no laughs don’t qualify. Entry is free and there are no prizes. OUR ENGINEERING runs this activity. Apple does not sponsor it or take part in any way.";
@@ -260,7 +260,7 @@
 "削除しました" = "Deleted";
 "読み込み中…" = "Loading…";
 "処理中…" = "Working…";
-"このお題にひとことを公開している人だけが読めます。最初は匿名です。" = "Only people with a published caption for this prompt can read yours. Your name is hidden at first.";
+"このお題で公開中の人だけが読めます。" = "Only people who have posted for this prompt can read this.";
 "自分のひとことを公開している間だけ、同じお題の投稿が読めます。" = "You can read other captions for a prompt only while yours is published there.";
 "公開範囲を確認" = "Review audience";
 "公開にはApple Intelligence対応の端末が必要です。" = "Posting requires a device that supports Apple Intelligence.";
@@ -1031,7 +1031,12 @@
 "遊び方" = "How to play";
 "投稿を見る" = "View posts";
 "App StoreのIDを確認します" = "We’ll check your app ID from the App Store";
-"このお題で公開中の人だけが読めます。最初は匿名です。" = "Only people with a public caption here can read yours. You start out anonymous.";
 "ルールとお問い合わせ" = "Rules & support";
 "自分" = "Me";
 "AI写真にひとこと" = "Caption an AI photo";
+"名前を出す" = "Show my name";
+"名前を外す" = "Remove name";
+"この名前を使う" = "Use this name";
+"この名前は使われています。別の名前を選んでください。" = "That name is taken. Try another.";
+"登録した公開名を使ってください。" = "Use your registered public name.";
+"公開後は名前を変更できません。本名や連絡先は入れないでください。" = "You can’t change this name after posting. Leave out your real name and contact details.";
