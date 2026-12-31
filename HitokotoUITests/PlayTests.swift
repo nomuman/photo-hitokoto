@@ -171,24 +171,19 @@ final class PlayTests: XCTestCase {
         let all = picker.buttons["すべて"]
         let saved = picker.buttons["保存済み"]
         let calendar = picker.buttons["カレンダー"]
-        let menu = app.buttons["page-menu"]
-        let controls = [all, saved, calendar, menu]
+        let controls = [all, saved, calendar]
         let frames = controls.map(\.frame)
         for destination in [saved, calendar, all] {
             tap(destination)
             XCTAssertTrue(destination.isSelected)
             XCTAssertEqual(controls.map(\.frame), frames)
+            XCTAssertFalse(app.buttons["page-menu"].exists)
         }
         XCTAssertFalse(app.buttons["settings"].exists)
-        button("page-menu")
-        XCTAssertTrue(app.buttons["fastest"].waitForExistence(timeout: waitTime))
-        XCTAssertFalse(app.buttons["weekly"].exists)
-        XCTAssertFalse(app.buttons["selected-prompt"].exists)
-        XCTAssertFalse(app.buttons["practice"].exists)
-        XCTAssertFalse(app.buttons["showcase"].exists)
-        XCTAssertFalse(app.buttons["設定"].exists)
-        picture("HistoryMenu")
-        button("fastest")
+        let entry = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'history-' AND label CONTAINS %@", caption
+        )).firstMatch
+        tap(entry)
         XCTAssertTrue(app.staticTexts["answer"].waitForExistence(timeout: waitTime))
         deleteAnswer(attachment: "Copy-DeletePrivate", published: false)
         app.terminate()
@@ -459,13 +454,13 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.buttons["choose-answer"].waitForExistence(timeout: waitTime))
         tap(app.tabBars.buttons["お題一覧"])
         let calendar = app.segmentedControls.buttons["カレンダー"]
-        let menu = app.buttons["page-menu"]
         XCTAssertTrue(calendar.waitForExistence(timeout: waitTime))
-        let controls = [calendar.frame, menu.frame]
+        let calendarFrame = calendar.frame
         tap(calendar)
         let total = app.staticTexts["calendar-total"]
         XCTAssertTrue(total.waitForExistence(timeout: waitTime))
-        XCTAssertEqual([calendar.frame, menu.frame], controls)
+        XCTAssertEqual(calendar.frame, calendarFrame)
+        XCTAssertFalse(app.buttons["page-menu"].exists)
         XCTAssertEqual(total.label, "1日書いた")
         let day = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'calendar-day-' AND selected == 1")).firstMatch
         XCTAssertTrue(day.exists)
@@ -523,7 +518,8 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(day.exists)
         XCTAssertEqual(entries.count, 0)
         XCTAssertTrue(record.isHittable)
-        XCTAssertEqual([calendar.frame, menu.frame], controls)
+        XCTAssertEqual(calendar.frame, calendarFrame)
+        XCTAssertFalse(app.buttons["page-menu"].exists)
         tap(calendar)
         XCTAssertFalse(record.exists)
         XCTAssertEqual(day.identifier, today)
@@ -646,6 +642,7 @@ final class PlayTests: XCTestCase {
         let help = field("about-support")
         show(help)
         XCTAssertEqual(help.label, "投稿のルールとお問い合わせ")
+        XCTAssertFalse(app.buttons["翻訳の例"].exists)
         picture("Help-Topics")
         button("自分だけ")
         XCTAssertTrue(timing.waitForExistence(timeout: waitTime))
@@ -695,7 +692,7 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(app.buttons["answer"].exists)
     }
 
-    func testPhotoZoomSettingsAndTranslationExamples() {
+    func testPhotoZoomAndSettings() {
         open()
         let photo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'photo-'")).firstMatch
         tap(photo)
@@ -721,13 +718,6 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(app.buttons["erase-all"].exists)
         XCTAssertFalse(app.buttons["ブロックと非表示"].exists)
         picture("08-Settings")
-        if #available(iOS 18, *) {
-            button("遊び方と公開範囲")
-            button("翻訳の例")
-            XCTAssertTrue(app.navigationBars["翻訳の例"].waitForExistence(timeout: waitTime))
-            XCTAssertTrue(app.staticTexts["This meeting could have been a walk."].waitForExistence(timeout: waitTime))
-            picture("09-Examples")
-        }
     }
 
     func testLargeTypeCanOpenComposer() throws {
@@ -774,6 +764,8 @@ final class PlayTests: XCTestCase {
         XCTAssertEqual(app.buttons["more-record"].label, "ひとことの操作")
         XCTAssertEqual(app.buttons["share-record"].label, "ひとこと付きで共有")
         button("more-record")
+        let time = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '保存まで'")).firstMatch
+        XCTAssertTrue(time.waitForExistence(timeout: waitTime))
         button("ひとこと・タグ・リンクをコピー")
         XCTAssertEqual(app.buttons["more-record"].value as? String, "ひとこと・タグ・リンクをコピーしました")
         XCTAssertFalse(app.staticTexts["ひとこと・タグ・リンクをコピーしました"].exists)
@@ -1516,6 +1508,7 @@ final class PlayTests: XCTestCase {
         picture("24-FirstLaugh")
         button("page-menu")
         XCTAssertTrue(app.buttons["代表作を選ぶ"].waitForExistence(timeout: waitTime))
+        XCTAssertFalse(app.buttons["fastest"].exists)
         XCTAssertFalse(app.buttons["週末のお題と投票"].exists)
         XCTAssertFalse(app.buttons["柴犬のお題で練習"].exists)
         XCTAssertFalse(app.buttons["selected-prompt"].exists)

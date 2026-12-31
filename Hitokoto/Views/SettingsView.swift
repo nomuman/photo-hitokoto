@@ -310,11 +310,6 @@ private struct AboutView: View {
                 }
             }
             Section {
-                NavigationLink {
-                    SampleViewContent()
-                } label: {
-                    Label(L("翻訳の例"), image: .pinTranslate)
-                }
                 Link(destination: PhotoClient.supportURL) {
                     Label(L("ルールとお問い合わせ"), image: .pinHelp)
                 }

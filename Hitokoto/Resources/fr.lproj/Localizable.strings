@@ -69,7 +69,6 @@
 "以前の共有を取り消す" = "Retirer des anciens groupes";
 "この投稿は公開を停止しています。" = "Cette publication est masquée pour le moment.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Impossible de confirmer la publication. Vous pouvez quand même la retirer.";
-"自己最短" = "Enregistrement le plus rapide";
 "書いたもの" = "Enregistrées";
 "カレンダー" = "Calendrier";
 "前の月" = "Mois précédent";
@@ -88,7 +87,6 @@
 "端末の通知設定へ" = "Réglages des notifications";
 "予約を確認し直す" = "Actualiser le calendrier";
 "お題の通知" = "Nouvelles photos";
-"翻訳の例" = "Exemples de traduction";
 "ブロックと非表示" = "Blocages et masquage";
 "遊び方と公開範囲" = "Jouer et publier";
 "プライバシー" = "Confidentialité";
@@ -145,7 +143,6 @@
 "この投稿を隠す" = "Masquer cette publication";
 "この人をブロック" = "Bloquer cette personne";
 "通報する" = "Signaler";
-"翻訳はこの端末で行います。言語の追加は「翻訳」から。" = "La traduction se fait sur cet appareil. Si « Traduire » apparaît, touchez ce bouton pour télécharger la langue.";
 "窮屈な小箱に前足をそろえて収まる茶トラの猫" = "Un chat roux tient dans un tout petit carton. Derrière lui, de grands cartons sont vides.";
 "ネクタイ姿の柴犬が会議室の椅子に座り、机には呼び鈴" = "Un shiba en cravate pose les pattes sur la table de réunion, à côté d’une sonnette.";
 "コインランドリーで靴下一枚を見つめるペンギン" = "Dans une laverie, un manchot se penche sur une chaussette orange. Un autre regarde ailleurs.";

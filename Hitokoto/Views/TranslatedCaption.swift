@@ -21,7 +21,7 @@ struct CaptionLanguages: Equatable, Sendable {
 actor CaptionLanguageDetector {
     static let shared = CaptionLanguageDetector()
 
-    func languages(for text: String, source: String?, target: String?) -> CaptionLanguages? {
+    func languages(for text: String, source: String? = nil, target: String? = nil) -> CaptionLanguages? {
         guard !Task.isCancelled else { return nil }
         return CaptionLanguages(text, sourceLanguage: source, targetLanguage: target)
     }
@@ -66,24 +66,16 @@ struct CaptionReading: Equatable {
 }
 
 struct TranslatedCaption: View {
-    private struct Input: Hashable {
-        let text: String
-        let source: String?
-        let target: String?
-    }
+    private let text: String
 
-    private let input: Input
-
-    init(_ text: String, sourceLanguage: String? = nil, targetLanguage: String? = nil) {
-        input = Input(text: text, source: sourceLanguage, target: targetLanguage)
-    }
+    init(_ text: String) { self.text = text }
 
     var body: some View {
         if #available(iOS 18, *) {
-            DeviceCaption(reading: CaptionReading(input.text), source: input.source, target: input.target)
-                .id(input)
+            DeviceCaption(reading: CaptionReading(text))
+                .id(text)
         } else {
-            Text(verbatim: input.text)
+            Text(verbatim: text)
         }
     }
 }
@@ -92,8 +84,6 @@ struct TranslatedCaption: View {
 struct DeviceCaption: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State var reading: CaptionReading
-    let source: String?
-    let target: String?
     @State private var manual: CaptionLanguages?
     @State private var configuration: TranslationSession.Configuration?
 
@@ -134,7 +124,7 @@ struct DeviceCaption: View {
         .buttonStyle(CaptionTranslationStyle())
         .task {
             guard configuration == nil, manual == nil, reading.translation == nil,
-                  let pair = await CaptionLanguageDetector.shared.languages(for: reading.original, source: source, target: target),
+                  let pair = await CaptionLanguageDetector.shared.languages(for: reading.original),
                   !Task.isCancelled else { return }
             let status = await LanguageAvailability().status(from: pair.source, to: pair.target)
             guard !Task.isCancelled else { return }

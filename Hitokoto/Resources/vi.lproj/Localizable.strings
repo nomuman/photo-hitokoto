@@ -69,7 +69,6 @@
 "以前の共有を取り消す" = "Gỡ khỏi các nhóm cũ";
 "この投稿は公開を停止しています。" = "Bài viết này đang tạm ẩn với người đọc.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Chưa xác nhận được bài đã đăng hay chưa. Bạn vẫn có thể gỡ bài.";
-"自己最短" = "Thời gian lưu nhanh nhất";
 "書いたもの" = "Đã lưu";
 "カレンダー" = "Lịch";
 "前の月" = "Tháng trước";
@@ -88,7 +87,6 @@
 "端末の通知設定へ" = "Mở cài đặt thông báo";
 "予約を確認し直す" = "Cập nhật thông báo";
 "お題の通知" = "Thông báo ảnh mới";
-"翻訳の例" = "Ví dụ bản dịch";
 "ブロックと非表示" = "Người bạn đã chặn và bài đã ẩn";
 "遊び方と公開範囲" = "Cách chơi và chia sẻ";
 "プライバシー" = "Quyền riêng tư";
@@ -145,7 +143,6 @@
 "この投稿を隠す" = "Ẩn bài viết này";
 "この人をブロック" = "Chặn người này";
 "通報する" = "Báo cáo";
-"翻訳はこの端末で行います。言語の追加は「翻訳」から。" = "Chú thích được dịch trên thiết bị này. Nếu thấy nút “Dịch”, hãy chạm vào đó để tải ngôn ngữ.";
 "窮屈な小箱に前足をそろえて収まる茶トラの猫" = "Mèo mướp vàng chen mình trong hộp tí hon, phía sau là mấy chiếc hộp lớn để không";
 "ネクタイ姿の柴犬が会議室の椅子に座り、机には呼び鈴" = "Chó Shiba thắt cà vạt đặt hai chân trước lên bàn họp, cạnh chiếc chuông bàn";
 "コインランドリーで靴下一枚を見つめるペンギン" = "Trong tiệm giặt tự động, một chú chim cánh cụt cúi nhìn chiếc tất cam lẻ loi, chú kia nhìn đi chỗ khác";

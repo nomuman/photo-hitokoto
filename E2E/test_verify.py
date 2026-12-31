@@ -56,7 +56,7 @@ class SelectionTests(unittest.TestCase):
     def test_motion_coverage_uses_existing_flows(self):
         for file, case in [
             ("Compose", "testFlagChoiceBelongsToOnePostAndCanBeRemoved"),
-            ("TodayView", "testPhotoZoomSettingsAndTranslationExamples"),
+            ("TodayView", "testPhotoZoomAndSettings"),
             ("Style", "testSharedEveningPhotoStaysPrivateAfterSaving"),
             ("HistoryView", "testMaximumTypeCanCorrectAndSaveCaption"),
             ("Participation", "testOptInShowcaseAndFirstReaction"),

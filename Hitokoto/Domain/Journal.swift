@@ -101,7 +101,6 @@ struct JournalRecords: Codable, Equatable {
         let answers: [Topic: [Record]]
         let published: [Record]
         let publishedTopics: Set<Topic>
-        let fastest: Record?
 
         init(_ records: [String: Record]) {
             answers = Dictionary(grouping: records.values, by: \.topic).mapValues {
@@ -109,7 +108,6 @@ struct JournalRecords: Codable, Equatable {
             }
             published = records.values.filter(\.isPublished).sorted { $0.saved > $1.saved }
             publishedTopics = Set(published.map(\.topic))
-            fastest = records.values.min { ($0.seconds, $0.saved) < ($1.seconds, $1.saved) }
         }
     }
 
@@ -211,8 +209,6 @@ struct Journal: Codable, Equatable {
     var usesWorld: Bool {
         worldActivity == true || records.values.contains { $0.publication != nil }
     }
-
-    var fastest: Record? { _records.index.fastest }
 
     fileprivate func encodedRecords() throws -> Data { try _records.encoded() }
 

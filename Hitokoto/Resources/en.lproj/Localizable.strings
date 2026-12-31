@@ -69,7 +69,6 @@
 "以前の共有を取り消す" = "Remove from old groups";
 "この投稿は公開を停止しています。" = "This post is currently hidden from readers.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "We couldn’t confirm whether it was published. You can still take it down.";
-"自己最短" = "Fastest time to save";
 "書いたもの" = "Saved";
 "カレンダー" = "Calendar";
 "前の月" = "Previous month";
@@ -88,7 +87,6 @@
 "端末の通知設定へ" = "Open notification settings";
 "予約を確認し直す" = "Update notifications";
 "お題の通知" = "Photo notifications";
-"翻訳の例" = "Translation examples";
 "ブロックと非表示" = "Blocked and hidden";
 "遊び方と公開範囲" = "How to play and share";
 "プライバシー" = "Privacy";
@@ -145,7 +143,6 @@
 "この投稿を隠す" = "Hide this post";
 "この人をブロック" = "Block this person";
 "通報する" = "Report";
-"翻訳はこの端末で行います。言語の追加は「翻訳」から。" = "Captions are translated on this device. If you see Translate, tap it to download the language.";
 "窮屈な小箱に前足をそろえて収まる茶トラの猫" = "A ginger cat squeezed into a tiny box, with several big empty boxes behind it";
 "ネクタイ姿の柴犬が会議室の椅子に座り、机には呼び鈴" = "A Shiba Inu in a tie rests both paws on a conference table beside a service bell";
 "コインランドリーで靴下一枚を見つめるペンギン" = "In a laundromat, one penguin bends over a lone orange sock while another looks away";

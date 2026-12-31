@@ -59,7 +59,7 @@ final class CaptionTranslationTests: XCTestCase {
     @MainActor
     func testTranslationAndOriginalKeepTheSameSpaceAtReadingSizes() {
         func height(_ reading: CaptionReading, width: CGFloat, size: DynamicTypeSize) -> CGFloat {
-            let view = DeviceCaption(reading: reading, source: nil, target: nil)
+            let view = DeviceCaption(reading: reading)
                 .font(.seedHeadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .dynamicTypeSize(size)

@@ -131,7 +131,7 @@ final class WorldTests: XCTestCase {
             "Sound": [.secondaryInk, .ink], "Muted": [.softInk, .ink, .warningInk],
             "Trash": [.warningInk], "Alert": [.warningInk], "Offline": [.softInk, .warningInk],
             "Book": [.paper, .secondaryInk], "Copy": [.secondaryInk, .softInk], "Check": [.secondaryInk],
-            "Clock": [.softInk], "Stopwatch": [.softInk], "Help": [.secondaryInk],
+            "Clock": [.softInk], "Help": [.secondaryInk],
             "People": [.secondaryInk, .secondaryRule], "Group": [.secondaryInk, .secondaryRule],
             "PhoneLock": [.softInk, .paper], "PhotoError": [.softInk, .paper, .warningInk],
             "Translate": [.secondaryInk, .softInk]

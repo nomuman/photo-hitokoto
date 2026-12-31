@@ -563,7 +563,7 @@ final class RecordTests: XCTestCase {
         try edited.delete(second)
         XCTAssertEqual(edited.answers(for: a).map(\.id), [record.id])
         try edited.delete(record)
-        XCTAssertNil(edited.fastest)
+        XCTAssertTrue(edited.answers(for: a).isEmpty)
         try file.write(edited)
         XCTAssertEqual(try file.load(), edited)
         XCTAssertFalse(try String(contentsOf: file.url, encoding: .utf8).contains(link.ticket))
@@ -593,7 +593,7 @@ final class RecordTests: XCTestCase {
         XCTAssertNil(try file.read().revision?.editing)
     }
 
-    func testFirstOpenPersistsAndDeletionRemovesPersonalBest() throws {
+    func testFirstOpenAndTimeToSavePersistForEachAnswer() throws {
         let file = JournalFile(directory: try location())
         var book = try file.load()
         book.open(a, at: a.release)
@@ -608,15 +608,16 @@ final class RecordTests: XCTestCase {
         XCTAssertNil(book.drafts[a.id])
         book.open(b, at: b.release)
         let two = try book.save("きょうは長かった", for: b, at: b.release.addingTimeInterval(10))
-        XCTAssertEqual(book.fastest, two)
+        XCTAssertEqual(two.seconds, 10)
         try file.write(book)
         book = try file.load()
-        XCTAssertEqual(book.fastest, two)
         XCTAssertEqual(book.answers(for: a).first, one)
+        XCTAssertEqual(book.answers(for: b).first, two)
         try book.delete(two)
-        XCTAssertEqual(book.fastest, one)
         try file.write(book)
-        XCTAssertEqual(try file.load().records.count, 1)
+        book = try file.load()
+        XCTAssertEqual(book.answers(for: a).first?.seconds, 80)
+        XCTAssertTrue(book.answers(for: b).isEmpty)
     }
 
     func testLateSubmissionsAndRepeatedSaveAreSeparateFromRelease() throws {

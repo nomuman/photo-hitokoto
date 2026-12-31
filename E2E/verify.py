@@ -24,7 +24,7 @@ NATIVE = {
     "settings": ["testFullDeletionExplainsWhatWillBeLostAndCanBeCanceled", "testAboutExplainsTimingAndHowToContactUs",
                  "testReaderStartsWithPublishedPostsAndErasureKeepsLocalAnswer"],
     "photos": ["testClearingPhotosPreservesPrivateCaptionAndDownloadsAgain", "testSharedPromptOpensTheRightPhotoAndStartsAPrivateReply",
-               "testSharedEveningPhotoStaysPrivateAfterSaving", "testPhotoZoomSettingsAndTranslationExamples"],
+               "testSharedEveningPhotoStaysPrivateAfterSaving", "testPhotoZoomAndSettings"],
     "sharing": ["testSharingStartsOnDeviceWithoutPublishing", "testPhotoSharingAndReturningToLatest"],
     "reader": ["testReadAndReactToInternationalPosts", "testHiddenPostsHaveTheirOwnWayBack",
                "testOptInShowcaseAndFirstReaction", "testReaderStartsWithPublishedPostsAndErasureKeepsLocalAnswer",

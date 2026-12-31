@@ -41,9 +41,8 @@ flowchart TD
     Locked -->|未回答・下書き| Write
     Locked -->|保存済み| Answer
     History[お題一覧] -->|すべて・保存済み・カレンダー| Play
-    History -->|記録あり| Options[その他]
-    Options -->|公開中の投稿あり| Showcase[代表作を選ぶ]
-    Options -->|保存までの最短時間| Play
+    History -->|公開中の投稿あり| Options[その他]
+    Options --> Showcase[代表作を選ぶ]
     Options -->|もらった反応| Responses[反応のあった自分の投稿]
 ```
 
