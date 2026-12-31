@@ -77,15 +77,6 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    if !model.journal.published.isEmpty {
-                        NavigationLink {
-                            ShowcaseView()
-                        } label: {
-                            Text(L("代表作と公開名"))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityIdentifier("showcase")
-                    }
                     if !model.journal.blocked.isEmpty || !model.journal.hidden.isEmpty {
                         NavigationLink(L("ブロックと非表示")) { BlockedList() }
                     }
@@ -233,7 +224,7 @@ extension Notebook.Erasure {
 
     func details(hasLegacy: Bool) -> String {
         switch self {
-        case .world: return L("公開した投稿、代表作、公開名、反応、投票を削除します。端末の記録と下書きは残ります。")
+        case .world: return L("公開した投稿、代表作、公開名、反応、通報を削除します。端末の記録と下書きは残ります。")
         case .legacy: return L("旧版で共有した投稿を削除し、自分が作ったグループも閉じます。端末の記録は残ります。")
         case .all:
             let summary = L("投稿、共有先、端末の記録と下書きを削除し、通知を止めます。元には戻せません。")

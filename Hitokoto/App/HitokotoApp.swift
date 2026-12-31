@@ -334,7 +334,7 @@ private struct RootView: View {
                 Composer(topic: topic, draft: model.journal.drafts[topic.id])
                     .presentationSizing(.page)
             case .visibility(let id): VisibilitySheet(recordID: id)
-            case .weekly: WeeklyView()
+            case .showcase: ShowcaseView()
             }
         }
         .fullScreenCover(item: $model.preview, onDismiss: model.resumeEvent) { preview in

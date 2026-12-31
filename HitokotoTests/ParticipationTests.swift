@@ -105,26 +105,6 @@ final class ParticipationTests: XCTestCase {
     }
 
     @MainActor
-    func testSharingAnExampleCreditsItAndContainsOnlyTheChosenLine() async throws {
-        let photos = try PhotoFixtures.store(self)
-        let topic = CaptionExample.topic
-        for sample in CaptionExample.allCases {
-            do {
-                _ = try await SocialPost(example: sample, now: topic.release.addingTimeInterval(-1), photos: photos)
-                XCTFail("Early example")
-            } catch Problem.future {}
-            let post = try await SocialPost(example: sample, now: topic.release, photos: photos)
-            XCTAssertEqual(post.body, L("作例") + "\n" + sample.text + "\n\n" + SocialPost.hashtags + "\n" + topic.link.absoluteString)
-            XCTAssertFalse(post.body.contains(sample.key))
-            XCTAssertEqual(post.image.size, CGSize(width: 1200, height: 1200))
-            let attachment = XCTAttachment(image: post.image)
-            attachment.name = "31-Example-\(sample.rawValue)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-        }
-    }
-
-    @MainActor
     func testBothSharedImagesKeepTheFooterBelowThePhotoAndCaption() async throws {
         let photos = try PhotoFixtures.store(self)
         var book = Journal()
@@ -155,7 +135,7 @@ final class ParticipationTests: XCTestCase {
         for action in [Command.Action.status, .withdraw, .erase] {
             XCTAssertTrue(Command(action: action).compatibleWithV2)
         }
-        for action in [Command.Action.publish, .feed, .report, .laugh, .choose, .week, .showcase] {
+        for action in [Command.Action.publish, .feed, .report, .laugh, .showcase] {
             XCTAssertFalse(Command(action: action).compatibleWithV2)
         }
         for shelf in Shelf.allCases {
@@ -163,19 +143,27 @@ final class ParticipationTests: XCTestCase {
         }
     }
 
-    func testWeeklyChoiceValidationAndTies() throws {
-        let a = WeeklyChoice(day: "2027-01-01", slot: .morning, count: 2, mine: true)
-        let b = WeeklyChoice(day: "2027-01-01", slot: .evening, count: 2, mine: false)
-        let c = WeeklyChoice(day: "2027-01-02", slot: .morning, count: 1, mine: false)
-        let ballot = WeeklyBallot(choices: [a, b, c], voting: true)
-        try ballot.validate(now: Topic(day: 1, slot: .morning).release)
-        XCTAssertEqual(ballot.selected, Topic(day: 5, slot: .morning))
-        XCTAssertEqual(ballot.leaders, [a, b])
-        XCTAssertThrowsError(try ballot.validate(now: second.release))
-        XCTAssertThrowsError(try WeeklyBallot(choices: [a, a, b], voting: true).validate(now: Topic(day: 1, slot: .morning).release))
-        let friday = Topic(day: 5, slot: .morning).release
-        XCTAssertThrowsError(try ballot.validate(now: friday))
-        try WeeklyBallot(choices: [a, b, c], voting: false).validate(now: friday)
+    func testRetiredSelectionsAreIgnoredWithoutLosingAnswersOrDrafts() throws {
+        let file = JournalFile(directory: try folder())
+        var journal = Journal()
+        let saved = try journal.save("散歩に行こう", for: second, at: second.release)
+        try journal.setPublication(Publication(state: .visible, post: UUID().uuidString), for: saved)
+        journal.drafts[first.id] = "途中の一言"
+        try file.write(journal)
+        func fields() throws -> [String: Any] {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any])
+        }
+        var old = try fields()
+        old["weeklyTopic"] = ["day": 5, "slot": 9]
+        old["favoriteExamples"] = ["dog-0", "dog-1"]
+        try JSONSerialization.data(withJSONObject: old).write(to: file.url)
+        let restored = try file.load()
+        XCTAssertEqual(restored, journal)
+        try file.write(restored)
+        let current = try fields()
+        XCTAssertNil(current["weeklyTopic"])
+        XCTAssertNil(current["favoriteExamples"])
+        XCTAssertEqual(try file.load(), journal)
     }
 
     @MainActor
@@ -363,15 +351,7 @@ final class ParticipationTests: XCTestCase {
         XCTAssertEqual(author.journal.answers(for: first).first?.text, phrase)
         XCTAssertNil(author.journal.answers(for: second).first?.publication)
 
-        let ballot = try await reader.weeklyChoices()
-        let topic = try XCTUnwrap(ballot.choices.first?.topic)
-        if ballot.voting {
-            let result = try await reader.choose(topic)
-            XCTAssertEqual(result.selected, topic)
-            XCTAssertEqual(reader.journal.weeklyTopic, topic)
-        }
         try await reader.erase(.world)
-        XCTAssertNil(reader.journal.weeklyTopic)
         XCTAssertFalse(reader.journal.usesWorld)
     }
     #endif
@@ -546,10 +526,10 @@ extension ParticipationTests {
         } catch let failure as ServerFailure {
             XCTAssertEqual(failure.error, "store")
         }
-        _ = try await api.send(Command(action: .week), as: Receipt.self)
-        _ = try await api.send(Command(action: .choose), as: Receipt.self)
+        _ = try await api.send(Command(action: .status), as: Receipt.self)
         _ = try await api.send(Command(action: .publish), as: Receipt.self)
-        XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/publish+proof", "v3/week", "v4/choose+fresh", "v4/publish"])
+        _ = try await api.send(Command(action: .publish), as: Receipt.self)
+        XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/publish+proof", "v3/status", "v4/publish+fresh", "v4/publish"])
     }
 
     func testCancelledVerificationNeverPublishes() async throws {
@@ -565,29 +545,29 @@ extension ParticipationTests {
     }
 
     func testDownloadIsCheckedOnlyOnFirstWriteIncludingAfterLocalCredentialDeletion() async throws {
-        for firstAction in [Command.Action.publish, .choose] {
-            let account = UUID().uuidString
-            let route = "store-" + account
-            let original = localAPI(route, account: account, proof: { "sample" })
-            let unavailable: WorldAPI.DownloadProof = { throw URLError(.notConnectedToInternet) }
-            let reader = localAPI(route, account: account, proof: unavailable)
-            _ = try await reader.send(Command(action: .week), as: Receipt.self)
-            let fresh = await reader.hasIdentity()
-            XCTAssertFalse(fresh)
-            _ = try await original.send(Command(action: firstAction), as: Receipt.self)
-            let reopened = localAPI(route, account: account, proof: unavailable)
-            let needsCheck = await reopened.needsStoreCheck()
-            XCTAssertFalse(needsCheck)
-            for action in [Command.Action.publish, .choose, .status, .erase] {
-                _ = try await reopened.send(Command(action: action), as: Receipt.self)
-            }
-            try await reopened.clearIdentity()
-            _ = try await original.send(Command(action: .publish), as: Receipt.self)
-            XCTAssertEqual(CompatibilityServer.recorded(route), [
-                "v3/week", "v4/" + firstAction.rawValue + "+proof", "v4/publish", "v4/choose",
-                "v3/status", "v3/erase", "v4/publish+proof"
-            ])
+        let account = UUID().uuidString
+        let route = "store-" + account
+        let original = localAPI(route, account: account, proof: { "sample" })
+        let unavailable: WorldAPI.DownloadProof = { throw URLError(.notConnectedToInternet) }
+        let reader = localAPI(route, account: account, proof: unavailable)
+        do {
+            _ = try await reader.send(Command(action: .feed), as: WorldPage.self)
+            XCTFail("Reading must not create credentials")
+        } catch Problem.credential {}
+        let fresh = await reader.hasIdentity()
+        XCTAssertFalse(fresh)
+        _ = try await original.send(Command(action: .publish), as: Receipt.self)
+        let reopened = localAPI(route, account: account, proof: unavailable)
+        let needsCheck = await reopened.needsStoreCheck()
+        XCTAssertFalse(needsCheck)
+        for action in [Command.Action.publish, .status, .erase] {
+            _ = try await reopened.send(Command(action: action), as: Receipt.self)
         }
+        try await reopened.clearIdentity()
+        _ = try await original.send(Command(action: .publish), as: Receipt.self)
+        XCTAssertEqual(CompatibilityServer.recorded(route), [
+            "v4/publish+proof", "v4/publish", "v3/status", "v3/erase", "v4/publish+proof"
+        ])
     }
 
     func testPreviousWriterMustBindOnceAndAStoreErrorNeverDowngradesTheRequest() async throws {
@@ -595,7 +575,7 @@ extension ParticipationTests {
         _ = try await localAPI("ready", account: account).send(Command(action: .publish), as: Receipt.self)
         let route = "store-" + account
         let api = localAPI(route, account: account, proof: { "sample" })
-        _ = try await api.send(Command(action: .choose), as: Receipt.self)
+        _ = try await api.send(Command(action: .publish), as: Receipt.self)
         for (reason, expected) in [("recheck", "storeRequired"), ("absent", "unsupported"), ("deny", "suspended")] {
             let path = "store-" + reason + "-" + account
             let check = localAPI(path, account: account, proof: { "sample" })
@@ -608,7 +588,7 @@ extension ParticipationTests {
             XCTAssertEqual(CompatibilityServer.recorded(path), [reason == "recheck" ? "v4/publish" : "v4/publish+proof"])
         }
         _ = try await api.send(Command(action: .publish), as: Receipt.self)
-        XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/choose+proof", "v4/publish+proof"])
+        XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/publish+proof", "v4/publish+proof"])
     }
 
     func testOlderStatusEndpointCannotChangeTheStoreEndpoint() async throws {
@@ -616,8 +596,8 @@ extension ParticipationTests {
         let api = localAPI(route, proof: { "sample" })
         _ = try await api.send(Command(action: .publish), as: Receipt.self)
         _ = try await api.send(Command(action: .status, ticket: UUID().uuidString), as: PublicStatus.self)
-        _ = try await api.send(Command(action: .choose), as: Receipt.self)
-        XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/publish+proof", "v3/status", "v2/status", "v4/choose"])
+        _ = try await api.send(Command(action: .publish), as: Receipt.self)
+        XCTAssertEqual(CompatibilityServer.recorded(route), ["v4/publish+proof", "v3/status", "v2/status", "v4/publish"])
     }
 
     @MainActor
@@ -934,7 +914,7 @@ extension ParticipationTests {
     }
 
     @MainActor
-    func testBallotAndShowcaseIgnoreDoubleTapsAndRecoverFromFailure() async throws {
+    func testShowcaseIgnoresDoubleTapsAndRecoversFromFailure() async throws {
         let route = "store-offline-" + UUID().uuidString
         let model = Notebook(file: JournalFile(directory: try folder()), api: try await localReader(route))
         let post = UUID().uuidString
@@ -942,35 +922,24 @@ extension ParticipationTests {
             let record = try $0.save("朝の文", for: first, at: first.release)
             try $0.setPublication(Publication(state: .visible, post: post), for: record)
         }
-        let next = Topic.next(at: Date().addingTimeInterval(3600))
-        for action in ["choose", "showcase"] {
-            let started = expectation(description: action)
-            let release = CompatibilityServer.pause(route, until: started)
-            let submit: @MainActor () async throws -> Void = {
-                if action == "choose" {
-                    _ = try await model.choose(next)
-                } else {
-                    try await model.saveShowcase(works: [post], pen: "")
-                }
-            }
-            let firstTap = Task { try await submit() }
-            await fulfillment(of: [started], timeout: 10)
-            XCTAssertTrue(model.working)
-            do {
-                try await submit()
-                XCTFail("A second tap must not submit again")
-            } catch Problem.busy {}
-            release()
-            do {
-                try await firstTap.value
-                XCTFail("The server is offline")
-            } catch {}
-            XCTAssertEqual(CompatibilityServer.recorded(route), ["v3/" + action])
-            XCTAssertFalse(model.working)
-            XCTAssertNil(model.journal.weeklyTopic)
-            XCTAssertEqual(model.successCount, 0)
-            XCTAssertEqual(model.journal.published.first?.publication?.post, post)
-        }
+        let started = expectation(description: "showcase")
+        let release = CompatibilityServer.pause(route, until: started)
+        let firstTap = Task { try await model.saveShowcase(works: [post], pen: "") }
+        await fulfillment(of: [started], timeout: 10)
+        XCTAssertTrue(model.working)
+        do {
+            try await model.saveShowcase(works: [post], pen: "")
+            XCTFail("A second tap must not submit again")
+        } catch Problem.busy {}
+        release()
+        do {
+            try await firstTap.value
+            XCTFail("The server is offline")
+        } catch {}
+        XCTAssertEqual(CompatibilityServer.recorded(route), ["v3/showcase"])
+        XCTAssertFalse(model.working)
+        XCTAssertEqual(model.successCount, 0)
+        XCTAssertEqual(model.journal.published.first?.publication?.post, post)
     }
 
     @MainActor

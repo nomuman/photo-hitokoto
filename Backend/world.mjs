@@ -22,9 +22,7 @@ const schema = [
   'CREATE TABLE IF NOT EXISTS showcase (post TEXT PRIMARY KEY REFERENCES captions(id) ON DELETE CASCADE,writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE,pen TEXT)',
   'CREATE INDEX IF NOT EXISTS byArtist ON showcase(writer)',
   'CREATE TABLE IF NOT EXISTS notices (seq INTEGER PRIMARY KEY AUTOINCREMENT,post TEXT NOT NULL UNIQUE REFERENCES captions(id) ON DELETE CASCADE,writer TEXT NOT NULL REFERENCES writers(id) ON DELETE CASCADE)',
-  'CREATE INDEX IF NOT EXISTS byRecipient ON notices(writer,seq DESC)',
-  'CREATE TABLE IF NOT EXISTS selections (writer TEXT PRIMARY KEY REFERENCES writers(id) ON DELETE CASCADE,week TEXT NOT NULL,day TEXT NOT NULL,slot INTEGER NOT NULL)',
-  'CREATE TABLE IF NOT EXISTS weeklyTotals (week TEXT NOT NULL,day TEXT NOT NULL,slot INTEGER NOT NULL,total INTEGER NOT NULL,PRIMARY KEY(week,day,slot))'
+  'CREATE INDEX IF NOT EXISTS byRecipient ON notices(writer,seq DESC)'
 ]
 
 function createTables(sql) {
@@ -34,6 +32,8 @@ function createTables(sql) {
 }
 
 export function setupWorld(sql) {
+  sql.exec('DROP TABLE IF EXISTS selections')
+  sql.exec('DROP TABLE IF EXISTS weeklyTotals')
   createTables(sql)
   const [writers] = sql.exec("SELECT sql FROM sqlite_master WHERE type='table' AND name='writers'").toArray()
   if (!/\bstoreKey\b/i.test(writers.sql)) sql.exec('ALTER TABLE writers ADD COLUMN storeKey TEXT')
@@ -87,59 +87,7 @@ export function publicCaption(value, max = 60) {
 
 const pageSize = 20
 const dayMS = 86_400_000
-const monday = Date.parse('2026-12-28T09:00:00+09:00')
 const dayKey = timestamp => new Date(timestamp + 9 * 3600000).toISOString().slice(0, 10)
-
-function weekStart(now) {
-  return monday + Math.floor((now - monday) / (7 * dayMS)) * 7 * dayMS
-}
-
-function thisWeek(all, reader, now) {
-  if (now < monday) return { choices: [], voting: false }
-  const start = weekStart(now)
-  const week = dayKey(start)
-  const friday = start + 4 * dayMS
-  const voting = now < friday
-  const [mine] = all('SELECT day,slot FROM selections WHERE writer=? AND week=?', reader, week)
-  const totals = voting && !mine ? [] : all('SELECT day,slot,total FROM weeklyTotals WHERE week=? LIMIT 3', week)
-  const choices = [[friday, 9], [friday, 18], [friday + dayMS, 9]].map(([date, slot]) => {
-    const day = dayKey(date)
-    const count = totals.find(t => t.day === day && t.slot === slot)?.total ?? 0
-    const selected = mine?.day === day && mine.slot === slot
-    const answered = selected && !voting && all(
-      'SELECT 1 FROM captions WHERE day=? AND slot=? AND held=0 AND writer<>? LIMIT 1', day, slot, reader).length > 0
-    return { day, slot, count, mine: selected, answered }
-  })
-  return { week, choices, voting }
-}
-
-function winningPrompts(all, now) {
-  const start = weekStart(now)
-  if (now < monday || now < start + 4 * dayMS) return []
-  const rows = all('SELECT day,slot,total FROM weeklyTotals WHERE week=? AND total>0 ORDER BY total DESC,day,slot LIMIT 3', dayKey(start))
-  return rows.filter(row => row.total === rows[0].total && Date.parse(row.day + 'T00:00:00+09:00') + row.slot * 3600000 <= now)
-    .map(({day,slot,total}) => ({day,slot,count:total,mine:false}))
-}
-
-function forgetSelection(exec, reader) {
-  exec('UPDATE weeklyTotals SET total=total-1 WHERE (week,day,slot) IN (SELECT week,day,slot FROM selections WHERE writer=?)', reader)
-  exec('DELETE FROM selections WHERE writer=?', reader)
-}
-
-function choose(all, exec, reader, input, now) {
-  const { week, choices, voting } = thisWeek(all, reader, now)
-  check(voting, 'closed', 409)
-  const choice = choices.find(c => c.day === input.day && c.slot === input.slot)
-  check(choice)
-  if (!choice.mine) {
-    check(!choices.some(c => c.mine), 'conflict', 409)
-    forgetSelection(exec, reader)
-    exec('INSERT INTO selections(writer,week,day,slot) VALUES(?,?,?,?)', reader, week, choice.day, choice.slot)
-    exec('INSERT INTO weeklyTotals VALUES(?,?,?,1) ON CONFLICT(week,day,slot) DO UPDATE SET total=total+1', week, choice.day, choice.slot)
-    return thisWeek(all, reader, now)
-  }
-  return { week, choices, voting }
-}
 
 function showcase(one, exec, reader, input) {
   const works = input.works
@@ -277,7 +225,7 @@ function readPage(all, reader, input, now, modern) {
     delete item.score
     items.push(item)
   }
-  return shelf === 'picks' ? { items, next, locked, weekly: winningPrompts(all, now) } : { items, next, locked }
+  return { items, next, locked }
 }
 
 const countries = new Set((
@@ -301,7 +249,6 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
     : 'SELECT id,suspended FROM writers WHERE credential=?', credential)
   const reader = account?.id ?? ''
   if (action === 'feed') return readPage(all, account?.suspended ? '' : reader, input, now, modern)
-  if (modern && action === 'week') return thisWeek(all, reader, now)
   if (action === 'status') {
     const row = one('SELECT id,held FROM captions WHERE writer=? AND ticket=?', reader, uuid(input.ticket))
     return row ? { state: row.held ? 'held' : 'public', post: row.id } : { state: 'absent' }
@@ -323,7 +270,6 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
   if (action === 'erase') {
     retire('*')
     exec('UPDATE captions SET laughs=laughs-1, score=score-r.eligible FROM reactions r WHERE r.writer=? AND captions.id=r.post', reader)
-    forgetSelection(exec, reader)
     exec('INSERT OR IGNORE INTO pendingReviews(post) SELECT post FROM reports WHERE reporter=? AND resolved IS NULL', reader)
     exec('DELETE FROM writers WHERE id=?', reader)
     return { ok: true }
@@ -345,7 +291,6 @@ export function worldAction(sql, credential, input, now, version = 2, networkCou
     exec('INSERT INTO writers(id,credential,storeKey) VALUES(?,?,?)', id, credential, version === 4 ? verifiedKey : null)
     return id
   }
-  if (modern && action === 'choose') return choose(all, exec, writer(), input, now)
   if (modern && action === 'showcase') return showcase(one, exec, reader, input)
   if (action === 'publish') {
     const ticket = uuid(input.ticket)
@@ -395,10 +340,6 @@ function suspend(sql, writer, storeKey) {
   const members = storeKey ? 'SELECT id FROM writers WHERE storeKey=?' : 'SELECT ?'
   const where = ' WHERE writer IN (' + members + ')'
   const key = storeKey ?? writer
-  sql.exec('UPDATE weeklyTotals SET total=total-votes.n FROM (' +
-    'SELECT week,day,slot,COUNT(*) AS n FROM selections' + where + ' GROUP BY week,day,slot) AS votes ' +
-    'WHERE weeklyTotals.week=votes.week AND weeklyTotals.day=votes.day AND weeklyTotals.slot=votes.slot', key)
-  sql.exec('DELETE FROM selections' + where, key)
   sql.exec('DELETE FROM showcase' + where, key)
   sql.exec('UPDATE captions INDEXED BY byWriterPhoto SET held=1' + where + ' AND held=0', key)
   sql.exec('UPDATE writers SET suspended=1 WHERE id IN (' + members + ')', key)

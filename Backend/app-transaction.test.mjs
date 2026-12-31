@@ -14,7 +14,6 @@ const transaction = {
 }
 const first = suspensionKey(transaction, secret)
 const second = suspensionKey({ ...transaction, appTransactionId: randomUUID() }, secret)
-const vote = { action: 'choose', day: '2027-01-01', slot: 9 }
 const caption = () => ({ action: 'publish', day: '2026-12-27', slot: 9, message: 'もうお昼？', ticket: randomUUID() })
 
 function setup(t, legacy = false) {
@@ -31,7 +30,7 @@ function setup(t, legacy = false) {
   }
   setupWorld(sql)
   setupWorld(sql)
-  const send = (user, input, key, time = now, version = ['publish', 'choose'].includes(input.action) ? 4 : 3) => {
+  const send = (user, input, key, time = now, version = input.action === 'publish' ? 4 : 3) => {
     db.exec('BEGIN')
     try {
       const result = worldAction(sql, user, input, time, version, 'JP', undefined, key)
@@ -72,20 +71,16 @@ test('unverified data and unsupported transaction formats are never accepted as 
   }
 })
 
-test('only first publication or voting needs proof, and app data never grants ownership of another installation', t => {
+test('only first publication needs proof, and app data never grants ownership of another installation', t => {
   const { all, send } = setup(t)
   const draft = { ...caption(), showFlag: true }
-  send('reader', { action: 'week' })
+  send('reader', { action: 'feed' })
   assert.equal(all('SELECT * FROM writers').length, 0)
-  for (const request of [draft, vote]) {
-    assert.throws(() => send('a', { ...request, storeKey: first, verifiedKey: first }), /storeRequired/)
-  }
+  assert.throws(() => send('a', { ...draft, storeKey: first, verifiedKey: first }), /storeRequired/)
   const original = send('a', draft, first)
   assert.deepEqual(original, send('a', draft))
   assert.throws(() => send('a', caption(), second), /storeMismatch/)
-  assert.equal(send('a', vote).choices.filter(item => item.mine).length, 1)
-  send('b', vote, first)
-  send('b', caption())
+  send('b', caption(), first)
   const feed = send('b', { action: 'feed' })
   const other = feed.items.find(item => item.id === original.post)
   assert.equal(other.ticket, null)
@@ -100,6 +95,44 @@ test('only first publication or voting needs proof, and app data never grants ow
   assert.equal(send('new', caption(), first).state, 'public')
 })
 
+test('retired actions cannot register a writer even with a verified download', t => {
+  const { all, send } = setup(t)
+  const topic = { day: '2027-01-01', slot: 9 }
+  for (const version of [3, 4]) {
+    assert.throws(() => send('guest', { action: 'week' }, undefined, now, version), /invalid/)
+    assert.throws(() => send('guest', { action: 'choose', ...topic }, first, now, version), /invalid/)
+  }
+  assert.equal(all('SELECT * FROM writers').length, 0)
+})
+
+test('upgrade removes only the old ballot data and keeps visible posts, reactions and showcase', t => {
+  const { sql, all, send } = setup(t)
+  const retired = () => all("SELECT name FROM sqlite_master WHERE name IN ('selections','weeklyTotals')")
+  assert.deepEqual(retired(), [])
+  const { post } = send('author', caption(), first)
+  send('reader', caption(), second)
+  send('reader', { action: 'laugh', post })
+  send('author', { action: 'showcase', works: [post], pen: 'ペン' })
+  const snapshot = () => [
+    all('SELECT * FROM writers ORDER BY id'),
+    send('author', { action: 'feed', shelf: 'portfolio' }),
+    send('reader', { action: 'feed', shelf: 'liked' })
+  ]
+  const before = snapshot()
+  all('CREATE TABLE selections (writer TEXT PRIMARY KEY REFERENCES writers(id) ON DELETE CASCADE, week TEXT, day TEXT, slot INTEGER)')
+  all('CREATE TABLE weeklyTotals (week TEXT, day TEXT, slot INTEGER, total INTEGER, PRIMARY KEY(week,day,slot))')
+  all("INSERT INTO selections SELECT id,'2026-12-28','2027-01-01',9 FROM writers WHERE credential='author'")
+  all("INSERT INTO weeklyTotals VALUES('2026-12-28','2027-01-01',9,1)")
+  for (let i = 0; i < 2; i++) {
+    all('BEGIN')
+    setupWorld(sql)
+    all('COMMIT')
+    assert.deepEqual(retired(), [])
+    assert.deepEqual(all('PRAGMA foreign_key_check'), [])
+    assert.deepEqual(snapshot(), before)
+  }
+})
+
 test('upgrade preserves the original writer, validates before binding and never overwrites an existing suspension', t => {
   const { send, all } = setup(t, true)
   assert.throws(() => send('old', caption()), /storeRequired/)
@@ -112,23 +145,20 @@ test('upgrade preserves the original writer, validates before binding and never 
   assert.equal(all('PRAGMA foreign_key_check').length, 0)
 })
 
-test('suspension protects other installations, deletion, reinstalls and voting without retaining the deleted content', t => {
+test('suspension covers other installations, deletion and reinstalls without retaining the deleted content', t => {
   for (const operation of ['suspend', 'suspendDelete']) {
     const { send, all, flag, decision } = setup(t)
     const a = caption(), b = caption()
     const post = send('a', a, first).post
     const sibling = send('b', b, first).post
     send('reader', caption(), second)
-    for (const user of ['a', 'b', 'reader']) send(user, vote)
     send('b', { action: 'showcase', works: [sibling], pen: 'ペン' })
     flag(post)
     decision(operation)
-    assert.equal(all('SELECT total FROM weeklyTotals')[0].total, 1)
     assert.equal(all('SELECT * FROM showcase').length, 0)
     assert.equal(send('b', { action: 'status', ticket: b.ticket }).state, 'held')
     for (const user of ['a','b']) {
       assert.throws(() => send(user, caption()), /suspended/)
-      assert.throws(() => send(user, vote), /suspended/)
       assert.throws(() => send(user, caption(), undefined, now, 3), /suspended/)
       assert(send(user, { action: 'erase' }).ok)
     }
@@ -137,7 +167,6 @@ test('suspension protects other installations, deletion, reinstalls and voting w
     assert.equal(all('SELECT * FROM reports').length, 0)
     assert.deepEqual(Object.keys(all('SELECT * FROM storeStops')[0]), ['storeKey'])
     assert.throws(() => send('fresh', caption(), first, now + 86_400_001), /suspended/)
-    assert.throws(() => send('other-device', vote, first), /suspended/)
     assert(send('fresh', { action: 'erase' }).ok)
     assert.throws(() => send('newer', caption(), first), /suspended/)
     assert.equal(send('different', caption(), second).state, 'public')
@@ -172,7 +201,7 @@ test('a moderator must review again if the writer links a download before confir
   send('reader', caption(), second)
   flag(send('author', caption(), undefined, now, 3).post)
   const { page, view } = listReviews(sql, now)
-  send('author', vote, first)
+  send('author', caption(), first)
   const decision = { operation: 'suspend', ref: page.items[0].ref }
   assert(!decideReview(sql, view, decision, now))
   assert.equal(all('SELECT * FROM storeStops').length, 0)

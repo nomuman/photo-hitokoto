@@ -396,7 +396,7 @@ for name, zoom in [("Search", None), ("ZoomIn", 1), ("ZoomOut", 0)]:
 for d in [-1, 1]:
     line([(-2.67, 2.67*d), (2.67, -2.67*d)], .71)
 save("Close", template=True)
-for name, angle in [("Forward", 0), ("Back", 180), ("Up", 90), ("Down", -90)]:
+for name, angle in [("Forward", 0), ("Back", 180), ("Down", -90)]:
     line([(-1.65, 3.28), (1.65, 0), (-1.65, -3.28)], .94)
     save(name, angle, 16, True)
 line([(-2.87, -2.87), (2.8, 2.8)], .6)

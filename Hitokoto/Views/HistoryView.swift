@@ -131,6 +131,7 @@ struct HistoryView: View {
 
     var body: some View {
         let unread = model.unreadLaughs
+        let hasPublished = !model.journal.published.isEmpty
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
@@ -141,27 +142,20 @@ struct HistoryView: View {
                     }
                     .pickerStyle(.segmented)
                     .tint(Color.secondaryInk)
-                    PageMenu(hasUnread: !unread.isEmpty) {
-                        Button(L("今週のお題を選ぶ"), image: .pinPhoto) { model.page = .weekly }
-                            .accessibilityIdentifier("weekly")
-                        if CaptionExample.topic.release <= model.current {
-                            Button(L("柴犬のお題で練習"), image: .pinTalk) { model.receive(.prompt(CaptionExample.topic)) }
-                                .accessibilityIdentifier("practice")
-                        }
-                        if let topic = model.journal.weeklyTopic, topic.release <= model.current {
-                            Button(L("選んだお題") + " · " + topic.title, image: .pinPhoto) { model.showWorld(topic) }
-                                .accessibilityIdentifier("selected-prompt")
-                        }
-                        if !model.journal.published.isEmpty || model.journal.fastest != nil { Divider() }
-                        if !model.journal.published.isEmpty {
-                            Button(L("届いた笑い"), image: .pinLaugh) { model.showShelf(.responses) }
-                                .accessibilityIdentifier("received")
-                        }
-                        if let record = model.journal.fastest {
-                            Button(L("自己最短") + " · " + record.seconds.thinkingTime, image: .pinStopwatch) {
-                                path.append(HistoryEntry(topic: record.topic, recordID: record.id))
+                    if hasPublished || model.journal.fastest != nil {
+                        PageMenu(hasUnread: !unread.isEmpty) {
+                            if hasPublished {
+                                Button(L("届いた笑い"), image: .pinLaugh) { model.showShelf(.responses) }
+                                    .accessibilityIdentifier("received")
+                                Button(L("代表作を選ぶ"), image: .pinAlbum) { model.page = .showcase }
+                                    .accessibilityIdentifier("showcase")
                             }
-                            .accessibilityIdentifier("fastest")
+                            if let record = model.journal.fastest {
+                                Button(L("自己最短") + " · " + record.seconds.thinkingTime, image: .pinStopwatch) {
+                                    path.append(HistoryEntry(topic: record.topic, recordID: record.id))
+                                }
+                                .accessibilityIdentifier("fastest")
+                            }
                         }
                     }
                 }

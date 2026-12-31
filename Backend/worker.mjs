@@ -53,7 +53,7 @@ class LimitedObject extends DurableObject {
     if (!this.allow(network, 300, now) || !this.allow(credential, 90, now) ||
         (input.action === 'create' && !this.allow('new:' + network, 24, now)) ||
         (input.action === 'publish' && (!this.allow('publish:' + network, 30, now) || !this.allow('write:' + credential, 8, now))) ||
-        (['choose','showcase'].includes(input.action) && !this.allow('edit:' + credential, 10, now)) ||
+        (input.action === 'showcase' && !this.allow('edit:' + credential, 10, now)) ||
         (['withdraw','erase'].includes(input.action) && !this.allow('delete:' + network, 60, now)) ||
         (input.action === 'report' && (!this.allow('report:' + network, 12, now) || !this.allow('flag:' + credential, 5, now)))) {
       return { status: 429, body: { error: 'limit' } }
@@ -205,12 +205,13 @@ export default {
     const input = await request.json().catch(() => null)
     if (!input || typeof input.action !== 'string') return json({ error: 'invalid' }, 400)
     const world = pathname !== '/v1'
-    const registration = input.action === 'publish' || input.action === 'choose'
-    if (store && !registration) return json({ error: 'invalid' }, 400)
+    if (world && (input.action === 'week' || input.action === 'choose')) return json({ error: 'unsupported' }, 409)
+    const publishing = input.action === 'publish'
+    if (store && !publishing) return json({ error: 'invalid' }, 400)
     const proof = input.appTransaction
     delete input.appTransaction
     if (proof !== undefined && (!store || typeof proof !== 'string' || proof.length > 16_384)) return json({ error: 'store' }, 403)
-    const legacyWrite = world ? !store && registration : input.action === 'post'
+    const legacyWrite = world ? !store && publishing : input.action === 'post'
     if (legacyWrite && (hostname !== '127.0.0.1' || env.ALLOW_LEGACY_POSTS !== 'true')) {
       return json({ error: 'unsupported' }, 409)
     }
@@ -230,7 +231,7 @@ export default {
       return response
     }
     try {
-      const country = (store || pathname === '/v3') && input.action === 'publish' && input.showFlag === true
+      const country = (store || pathname === '/v3') && publishing && input.showFlag === true
         ? request.cf?.country : null
       const object = world ? env.WORLD.getByName('captions-v2') : env.CLUB.getByName('testflight-v1')
       const { status, body } = store

@@ -168,8 +168,6 @@ struct Journal: Codable, Equatable {
     var worldActivity: Bool?
     var opensReader: Bool?
     var seenLaughs: Set<String>?
-    var favoriteExamples: Set<String>?
-    var weeklyTopic: Topic?
     var askedForReminders = false
 
     var startsWithReader: Bool {
@@ -252,7 +250,6 @@ struct Journal: Codable, Equatable {
         worldActivity = nil
         laughed = []
         seenLaughs = nil
-        weeklyTopic = nil
         blocked = [:]
         hidden = []
     }
@@ -333,7 +330,6 @@ struct JournalFile {
         guard let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { throw Problem.read }
         var result = snapshot.journal
         guard [1, 2].contains(result.version),
-              result.weeklyTopic.map({ (0..<365000).contains($0.day) }) ?? true,
               result.records.allSatisfy({ key, value in
                   value.topic.day >= 0 && value.topic.day < 365000 &&
                   key == (result.version == 1 ? value.topic.id : value.id)

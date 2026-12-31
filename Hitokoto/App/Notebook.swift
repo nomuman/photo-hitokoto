@@ -8,7 +8,7 @@ enum Page: Identifiable {
     case settings
     case compose(Topic)
     case visibility(String)
-    case weekly
+    case showcase
     case share(SocialPost)
 
     var id: String {
@@ -16,7 +16,7 @@ enum Page: Identifiable {
         case .settings: "settings"
         case .compose(let topic): "compose" + topic.id
         case .visibility(let id): "visibility" + id
-        case .weekly: "weekly"
+        case .showcase: "showcase"
         case .share(let post): "share" + post.id
         }
     }
@@ -30,7 +30,6 @@ struct PhotoPresentation: Identifiable {
 
 enum ShareSource: Equatable {
     case record(String)
-    case example(String)
     case prompt(Topic)
 }
 
@@ -434,27 +433,6 @@ final class Notebook {
         }
     }
 
-    func weeklyChoices() async throws -> WeeklyBallot {
-        let ballot: WeeklyBallot = try await api.send(Command(action: .week))
-        try ballot.validate()
-        return ballot
-    }
-
-    func choose(_ topic: Topic) async throws -> WeeklyBallot {
-        var result: WeeklyBallot?
-        try await exclusive {
-            guard topic.release > Date() else { throw ServerFailure(error: "closed") }
-            try change { $0.worldActivity = true }
-            let ballot: WeeklyBallot = try await api.send(Command(action: .choose, day: topic.dayKey, slot: topic.slot))
-            try ballot.validate()
-            guard ballot.selected == topic else { throw Problem.changed }
-            result = ballot
-            try change { $0.weeklyTopic = topic }
-        }
-        guard let result else { throw Problem.changed }
-        return result
-    }
-
     func showWorld(_ target: Topic?, after post: WorldPost? = nil) {
         navigate(to: target, shelf: .latest, after: post?.id)
     }
@@ -489,19 +467,6 @@ final class Notebook {
             feedback.removeFlag(ticket: ticket)
             confirm(L("国旗を外しました"))
         }
-    }
-
-    func toggleExampleReaction(_ example: CaptionExample) {
-        do {
-            let added = try change { book in
-                var favorites = book.favoriteExamples ?? []
-                let added = favorites.insert(example.key).inserted
-                if !added { favorites.remove(example.key) }
-                book.favoriteExamples = favorites
-                return added
-            }
-            if added { reactionCount += 1 }
-        } catch { message = error.localizedDescription }
     }
 
     private func sendPostAction(_ command: Command) async throws -> Receipt {

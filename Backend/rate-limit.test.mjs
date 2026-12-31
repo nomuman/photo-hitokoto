@@ -11,7 +11,7 @@ test('edge checks credentials and separates shared writes from privacy controls'
     return { success: key !== 'write:network' && key !== 'blocked' }
   } }
   const allowed = (action, user = 'user') => allowedAtEdge(limiter, action, user, 'network')
-  for (const action of ['create', 'join', 'post', 'rename', 'invite', 'publish', 'showcase', 'choose', 'laugh', 'report']) {
+  for (const action of ['create', 'join', 'post', 'rename', 'invite', 'publish', 'showcase', 'laugh', 'report']) {
     assert.equal(await allowed(action), false)
     assert.deepEqual(keys.splice(0), ['user', 'write:network'])
   }

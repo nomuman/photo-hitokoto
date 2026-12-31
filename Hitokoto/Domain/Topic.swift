@@ -108,21 +108,6 @@ struct Topic: Hashable, Codable, Identifiable, Sendable {
     }
 }
 
-enum CaptionExample: Int, CaseIterable {
-    case tail, meeting, walk
-
-    static let topic = Topic(day: 0, slot: .evening)
-    var key: String { "dog-\(rawValue)" }
-
-    var text: String {
-        switch self {
-        case .tail: L("社長、しっぽは賛成してます。")
-        case .meeting: L("「お手元の資料を」のたびに会議が止まる。")
-        case .walk: L("先方が「散歩がてら」と言ったあたりから、商談の内容がまったく頭に入ってこない。")
-        }
-    }
-}
-
 extension Int {
     var thinkingTime: String {
         let fmt = DateComponentsFormatter()

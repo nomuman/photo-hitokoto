@@ -19,7 +19,6 @@ final class Timeline: Hashable {
     private(set) var shelf: Shelf = .latest
     private(set) var author: String?
     private(set) var posts: [WorldPost] = []
-    private(set) var weekly: [Topic] = []
     private(set) var lockedTopics: [Topic] = []
     private(set) var onlyOtherTopics = false
     private(set) var alreadyRead: String?
@@ -58,7 +57,6 @@ final class Timeline: Hashable {
         posts = []
         lockedTopics = []
         onlyOtherTopics = false
-        weekly = []
         refreshID += 1
     }
 
@@ -160,11 +158,6 @@ final class Timeline: Hashable {
                       default: return true
                       }
                   }) else { throw Problem.changed }
-            let highlights = page.weekly ?? []
-            guard highlights.count <= 3,
-                  highlights.allSatisfy({ shelf == .picks && $0.count > 0 && ($0.topic?.release ?? .distantFuture) <= Date() })
-            else { throw Problem.changed }
-            weekly = highlights.compactMap { $0.topic }
             var locked = more ? lockedTopics : []
             var prompts = Set(locked)
             var forbidden = Set<Topic>()
@@ -204,7 +197,6 @@ final class Timeline: Hashable {
                 posts = []
                 lockedTopics = []
                 onlyOtherTopics = false
-                weekly = []
                 next = nil
                 fetched = nil
             }

@@ -213,24 +213,15 @@ final class WorldTests: XCTestCase {
         try await model.save("Test", for: photo, publish: false)
         XCTAssertEqual(model.successCount, 1)
         XCTAssertEqual(model.reactionCount, 0)
-        model.toggleExampleReaction(.tail)
-        XCTAssertTrue(try file.load().favoriteExamples?.contains(CaptionExample.tail.key) == true)
-        XCTAssertEqual(model.reactionCount, 1)
-        model.toggleExampleReaction(.tail)
-        XCTAssertTrue(try file.load().favoriteExamples?.isEmpty == true)
-        XCTAssertEqual(model.reactionCount, 1)
-        model.toggleExampleReaction(.meeting)
-        XCTAssertEqual(model.reactionCount, 2)
-        XCTAssertEqual(model.successCount, 1)
         let reopened = Notebook(file: file)
         XCTAssertEqual(reopened.reactionCount, 0)
         XCTAssertEqual(reopened.successCount, 0)
         try FileManager.default.removeItem(at: dir)
         try Data().write(to: dir)
-        reopened.toggleExampleReaction(.tail)
+        reopened.note { $0.drafts[photo.id] = "Draft" }
         XCTAssertNotNil(reopened.message)
-        XCTAssertEqual(reopened.reactionCount, 0)
-        XCTAssertFalse(reopened.journal.favoriteExamples?.contains(CaptionExample.tail.key) == true)
+        XCTAssertEqual(reopened.successCount, 0)
+        XCTAssertNil(reopened.journal.drafts[photo.id])
     }
 
     @MainActor

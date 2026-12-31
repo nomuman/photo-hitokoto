@@ -33,15 +33,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(verify.select(["Backend/public/privacy.html"]), {"web"})
         self.assertEqual(verify.select(["Hitokoto/Resources/ar.lproj/Localizable.strings"]), {"languages"})
         self.assertEqual(verify.select(["E2E/tests/links.spec.ts", "Hitokoto/Views/HistoryView.swift"]),
-                         {"web", "history", "weekly"})
-
-    def test_showcase_is_edited_in_settings_and_absent_from_history_menu(self):
-        for view in ["SettingsView", "HistoryView", "Participation"]:
-            groups = verify.select([f"Hitokoto/Views/{view}.swift"])
-            cases = {test for group in groups for test in verify.NATIVE.get(group, [])}
-            self.assertIn("testOptInShowcaseAndFirstReaction", cases)
-            self.assertEqual("testMaximumTypeCanCorrectAnOverlongPublicName" in cases, view != "HistoryView")
-            self.assertEqual("testPickAndReturnToWeeklyPrompt" in cases, view != "SettingsView")
+                         {"web", "history", "showcase"})
 
     def test_photo_delivery_and_review_access(self):
         for path in ["Backend/public/topics/v1/year-1.json", "Backend/public/topics/v1/1/scene-01.webp",
@@ -49,13 +41,25 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(verify.select([path]), {"photos"})
         self.assertEqual(verify.select(["Backend/review-access.mjs"]), {"web"})
 
+    def test_history_menu_and_public_deletion_follow_their_entry_points(self):
+        def cases(view):
+            groups = verify.select([f"Hitokoto/Views/{view}.swift"])
+            return {test for group in groups for test in verify.NATIVE.get(group, [])}
+
+        self.assertIn("testDraftIsSeparateFromSavedCaptions", cases("HistoryView"))
+        self.assertIn("testMaximumTypeCanCorrectAnOverlongPublicName", cases("HistoryView"))
+        self.assertNotIn("testMaximumTypeCanCorrectAnOverlongPublicName", cases("SettingsView"))
+        for view in ["SettingsView", "WorldView"]:
+            self.assertIn("testReaderStartsWithPublishedPostsAndErasureKeepsLocalAnswer", cases(view))
+
     def test_motion_coverage_uses_existing_flows(self):
         for file, case in [
             ("Compose", "testFlagChoiceBelongsToOnePostAndCanBeRemoved"),
             ("TodayView", "testPhotoZoomSettingsAndTranslationExamples"),
-            ("Style", "testLocalExamplesCanBeComparedWithoutUnlockingWorld"),
+            ("Style", "testSharedEveningPhotoStaysPrivateAfterSaving"),
             ("HistoryView", "testMaximumTypeCanCorrectAndSaveCaption"),
-            ("Participation", "testPickAndReturnToWeeklyPrompt"),
+            ("Participation", "testOptInShowcaseAndFirstReaction"),
+            ("WorldView", "testSamePhotoOffersAnotherAnswerWithoutRevealingReactionCounts"),
             ("WorldView", "testOptInShowcaseAndFirstReaction"),
         ]:
             groups = verify.select([f"Hitokoto/Views/{file}.swift"])

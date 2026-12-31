@@ -40,13 +40,12 @@ rtk proxy node Backend/verify-photos.mjs
 2. iOSではテスト専用の `Hitokoto-Preview-` で始まる名前のシミュレーターを使い、Debugで `HITOKOTO_LOCAL_WORLD` を有効にする。国旗を付ける操作のテストには有効な国コードを返すローカル環境を使う。端末の言語や通信先の国を変えても、本人の明示した公開条件が変わらないことを確かめる。
 3. [収録文言](../HitokotoTests/HitokotoTests.swift)、[原文の保持](../HitokotoTests/CaptionTranslationTests.swift)、[公開と国旗](../HitokotoTests/WorldTests.swift)、[14言語の画面](../HitokotoUITests/PlayTests.swift)を検査する。文字の拡大と狭い画面では、折り返し、ボタンのタップ、閉じ方、読み上げを確認する。
 
-共有画像は、テスト用シミュレーターの識別子を `SIMULATOR_ID` に入れ、テストの言語・地域を変えて確認する。タイ語の例を示す。ベトナム語は `-testLanguage vi -testRegion VN` にする。テスト結果に添付された画像で、各言語の作例とアプリ名、写真の番号、長いひとことの折り返しを確認する。
+共有画像は、テスト用シミュレーターの識別子を `SIMULATOR_ID` に入れ、テストの言語・地域を変えて確認する。タイ語の例を示す。ベトナム語は `-testLanguage vi -testRegion VN` にする。テスト結果に添付された画像で、各言語のアプリ名、写真の番号、長いひとことの折り返しを確認する。
 
 ```sh
 rtk proxy python3 E2E/simulator.py "$SIMULATOR_ID" xcodebuild test -project Hitokoto.xcodeproj -scheme Hitokoto \
   -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -parallel-testing-enabled NO -testLanguage th -testRegion TH \
   -only-testing:HitokotoTests/WorldTests/testArtworkContainsCaptionAndHashtagsAndNoPrivateMetadata \
-  -only-testing:HitokotoTests/ParticipationTests/testSharingAnExampleCreditsItAndContainsOnlyTheChosenLine \
   -only-testing:HitokotoTests/ParticipationTests/testBothSharedImagesKeepTheFooterBelowThePhotoAndCaption
 ```
 
@@ -56,7 +55,7 @@ rtk proxy python3 E2E/simulator.py "$SIMULATOR_ID" xcodebuild test -project Hito
 - iOS 27.0のiPhone 16シミュレーターで単体・連携87件、画面操作33件の合計120件が通過。読み上げの「笑った」と件数を分けた変更に合わせ、テストもラベルと値を別々に確認した。公開中の投稿だけで閲覧できること、複数回答、原文と翻訳の切り替え、言語データがない場合の処理、通信できないときの個人の記録も検査した。
 - iOS 27.0のiPhone SE（第3世代）シミュレーターで、14言語のお題画面と公開画面、アラビア語の操作方向、ドイツ語の拡大文字を確認した。初回はポルトガル語でスイッチが切り替わらない回があり、説明文の一部が画面下のボタンや拡大時の上部に隠れた。オンにすると国旗の設定を先頭までスクロールするようにし、テストもスイッチ本体を操作して値と説明の上下の位置を確認するよう変更した。
 - 別のテスト用投稿者が日本から接続した想定で国旗を付けた。閲覧者は国旗を付けずに同じお題に公開した。閲覧者のアプリを日本語、ベトナム語、タイ語、アラビア語で開き直し、国旗は相手の投稿だけに付き、国名が「日本」「Nhật Bản」「ญี่ปุ่น」「اليابان」に変わることと、国旗を押すと各言語でVPNの注意が読めることを確認した。
-- 共有画像について上記3件を14言語で実行した。最初はタイ語でアプリ名の描画が小さく、下部の表示を調べるテストが失敗した。ロゴを使わない言語の文字を大きくし、実際の文字の高さを使って配置した。再検査は全言語で通過し、柴犬の作例でも各言語の文言とアプリ名を目視確認した。
+- 当時の共有画像の検査3件を14言語で実行した。最初はタイ語でアプリ名の描画が小さく、下部の表示を調べるテストが失敗した。ロゴを使わない言語の文字を大きくし、実際の文字の高さを使って配置した。再検査は全言語で通過し、柴犬の作例でも各言語の文言とアプリ名を目視確認した。
 - スクロール位置と共有画像を調整した最終版では、両シミュレーターで単体・連携87件と、14言語の公開画面、国旗を付けてから外す操作、共有の3件を再検査した。iPhone SEでは拡大文字と、別の投稿者の国名を4言語で確認する追加検査も実施。iPhone 16は90件、iPhone SEは92件がすべて通過した。上記120件と重複するため合算していない。
 - MacでWorkerの許可する249コードとアプリの変換対象が一致した。14言語との3,486通りで国・地域名を取得できた。絵文字の描画や読み上げの発音は別途端末で確認する。
 - ローカルの投稿用WorkerとSQLiteで41件通過。接続元に日本を設定し、端末が指定した国・地域やヘッダーを無視すること、既存の投稿への追加、再送時の付け直し、他人による国旗の削除を防ぐことを確認した。追加で接続元を変え、`BR`、`TH`、`VN` はそのまま保存し、`XX`、`T1`、国情報なしではコードを保存せず投稿できた。実際の回線の判定精度は未検証。

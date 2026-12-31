@@ -69,57 +69,17 @@ struct TodayView: View {
     }
 }
 
-private struct ExampleFrame: PreferenceKey {
-    static let defaultValue: CGRect? = nil
-
-    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
-        value = nextValue() ?? value
-    }
-}
-
 struct PlayScroll: ViewModifier {
     let topic: Topic
     let layout: PromptLayout
     var aboveTabs = false
-    @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var position = ScrollPosition(edge: .top)
-    @State private var exampleFrame: CGRect?
-    @State private var offset: CGFloat = 0
-    @State private var beforeExamples: CGFloat?
 
     func body(content: Content) -> some View {
         content
-            .coordinateSpace(name: topic)
             .pageScroll(aboveTabs: aboveTabs, width: layout.pageWidth, centered: layout.paired)
             .scrollPosition($position)
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                max(0, geometry.contentOffset.y + geometry.contentInsets.top)
-            } action: { _, y in
-                offset = y
-            }
-            .onChange(of: topic) {
-                beforeExamples = nil
-                position.scrollTo(edge: .top)
-            }
-            .onPreferenceChange(ExampleFrame.self) { exampleFrame = $0 }
-            .onChange(of: exampleFrame) { previous, frame in
-                if frame == nil, let y = beforeExamples {
-                    beforeExamples = nil
-                    withAnimation(reduce ? nil : .easeOut(duration: 0.2)) {
-                        position.scrollTo(y: y)
-                    }
-                }
-                guard previous == nil, let frame else { return }
-                beforeExamples = offset
-                let available = layout.height - LayoutScale.pageBottom - (aboveTabs ? LayoutScale.tabGap : 0)
-                withAnimation(reduce ? nil : .easeInOut(duration: 0.26)) {
-                    if frame.height + LayoutScale.control <= available {
-                        position.scrollTo(edge: .bottom)
-                    } else {
-                        position.scrollTo(y: max(0, frame.minY))
-                    }
-                }
-            }
+            .onChange(of: topic) { position.scrollTo(edge: .top) }
     }
 }
 
@@ -137,7 +97,6 @@ struct PlayView: View {
     @State private var deleting: Record?
     @State private var errorText: String?
     @State private var copied = false
-    @State private var readingExamples = false
     @AccessibilityFocusState private var captionFocus: Bool
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
@@ -161,7 +120,6 @@ struct PlayView: View {
         .onChange(of: answers.first?.id) { _, id in selectedID = id }
         .onChange(of: record?.id, initial: true) { previous, id in
             if let previous, model.preparingShare == .record(previous) { model.cancelShare() }
-            readingExamples = false
             copied = false
             if let id, let ticket = model.journal.records[id]?.publication?.ticket,
                let post = model.feedback.posts.first(where: { $0.ticket == ticket }) {
@@ -235,35 +193,6 @@ struct PlayView: View {
                     }
                 } else {
                     writeAgain.frame(maxWidth: .infinity, alignment: type.isAccessibilitySize ? .center : .leading)
-                }
-            }
-            if topic == CaptionExample.topic, record != nil {
-                Button {
-                    if readingExamples {
-                        withAnimation(reduce ? nil : .easeOut(duration: 0.2)) { readingExamples = false }
-                    } else {
-                        readingExamples = true
-                    }
-                } label: {
-                    HStack {
-                        Text(L("作例を読む"))
-                        Pin(readingExamples ? .pinUp : .pinDown, size: 14)
-                    }
-                    .font(.seedSubheadline)
-                    .frame(maxWidth: .infinity, minHeight: LayoutScale.control)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(ActionStyle(level: .tertiary))
-                .accessibilityIdentifier("practice-read")
-                .accessibilityAddTraits(readingExamples ? .isSelected : [])
-                if readingExamples {
-                    CaptionExamples(journalHeight: layout.height)
-                        .background {
-                            GeometryReader { geometry in
-                                Color.clear.preference(key: ExampleFrame.self, value: geometry.frame(in: .named(topic)))
-                            }
-                        }
-                        .transition(.opacity)
                 }
             }
         }

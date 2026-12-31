@@ -23,16 +23,7 @@ struct SocialPost: Identifiable {
     }
 
     @MainActor
-    init(example: CaptionExample, now: Date = Date(), photos: TopicPhotos = .shared) async throws {
-        let topic = CaptionExample.topic
-        guard topic.release <= now else { throw Problem.future }
-        let label = L("作例")
-        let body = label + "\n" + example.text + "\n\n" + Self.hashtags + "\n" + topic.link.absoluteString
-        try await self.init(photos: photos, topic: topic, caption: example.text, id: example.key, body: body, exampleLabel: label)
-    }
-
-    @MainActor
-    private init(photos: TopicPhotos, topic: Topic, caption line: String?, id: String, body: String, exampleLabel: String? = nil) async throws {
+    private init(photos: TopicPhotos, topic: Topic, caption line: String?, id: String, body: String) async throws {
         self.id = id
         self.body = body
         let photo: UIImage
@@ -40,12 +31,12 @@ struct SocialPost: Identifiable {
         catch { throw Problem.connection }
         try Task.checkCancellation()
         image = try await Task.detached(priority: .userInitiated) {
-            try Self.render(photo, topic: topic, line: line, exampleLabel: exampleLabel)
+            try Self.render(photo, topic: topic, line: line)
         }.value
         try Task.checkCancellation()
     }
 
-    private static func render(_ photo: UIImage, topic: Topic, line: String?, exampleLabel: String?) throws -> UIImage {
+    private static func render(_ photo: UIImage, topic: Topic, line: String?) throws -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -77,7 +68,7 @@ struct SocialPost: Identifiable {
                 let height = name.size(withAttributes: style).height
                 name.draw(at: CGPoint(x: 40, y: ruleY + (94 - height) / 2), withAttributes: style)
             }
-            let mark = (exampleLabel.map { $0 + "   /   " } ?? "") + "No. " + topic.cardNumber
+            let mark = "No. " + topic.cardNumber
             let style: [NSAttributedString.Key: Any] = [.font: LineSeed.regular.uiFont(size: 27),
                                                         .foregroundColor: UIColor(white: 0.34, alpha: 1)]
             let size = (mark as NSString).size(withAttributes: style)

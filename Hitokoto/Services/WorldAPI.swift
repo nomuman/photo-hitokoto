@@ -27,41 +27,6 @@ struct WorldPost: Identifiable, Decodable, Equatable, Sendable {
     }
 }
 
-struct WeeklyChoice: Decodable, Identifiable, Equatable, Sendable {
-    let day: String
-    let slot: Slot
-    let count: Int
-    let mine: Bool
-    var answered: Bool?
-
-    var id: String { day + "." + String(slot.rawValue) }
-    var topic: Topic? { Topic(dayKey: day, slot: slot) }
-}
-
-struct WeeklyBallot: Decodable, Sendable {
-    let choices: [WeeklyChoice]
-    let voting: Bool
-    var selected: Topic? { choices.first(where: { $0.mine })?.topic }
-    func validate(now: Date = Date()) throws {
-        if choices.isEmpty && !voting { return }
-        let monday = Topic(day: 1, slot: .morning).release
-        let start = 1 + Int(floor(now.timeIntervalSince(monday) / (7 * 86400))) * 7
-        let expected = [
-            Topic(day: start + 4, slot: .morning),
-            Topic(day: start + 4, slot: .evening),
-            Topic(day: start + 5, slot: .morning)
-        ]
-        guard now >= monday, choices.count == 3, choices.compactMap({ $0.topic }) == expected,
-              voting == (now < expected[0].release), choices.filter({ $0.mine }).count <= 1,
-              choices.allSatisfy({ $0.count >= ($0.mine ? 1 : 0) }) else { throw Problem.changed }
-    }
-
-    var leaders: [WeeklyChoice] {
-        let maximum = choices.map { $0.count }.max() ?? 0
-        return choices.filter { maximum > 0 && $0.count == maximum }
-    }
-}
-
 enum Shelf: String, Encodable, CaseIterable {
     case latest, picks, liked, responses, portfolio
 }
@@ -75,7 +40,6 @@ struct WorldPage: Decodable {
     let items: [WorldPost]
     let next: Int64?
     let locked: [LockedPrompt]
-    var weekly: [WeeklyChoice]?
 }
 
 struct PublicStatus: Decodable {
@@ -107,7 +71,7 @@ enum Report: String, CaseIterable, Identifiable, Encodable {
 
 struct Command: Encodable {
     enum Action: String, Encodable {
-        case feed, publish, removeFlag, withdraw, status, laugh, report, erase, forget, week, choose, showcase
+        case feed, publish, removeFlag, withdraw, status, laugh, report, erase, forget, showcase
     }
     let action: Action
     var day: String?
@@ -157,7 +121,6 @@ struct ServerFailure: Decodable, LocalizedError, Equatable {
         case "length": Problem.length.localizedDescription
         case "invalid", "conflict": L("操作を受け付けられませんでした。画面を開き直してください。")
         case "unsupported": Problem.unsupported.localizedDescription
-        case "closed": L("今週の投票は終わりました。")
         case "limit": L("しばらく待ってからお試しください。")
         case "suspended": L("現在、公開を停止しています。")
         case "store", "storeRequired", "storeMismatch": L("App Storeでアプリの入手を確認できません。通信とサインインを確認して、もう一度お試しください。")
@@ -280,16 +243,14 @@ actor WorldAPI {
 
     private func access(for action: Command.Action, legacy: Bool) throws -> Access {
         if let current = try stored(legacy) { return current }
-        guard !legacy, [.week, .publish, .choose].contains(action) else { throw Problem.credential }
+        guard !legacy, action == .publish else { throw Problem.credential }
         var bytes = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { throw Problem.credential }
         let data = Data(bytes)
-        if action != .week {
-            var item = identity(legacy)
-            item[kSecValueData as String] = data
-            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Problem.credential }
-        }
+        var item = identity(legacy)
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw Problem.credential }
         return Access(data: data, verified: false)
     }
 
@@ -310,7 +271,7 @@ actor WorldAPI {
         if !legacy, let deadline = retryAfter[.operation(command.action)], deadline > now {
             throw ServerFailure(error: "limit")
         }
-        let store = !legacy && downloadProof != nil && [.publish, .choose].contains(command.action)
+        let store = !legacy && downloadProof != nil && command.action == .publish
         let route = legacy ? "v1" : (store ? "v4" : (usePrevious ? "v2" : "v3"))
         if route == "v2", !command.compatibleWithV2 { throw ServerFailure(error: "unsupported") }
         let access = try access(for: command.action, legacy: legacy)

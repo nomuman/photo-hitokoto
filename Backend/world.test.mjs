@@ -226,22 +226,22 @@ test('a withdrawal cancels even a publish arriving late; explicit republish uses
   assert.throws(()=>send('stranger',{action:'laugh',post}),/gone/)
 })
 
-test('one laugh per reader, cutoff applies to votes, ties survive; account erasure cascades', t => {
+test('one laugh per reader, cutoff applies to scores, ties survive; account erasure cascades', t => {
   const send = world(t)
-  for (const voter of ['c','d']) for (const slot of [9,18]) send(voter, caption(voter, {slot}))
+  for (const reader of ['c','d']) for (const slot of [9,18]) send(reader, caption(reader, {slot}))
   assert.throws(()=>send('a',caption('early',{slot:18}),time(17)),/future/)
   const a = send('a',caption('here')).post
   const b = send('b',caption('there',{slot:18})).post
-  const votes = (reader, now) => send(reader,{action:'feed'},now).items.filter(i=>i.id===a || i.id===b)
+  const scores = (reader, now) => send(reader,{action:'feed'},now).items.filter(i=>i.id===a || i.id===b)
   for (const post of [a,a,b,b]) assert.equal(send('c',{action:'laugh',post}).laughs,1)
-  assert.deepEqual(votes('c').map(i=>i.best),[false,false])
+  assert.deepEqual(scores('c').map(i=>i.best),[false,false])
   send('d',{action:'laugh',post:a},time(21))
-  const after = votes('d', time(22))
+  const after = scores('d', time(22))
   assert.deepEqual(after.map(i=>[i.best,i.laughs,i.reacted]),[[true,1,false],[true,2,true]])
   send('c',{action:'erase'},time(22))
-  assert.deepEqual(votes('d',time(22)).map(i=>[i.best,i.laughs]),[[false,0],[false,1]])
+  assert.deepEqual(scores('d',time(22)).map(i=>[i.best,i.laughs]),[[false,0],[false,1]])
   send('a',{action:'erase'})
-  assert.equal(votes('d').length,1)
+  assert.equal(scores('d').length,1)
   assert.throws(()=>send('a',caption('late')),/retired/)
 })
 
@@ -557,68 +557,17 @@ test('other reports remain actionable once and review ends on withdrawal or a fi
   }
 })
 
-test('weekly preview allows one vote but no early answers, closes Friday and highlights released winners only', t=>{
-  const {v3}=world(t)
-  const now=Date.parse('2026-12-28T09:00:00+09:00')
-  const week={action:'week'}
-  assert.deepEqual(v3('guest',week,now-1).choices,[])
-  const options=v3('guest',week,now).choices
-  assert.equal(options.length,3)
-  const friday=now+4*86400000
-  assert.deepEqual(options.map(c=>[c.day,c.slot]),[['2027-01-01',9],['2027-01-01',18],['2027-01-02',9]])
-  const weekly=(user,time)=>v3(user,{action:'feed',shelf:'picks'},time).weekly
-  assert.equal(v3('guest',week,now).voting,true)
-  assert.equal(v3('guest',week,friday).voting,false)
-  assert.equal(new Set(options.map(x=>x.day+x.slot)).size,3)
-  const choose={action:'choose',day:options[0].day,slot:options[0].slot}
-  assert.throws(()=>v3('reader',{...choose,slot:17},now))
-  const once=v3('reader',choose,now)
-  assert.equal(once.choices.filter(c=>c.mine).length,1)
-  assert.equal(v3('reader',choose,now).choices[0].count,1)
-  assert.ok(v3('guest',week,now).choices.every(c=>!c.mine&&c.count===0))
-  assert.throws(()=>v3('new',choose,friday),/closed/)
-  assert.throws(()=>v3('new',caption('too soon',{day:choose.day}),friday-1),/future/)
-  assert.throws(()=>v3('new',{...choose,action:'feed'},friday-1),/future/)
-  const second={...choose,slot:18}
-  v3('other',second,friday-1)
-  assert.deepEqual(weekly('other',friday-1),[])
-  assert.deepEqual(weekly('other',friday).map(c=>c.slot),[9])
-  assert.deepEqual(weekly('other',friday+9*3600000).map(c=>c.slot),[9,18])
-  const answer=caption('hello',{day:choose.day})
-  v3('new',answer,friday)
-  assert.ok(v3('reader',week,friday).choices[0].answered)
-  const locked = v3('reader', {action:'feed',day:choose.day,slot:9},friday)
-  assert.deepEqual(locked.items,[])
-  assert.deepEqual(locked.locked,[{day:choose.day,slot:9}])
-  assert.ok(!v3('guest',week,friday).choices[0].answered)
-  v3('new',{action:'withdraw',ticket:answer.ticket},friday)
-  assert.ok(!v3('reader',week,friday).choices[0].answered)
-  assert.throws(()=>v3('reader',{...choose,day:options[1].day,slot:options[1].slot},now),/conflict/)
-  assert.throws(()=>v3('other',choose,now+7*86400000))
-  v3('reader',{action:'erase'},friday)
-  assert.deepEqual(weekly('other',friday),[])
-  assert.equal(v3('guest',week,friday).choices[0].count,0)
-})
-
-test('weekly replies exclude the voter and follow other authors’ withdrawals and reports', t => {
-  const send = world(t)
-  const v3 = send.v3
-  const start = Date.parse('2026-12-28T09:00:00+09:00')
-  const open = Date.parse('2027-01-01T09:00:00+09:00')
+test('prompts stay closed until release and require a published caption for reading', t => {
+  const { v3 } = world(t)
   const topic = { day: '2027-01-01', slot: 9 }
-  const replied = () => v3('voter', { action: 'week' }, open).choices[0].answered
-  v3('voter', { action: 'choose', ...topic }, start)
-  v3('voter', caption('自分の回答', topic), open)
-  assert.equal(replied(), false)
-  const other = caption('別の人の回答', topic)
-  const { post } = v3('author', other, open)
-  assert.equal(replied(), true)
-  v3('voter', { action: 'report', post, reason: 'other' }, open)
-  assert.equal(replied(), false)
-  send('review', { action: 'restore', post }, open)
-  assert.equal(replied(), true)
-  v3('author', { action: 'withdraw', ticket: other.ticket }, open)
-  assert.equal(replied(), false)
+  const release = Date.parse('2027-01-01T09:00:00+09:00')
+  const answer = caption('hello', topic)
+  const feed = { action: 'feed', ...topic }
+  assert.throws(() => v3('reader', answer, release - 1), /future/)
+  assert.throws(() => v3('reader', feed, release - 1), /future/)
+  v3('author', answer, release)
+  assert.deepEqual(v3('reader', feed, release).locked, [topic])
+  assert.deepEqual(v3('reader', feed, release).items, [])
 })
 
 test('v3 HTTP and v2 use the same identity without disclosing long answers or private context',async t=>{
@@ -647,13 +596,6 @@ test('v3 HTTP and v2 use the same identity without disclosing long answers or pr
   assert.equal(item.pen,'平社員')
   assert.equal(item.ticket,null)
   assert.equal((await call(a,{action:'feed',shelf:'responses'})).items[0].laughs,1)
-  const week=await call(a,{action:'week'})
-  if(week.voting){
-    const c=week.choices[0]
-    const vote=await call(a,{action:'choose',day:c.day,slot:c.slot})
-    assert.ok(vote.choices[0].mine)
-    assert.ok(!(await call(b,{action:'week'})).choices[0].mine)
-  }
   await call(a,{action:'withdraw',ticket:long.ticket},'v2')
   assert.equal((await call(b,{action:'feed',shelf:'liked'})).items.length,0)
   const page=await fetch(base+'/photo/0.18',{headers:{'Accept-Language':'ja-JP'}})
@@ -727,7 +669,7 @@ test('shared prompts use supported localized instructions with no tracking or re
   }
 })
 
-test('picks use one caption per photo even when no voting has closed', t => {
+test('picks use one caption per photo before the daily cutoff', t => {
   const send = world(t)
   send.v3('a', caption('morning'))
   send.v3('a', caption('first evening', { slot:18 }))
@@ -737,6 +679,7 @@ test('picks use one caption per photo even when no voting has closed', t => {
   const picks = send.v3('reader', {action:'feed', shelf:'picks'})
   assert.deepEqual(picks.items.map(row => row.message), ['second evening','morning'])
   assert.equal(picks.next, null)
+  assert.equal('weekly' in picks, false)
   send.v3('reader', {action:'report', post:second, reason:'spam'})
   assert.deepEqual(send.v3('reader', {action:'feed', shelf:'picks'}).items.map(row => row.message), ['first evening','morning'])
 })

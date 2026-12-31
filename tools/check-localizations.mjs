@@ -94,8 +94,8 @@ for (const lang of languages) {
   assert(policy.includes('<article data-preferred id="' + lang + '"'), lang + ' preferred language')
   const article = privacy.split('<article id="' + lang + '" lang="' + lang + '"')[1]?.split('</article>')[0]
   assert(article && (lang !== 'ar' || article.startsWith(' dir="rtl"')), lang + ' privacy section')
-  assert(article.split('</p>').some(p => p.includes(labels.get('設定')) && p.includes(labels.get('代表作と公開名'))),
-    lang + ' privacy missing showcase settings')
+  assert(article.split('</p>').some(p => p.includes(labels.get('お題一覧')) && p.includes('…') && p.includes(labels.get('代表作を選ぶ'))),
+    lang + ' privacy missing showcase menu')
   const storeNotice = [...article.matchAll(/<p data-store>([^<]+)<\/p>/g)]
   assert.equal(storeNotice.length, 2, lang + ' download verification and suspension')
   assert(storeNotice[0][1].includes('App Store') && storeNotice[1][1].includes('Apple'), lang + ' store purpose')
@@ -109,7 +109,8 @@ for (const lang of languages) {
     'https://github.com/nomuman/photo-hitokoto/security/advisories/new']) {
     assert(help.includes(term), lang + ' support missing ' + term)
   }
-  for (const term of ['Cloudflare', 'VPN', 'GPS', 'IP', 'support.html#' + lang, contact, labels.get('国旗を外す'), labels.get('保存したお題写真を削除')]) {
+  for (const term of ['Cloudflare', 'VPN', 'GPS', 'IP', 'support.html#' + lang, contact, labels.get('国旗を外す'), labels.get('保存したお題写真を削除'),
+    labels.get('公開した投稿と反応を削除')]) {
     assert(article.includes(term), lang + ' privacy missing ' + term)
   }
 }

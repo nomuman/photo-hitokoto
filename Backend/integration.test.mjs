@@ -8,7 +8,7 @@ assert.match(root, /^http:\/\/127\.0\.0\.1:\d+$/)
 const day = '2026-12-27'
 const slot = 9
 
-test('store-gated publishing and voting do not accept client identifiers or unsigned data', async () => {
+test('store-gated publishing does not accept client identifiers or unsigned data', async () => {
   const headers = { Authorization: 'Bearer ' + randomBytes(32).toString('hex'), 'Content-Type': 'application/json' }
   const post = { action: 'publish', day, slot, ticket: randomUUID(), message: '窓際の席' }
   const send = async (input, status, error, path = '/v4') => {
@@ -20,7 +20,9 @@ test('store-gated publishing and voting do not accept client identifiers or unsi
     return body
   }
   await send(post, 403, 'storeRequired')
-  await send({ action: 'choose', day, slot }, 403, 'storeRequired')
+  await send({ action: 'week' }, 409, 'unsupported', '/v3')
+  await send({ action: 'choose', day, slot }, 409, 'unsupported', '/v3')
+  await send({ action: 'choose', day, slot, appTransaction: 'unverified' }, 409, 'unsupported')
   await send({ ...post, storeKey: randomBytes(32).toString('base64url'), appTransactionId: 'example' }, 403, 'storeRequired')
   await send({ ...post, appTransaction: 'unverified' }, 403, 'store')
   await send({ ...post, appTransaction: 'unverified' }, 403, 'store', '/v3')

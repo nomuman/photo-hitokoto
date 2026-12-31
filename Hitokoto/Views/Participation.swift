@@ -1,28 +1,5 @@
 import SwiftUI
 
-struct SharePrompt: View {
-    @Environment(Notebook.self) private var model
-    let topic: Topic
-    var present: ((SocialPost) -> Void)?
-    var onFailure: ((String) -> Void)?
-
-    var body: some View {
-        Button {
-            model.prepareShare(.prompt(topic), present: present, onFailure: onFailure) { try await SocialPost(prompt: topic) }
-        } label: {
-            PendingLabel(pending: model.preparingShare == .prompt(topic)) {
-                Label(L("お題だけを送る"), image: .pinShare)
-                .font(.seedSubheadline)
-                .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
-                .contentShape(Rectangle())
-            }
-        }
-        .disabled(model.preparingShare != nil)
-        .buttonStyle(ActionStyle(level: .tertiary, pending: model.preparingShare == .prompt(topic)))
-        .accessibilityIdentifier("share-prompt")
-    }
-}
-
 struct ShowcaseView: View {
     private let nameLimit = 16
     private let selectionLimit = 3
@@ -63,38 +40,40 @@ struct ShowcaseView: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            showcase
-                .onChange(of: editingPen ? size : nil) { previous, current in
-                    guard let current else { return }
-                    if current.isAccessibilitySize {
-                        proxy.scrollTo("nameField", anchor: .top)
-                    } else if previous?.isAccessibilitySize == true {
-                        proxy.scrollTo("nameField", anchor: .center)
+        NavigationStack {
+            ScrollViewReader { proxy in
+                showcase
+                    .onChange(of: editingPen ? size : nil) { previous, current in
+                        guard let current else { return }
+                        if current.isAccessibilitySize {
+                            proxy.scrollTo("nameField", anchor: .top)
+                        } else if previous?.isAccessibilitySize == true {
+                            proxy.scrollTo("nameField", anchor: .center)
+                        }
                     }
-                }
-        }
-        .navigationTitle(L("代表作"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if ready {
-                ToolbarItem(placement: .primaryAction) {
-                    Text(verbatim: "\u{2066}\(selection.count.formatted()) / \(selectionLimit.formatted())\u{2069}")
-                        .font(.seedSubheadlineBold.monospacedDigit())
-                        .foregroundStyle(selection.isEmpty ? Color.softInk : Color.secondaryInk)
-                        .fixedSize()
-                        .accessibilityLabel(L("%ld件を選択中、最大%ld件", selection.count, selectionLimit))
-                        .accessibilityIdentifier("work-count")
-                }
-                .sharedBackgroundVisibility(.hidden)
             }
+            .navigationTitle(L("代表作を選ぶ"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                CloseButton(disabled: model.working)
+                if ready {
+                    ToolbarItem(placement: .primaryAction) {
+                        Text(verbatim: "\u{2066}\(selection.count.formatted()) / \(selectionLimit.formatted())\u{2069}")
+                            .font(.seedSubheadlineBold.monospacedDigit())
+                            .foregroundStyle(selection.isEmpty ? Color.softInk : Color.secondaryInk)
+                            .fixedSize()
+                            .accessibilityLabel(L("%ld件を選択中、最大%ld件", selection.count, selectionLimit))
+                            .accessibilityIdentifier("work-count")
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                }
+            }
+            .interactiveDismissDisabled(model.working)
+            .alert(L("お知らせ"), isPresented: Binding(
+                get: { ready && errorText != nil }, set: { if !$0 { errorText = nil } }
+            )) { Button(L("閉じる"), role: .cancel) {} } message: { Text(verbatim: errorText ?? "") }
+            .task { await load() }
         }
-        .navigationBarBackButtonHidden(saving)
-        .interactiveDismissDisabled(saving || model.working)
-        .alert(L("お知らせ"), isPresented: Binding(
-            get: { ready && errorText != nil }, set: { if !$0 { errorText = nil } }
-        )) { Button(L("閉じる"), role: .cancel) {} } message: { Text(verbatim: errorText ?? "") }
-        .task { await load() }
     }
 
     private var showcase: some View {
@@ -255,214 +234,5 @@ struct ShowcaseView: View {
             pen = previousName
             ready = true
         } catch { errorText = error.localizedDescription }
-    }
-}
-
-struct WeeklyView: View {
-    @Environment(Notebook.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var ballot: WeeklyBallot?
-    @State private var errorText: String?
-    @State private var candidate: Topic?
-    @State private var votingFor: Topic?
-    @State private var failedVote: Topic?
-    @State private var needsCheck = false
-    @State private var sharing: SocialPost?
-    @Namespace private var photos
-    @State private var zoomed: PhotoPresentation?
-    @Environment(\.dynamicTypeSize) private var size
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 12) {
-                if let ballot, !ballot.choices.isEmpty {
-                    summary(ballot)
-                        .font(.seedSubheadline).foregroundStyle(Color.softInk)
-                    ForEach(ballot.choices) { choice in
-                        if let topic = choice.topic {
-                            row(choice, topic: topic, ballot: ballot)
-                            if choice.id != ballot.choices.last?.id { Divider() }
-                        }
-                    }
-                } else if let errorText {
-                    RetryView(message: errorText, identifier: "retry-weekly") { Task { await load() } }
-                } else if ballot != nil {
-                    Text(Problem.future.localizedDescription)
-                } else {
-                    ProgressView().frame(maxWidth: .infinity)
-                }
-            }
-            .pageScroll()
-            .navigationTitle(L("今週のお題を選ぶ"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { CloseButton(disabled: model.working) }
-            .interactiveDismissDisabled(model.working)
-            .task {
-                needsCheck = await model.api.needsStoreCheck()
-                await load()
-            }
-            .sheet(item: $sharing) { ShareSheet(post: $0) }
-            .onChange(of: zoomed?.id) { _, _ in model.cancelShare() }
-            .fullScreenCover(item: $zoomed) { PhotoViewer(presentation: $0) }
-            .alert(L("お知らせ"), isPresented: Binding(
-                get: { ballot != nil && errorText != nil }, set: { if !$0 { errorText = nil } }
-            )) { Button(L("閉じる"), role: .cancel) {} } message: { Text(verbatim: errorText ?? "") }
-            .alert(L("今週はこの写真にしますか？"), isPresented: Binding(
-                get: { candidate != nil }, set: { if !$0 { candidate = nil } }
-            ), presenting: candidate) { topic in
-                Button(L("この写真に投票")) {
-                    guard votingFor == nil else { return }
-                    failedVote = nil
-                    votingFor = topic
-                    Task {
-                        defer { votingFor = nil }
-                        do {
-                            ballot = try await model.choose(topic)
-                            errorText = nil
-                        } catch {
-                            failedVote = topic
-                            errorText = [topic.title, error.localizedDescription].joined(separator: "\n\n")
-                        }
-                    }
-                }
-                .accessibilityIdentifier("confirm-weekly")
-                Button(L("キャンセル"), role: .cancel) {}
-            } message: { topic in
-                Text(verbatim: needsCheck ? [topic.title, L("利用停止後の再投稿を防ぐため、App Storeがこのアプリ用に発行したIDを確認します。")].joined(separator: "\n\n") : topic.title)
-            }
-        }
-    }
-
-    private func load() async {
-        errorText = nil
-        do { ballot = try await model.weeklyChoices() }
-        catch { errorText = error.localizedDescription }
-    }
-
-    @ViewBuilder private func summary(_ ballot: WeeklyBallot) -> some View {
-        if ballot.voting {
-            ZStack(alignment: .leading) {
-                Text(L("週末のお題を先に見て、金曜の朝9時（日本時間）までに一票。"))
-                    .opacity(ballot.selected == nil ? 1 : 0)
-                    .accessibilityHidden(ballot.selected != nil)
-                ForEach(ballot.choices) { choice in
-                    if let topic = choice.topic {
-                        Label(L("選んだお題") + " · " + topic.title, image: .pinChosen)
-                            .foregroundStyle(Color.secondaryInk)
-                            .opacity(choice.mine ? 1 : 0)
-                            .accessibilityHidden(!choice.mine)
-                    }
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } else {
-            Text(L("今週の投票は終わりました。"))
-        }
-    }
-
-    private func row(_ choice: WeeklyChoice, topic: Topic, ballot: WeeklyBallot) -> some View {
-        let stacked = size.isAccessibilitySize || size >= .xxLarge
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: LayoutScale.rowGap))
-                             : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
-        return layout {
-            Button { zoomed = PhotoPresentation(topic: topic, source: photos) } label: {
-                TopicImage(topic: topic)
-                    .frame(maxWidth: stacked ? .infinity : 164)
-                    .matchedTransitionSource(id: topic.id, in: photos)
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(L("ダブルタップで拡大"))
-            .accessibilityIdentifier("weekly-photo-" + topic.id)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: topic.title)
-                    .font(.seedHeadline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                ZStack(alignment: .leading) {
-                    if ballot.voting {
-                        let vote = Button { candidate = topic } label: {
-                            PendingLabel(pending: votingFor == topic) { Text(L("この写真に投票")) }
-                        }
-                        .buttonStyle(ActionStyle(level: .secondary, pending: votingFor == topic))
-                        .overlay(alignment: .bottom) {
-                            if failedVote == topic { Capsule().fill(Color.warningInk).frame(height: LayoutScale.ruleThickness) }
-                        }
-                        .accessibilityIdentifier("vote-" + topic.id)
-                        .disabled(model.working || votingFor != nil)
-                        if ballot.selected == nil { vote } else { vote.hidden().accessibilityHidden(true) }
-                    }
-                    if ballot.voting && ballot.selected == nil {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(L("%ld票", 0)).font(.seedSubheadlineBold)
-                            Label(topic.time, image: .pinClock).font(.seedFootnote)
-                        }
-                        .hidden().accessibilityHidden(true)
-                    } else {
-                        result(choice, topic: topic, ballot: ballot)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.vertical, 4)
-    }
-
-    private func result(_ choice: WeeklyChoice, topic: Topic, ballot: WeeklyBallot) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                if choice.mine {
-                    Image(.pinChosen)
-                        .foregroundStyle(Color.secondaryInk)
-                        .accessibilityLabel(L("選んだお題"))
-                }
-                if ballot.leaders.contains(choice) {
-                    Image(.pinMedal).accessibilityLabel(L("最多票"))
-                }
-                Text(L("%ld票", choice.count)).monospacedDigit()
-            }
-            .font(.seedSubheadlineBold)
-            .foregroundStyle(ballot.leaders.contains(choice) ? Color.tertiaryInk : Color.softInk)
-            .fixedSize(horizontal: false, vertical: true)
-            if choice.mine && choice.answered == true {
-                Text(L("答えが届きました"))
-                    .font(.seedFootnoteBold)
-                    .foregroundStyle(Color.tertiaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            controls(topic)
-        }
-    }
-
-    private func controls(_ topic: Topic) -> some View {
-        let stacked = size >= .xxLarge
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                             : AnyLayout(HStackLayout(spacing: 6))
-        return layout {
-            if topic.release <= model.current {
-                let mine = model.journal.answers(for: topic)
-                let canRead = mine.contains { model.timeline.showsPublished($0) }
-                let title = mine.isEmpty ? L("この写真で書く") : (canRead ? L("このお題の投稿を見る") : L("自分の答えを見る"))
-                Button(title) {
-                    dismiss()
-                    if canRead { model.showWorld(topic) }
-                    else { model.receive(.prompt(topic)) }
-                }
-                .buttonStyle(ActionStyle(level: .secondary)).accessibilityIdentifier("replies-" + topic.id)
-                let share = SharePrompt(topic: topic, present: { sharing = $0 }, onFailure: { errorText = $0 })
-                if stacked {
-                    share
-                } else {
-                    Spacer(minLength: 0)
-                    share
-                        .labelStyle(.iconOnly)
-                        .accessibilityLabel(L("お題だけを送る"))
-                }
-            } else {
-                Label(topic.time, image: .pinClock)
-                    .font(.seedFootnote)
-                    .foregroundStyle(Color.softInk)
-                    .accessibilityIdentifier("waiting-" + topic.id)
-            }
-        }.font(.seedSubheadline).disabled(model.working || votingFor != nil)
     }
 }
