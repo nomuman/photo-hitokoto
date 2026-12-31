@@ -70,7 +70,6 @@
 "この投稿は公開を停止しています。" = "Bài viết này đang tạm ẩn với người đọc.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Chưa xác nhận được bài đã đăng hay chưa. Bạn vẫn có thể gỡ bài.";
 "自己最短" = "Thời gian lưu nhanh nhất";
-"すべてのお題" = "Tất cả ảnh";
 "書いたもの" = "Đã lưu";
 "カレンダー" = "Lịch";
 "前の月" = "Tháng trước";
@@ -1020,3 +1019,19 @@
 "主役とかけて小道具と解く。その心は？" = "Nhân vật chính và món đồ có điểm chung bất ngờ nào?";
 "主役の気持ちを五・七・五で表すなら？" = "Bạn sẽ viết ba dòng thơ về cảm xúc của nhân vật chính thế nào?";
 "主役の「まさか…」に続く言葉は？" = "Nhân vật chính sẽ nói tiếp thế nào sau “Không ngờ…”?";
+"国旗を付ける" = "Thêm cờ";
+"投稿を読むには？" = "Làm sao để đọc bài đăng?";
+"ベストの決め方" = "Cách chọn bài hay nhất";
+"書く" = "Viết";
+"すべて" = "Tất cả";
+"検索" = "Tìm kiếm";
+"国旗" = "Cờ";
+"ルール" = "Quy tắc";
+"通知" = "Thông báo";
+"遊び方" = "Cách chơi";
+"投稿を見る" = "Xem bài đăng";
+"App StoreのIDを確認します" = "Sẽ kiểm tra ID do App Store cấp cho ứng dụng này";
+"このお題で公開中の人だけが読めます。最初は匿名です。" = "Chỉ người đang công khai câu trả lời cho đề này mới đọc được. Lúc đầu bạn sẽ ẩn danh.";
+"ルールとお問い合わせ" = "Quy tắc và liên hệ";
+"自分" = "Tôi";
+"AI写真にひとこと" = "Viết chú thích cho ảnh AI";

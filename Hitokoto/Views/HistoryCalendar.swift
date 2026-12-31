@@ -125,23 +125,13 @@ struct HistoryCalendar: View {
 
     @ViewBuilder private func entries(_ month: HistoryMonth) -> some View {
         let records = month.records[month.selected] ?? []
-        let title = Text(verbatim: DateText.date(month.selected, includeYear: false))
+        Text(verbatim: DateText.date(month.selected, includeYear: false))
             .font(.seedTitle3)
             .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(records.isEmpty ? L("この日のお題") : "")
             .accessibilityIdentifier("calendar-selection")
-        let subtitle = Text(L("この日のお題")).font(.seedFootnote).foregroundStyle(Color.softInk)
-        Group {
-            if records.isEmpty {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) { title.fixedSize(); subtitle.fixedSize() }
-                    VStack(alignment: .leading, spacing: 4) { title; subtitle }
-                }
-            } else {
-                title
-            }
-        }
-        .padding(.top, 16)
-        .padding(.bottom, 4)
+            .padding(.top, 16)
+            .padding(.bottom, 4)
         if records.isEmpty {
             let prompts = month.prompts
             if prompts.isEmpty {

@@ -47,16 +47,26 @@ final class PlayTests: XCTestCase {
         button(label)
     }
 
-    private func enableFlag() -> XCUIElement {
+    private func enableFlag(cancelFirst: Bool = false) {
         let choice = app.switches["show-flag"].firstMatch
+        let alert = app.alerts.firstMatch
         show(choice)
         XCTAssertEqual(choice.value as? String, "0")
+        XCTAssertFalse(alert.exists)
+        if cancelFirst {
+            tap(choice.switches.firstMatch)
+            tap(alert.buttons["キャンセル"])
+            XCTAssertTrue(alert.waitForNonExistence(timeout: waitTime))
+            XCTAssertEqual(choice.value as? String, "0")
+        }
         tap(choice.switches.firstMatch)
-        let explanation = field("flag-explanation")
+        let explanation = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "VPN")).firstMatch
         XCTAssertTrue(explanation.waitForExistence(timeout: waitTime))
-        XCTAssertEqual(choice.value as? String, "1")
         XCTAssertTrue(explanation.isHittable)
-        return explanation
+        if cancelFirst { picture("Flag-Consent") }
+        tap(alert.buttons["confirm-flag"].firstMatch)
+        XCTAssertTrue(alert.waitForNonExistence(timeout: waitTime))
+        XCTAssertEqual(choice.value as? String, "1")
     }
 
     private func verifyVisibility(_ text: String) {
@@ -140,6 +150,7 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(app.buttons["world-visibility"].exists)
         XCTAssertFalse(app.staticTexts["AIで作った写真"].exists)
         XCTAssertLessThan(app.buttons["share-record"].frame.width, app.frame.width * 0.8)
+        XCTAssertEqual(app.buttons["write-again"].label, "もうひとこと書く")
         picture("03-Saved")
         tap(app.tabBars.buttons["みんなの投稿"])
         XCTAssertTrue(app.staticTexts["locked-answer"].waitForExistence(timeout: waitTime))
@@ -157,7 +168,7 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["お題一覧"].exists)
         picture("04-History")
         let picker = app.segmentedControls
-        let all = picker.buttons["すべてのお題"]
+        let all = picker.buttons["すべて"]
         let saved = picker.buttons["保存済み"]
         let calendar = picker.buttons["カレンダー"]
         let menu = app.buttons["page-menu"]
@@ -429,7 +440,7 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(draft.exists)
         picture("Copy-EmptySaved")
         XCTAssertFalse(app.buttons["history-all"].exists)
-        tap(app.segmentedControls.buttons["すべてのお題"])
+        tap(app.segmentedControls.buttons["すべて"])
         tap(draft)
         button("write")
         XCTAssertEqual(field("caption").value as? String, "Tomorrow")
@@ -495,7 +506,9 @@ final class PlayTests: XCTestCase {
         )).firstMatch
         if earlier.exists {
             tap(earlier)
-            XCTAssertTrue(app.staticTexts["この日のお題"].waitForExistence(timeout: waitTime))
+            XCTAssertTrue(field("calendar-selection").waitForExistence(timeout: waitTime))
+            XCTAssertEqual(field("calendar-selection").value as? String, "この日のお題")
+            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label == %@", "この日のお題")).firstMatch.exists)
             XCTAssertTrue(entries.firstMatch.exists)
             XCTAssertFalse(entries.firstMatch.label.contains("Second answer"))
             tap(app.buttons[today])
@@ -628,6 +641,13 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(field("support-link").waitForExistence(timeout: waitTime))
         button("遊び方と公開範囲")
         let timing = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "お題を初めて開いてから保存するまで")).firstMatch
+        XCTAssertTrue(app.buttons["自分だけ"].waitForExistence(timeout: waitTime))
+        XCTAssertFalse(timing.exists)
+        let help = field("about-support")
+        show(help)
+        XCTAssertEqual(help.label, "投稿のルールとお問い合わせ")
+        picture("Help-Topics")
+        button("自分だけ")
         XCTAssertTrue(timing.waitForExistence(timeout: waitTime))
         XCTAssertTrue(timing.label.contains("アプリを閉じていた時間"))
         let share = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "アプリ内の公開範囲は変わりません")).firstMatch
@@ -635,20 +655,23 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(share.label.contains("「お題だけを共有」"))
         XCTAssertTrue(share.label.contains("「ひとこと付きで共有」"))
         let reading = app.staticTexts["自分のひとことを公開している間だけ、同じお題の投稿が読めます。"]
+        button("自分だけ")
+        tap(app.collectionViews.buttons["みんなの投稿"].firstMatch)
         show(reading)
         XCTAssertTrue(app.staticTexts["朝と夕方は別のお題です。下書きや「自分だけ」では、ほかの人の投稿は読めません。"].exists)
+        XCTAssertTrue(app.staticTexts["投稿の「…」から通報したり、投稿者をブロックしたりできます。"].exists)
         picture("Copy-Reading")
+        tap(app.collectionViews.buttons["みんなの投稿"].firstMatch)
+        button("公開範囲")
         let moderation = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "「公開する」を選んだときだけ")).firstMatch
         show(moderation)
         XCTAssertTrue(moderation.label.contains("この端末で内容を確認します"))
+        button("公開範囲")
+        button("ベストの決め方")
         let rules = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "賞品はありません")).firstMatch
         show(rules)
         XCTAssertTrue(rules.label.contains("OUR ENGINEERING"))
         XCTAssertTrue(rules.label.contains("Apple"))
-        let help = field("about-support")
-        show(help)
-        XCTAssertEqual(help.label, "投稿のルールとお問い合わせ")
-        XCTAssertTrue(app.staticTexts["投稿の「…」から通報したり、投稿者をブロックしたりできます。"].exists)
         picture("Copy-About")
     }
 
@@ -859,25 +882,19 @@ final class PlayTests: XCTestCase {
             picture("Hint-" + language)
             button("hint-close")
             selectAudience(audience)
-            let notice = app.staticTexts["store-use"].firstMatch
+            let notice = app.buttons["store-use"].firstMatch
             XCTAssertTrue(notice.waitForExistence(timeout: waitTime), language)
             XCTAssertTrue(notice.label.contains("App Store"), language)
             let choice = app.switches["show-flag"].firstMatch
-            if size != nil {
-                app.swipeUp()
-                XCTAssertTrue(field("flag-explanation").exists, language)
-            }
+            if size != nil { app.swipeUp() }
             show(choice)
             let control = choice.switches.firstMatch
             let before = control.frame
-            let explanation = enableFlag()
+            enableFlag()
             XCTAssertEqual(choice.label, flag, language)
             XCTAssertEqual(control.frame, before, language)
-            XCTAssertTrue(explanation.label.contains("VPN"), language)
             let action = app.buttons["send"]
             let footer = min(action.frame.minY, app.buttons["audience"].frame.minY)
-            XCTAssertGreaterThanOrEqual(explanation.frame.minY, app.navigationBars.firstMatch.frame.maxY, language)
-            XCTAssertLessThanOrEqual(explanation.frame.maxY, min(footer, app.frame.maxY), language)
             XCTAssertLessThanOrEqual(control.frame.maxY, footer, language)
             XCTAssertTrue(control.isHittable, language)
             XCTAssertTrue(action.isHittable, language)
@@ -929,7 +946,13 @@ final class PlayTests: XCTestCase {
         button("閉じる")
         XCTAssertTrue(field("world-locked").waitForExistence(timeout: waitTime))
         XCTAssertEqual(write.label, "下書きの続きを書く")
-        XCTAssertTrue(field("world-locked").label.contains("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"))
+        let access = app.staticTexts["自分のひとことを公開している間だけ、同じお題の投稿が読めます。"]
+        XCTAssertFalse(access.exists)
+        button("world-locked")
+        XCTAssertTrue(access.waitForExistence(timeout: waitTime))
+        picture("Reading-Tip")
+        button("close-access-tip")
+        XCTAssertTrue(access.waitForNonExistence(timeout: waitTime))
         picture("Copy-LockedDraft")
         tap(write)
         XCTAssertTrue(field("caption").waitForExistence(timeout: waitTime))
@@ -1518,8 +1541,9 @@ final class PlayTests: XCTestCase {
         verifyWritingInsets(pen)
         let save = app.buttons["save-showcase"]
         XCTAssertEqual(save.label, "匿名で代表作にする")
-        XCTAssertTrue(app.staticTexts["name-visibility"].exists)
+        XCTAssertFalse(app.staticTexts["name-visibility"].exists)
         tap(pen)
+        XCTAssertTrue(app.staticTexts["name-visibility"].waitForExistence(timeout: waitTime))
         pen.typeText("12345678901")
         let count = app.staticTexts["name-count"]
         XCTAssertFalse(count.exists)
@@ -1648,7 +1672,11 @@ final class PlayTests: XCTestCase {
         selectAudience("同じお題の投稿者")
         show(choice)
         let initial = choice.frame
-        _ = enableFlag()
+        button("store-use")
+        let explanation = app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "利用停止後の再投稿")).firstMatch
+        XCTAssertTrue(explanation.waitForExistence(timeout: waitTime))
+        tap(app.alerts.buttons["閉じる"])
+        enableFlag(cancelFirst: true)
         XCTAssertEqual(choice.frame, initial)
         picture("Flag-Compose")
         selectAudience("自分だけ")
@@ -1666,10 +1694,9 @@ final class PlayTests: XCTestCase {
         let initialFrame = control.frame
         XCTAssertLessThanOrEqual(initialFrame.maxY, publishFrame.minY)
         XCTAssertTrue(control.isHittable)
-        let detail = enableFlag()
+        enableFlag()
         XCTAssertEqual(control.frame, initialFrame)
         XCTAssertEqual(action.frame, publishFrame)
-        XCTAssertLessThanOrEqual(detail.frame.maxY, action.frame.minY)
         XCTAssertLessThanOrEqual(control.frame.maxY, action.frame.minY)
         XCTAssertTrue(action.isHittable)
         picture("Flag-Saved")
@@ -1677,7 +1704,7 @@ final class PlayTests: XCTestCase {
         XCTAssertEqual(choice.value as? String, "0")
         XCTAssertEqual(control.frame, initialFrame)
         XCTAssertEqual(action.frame, publishFrame)
-        _ = enableFlag()
+        enableFlag()
         button("publish")
         verifyVisibility("公開中")
         button("see-world")

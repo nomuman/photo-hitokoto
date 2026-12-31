@@ -70,7 +70,6 @@
 "この投稿は公開を停止しています。" = "Cette publication est masquée pour le moment.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Impossible de confirmer la publication. Vous pouvez quand même la retirer.";
 "自己最短" = "Enregistrement le plus rapide";
-"すべてのお題" = "Toutes";
 "書いたもの" = "Enregistrées";
 "カレンダー" = "Calendrier";
 "前の月" = "Mois précédent";
@@ -1020,3 +1019,19 @@
 "主役とかけて小道具と解く。その心は？" = "Quel point commun inattendu ont le personnage et cet objet ?";
 "主役の気持ちを五・七・五で表すなら？" = "Comment exprimer ses émotions en un haïku ?";
 "主役の「まさか…」に続く言葉は？" = "Comment finirait-il « Je n’aurais jamais cru… » ?";
+"国旗を付ける" = "Ajouter le drapeau";
+"投稿を読むには？" = "Comment lire les publications ?";
+"ベストの決め方" = "Choix des meilleures réponses";
+"書く" = "Écrire";
+"すべて" = "Tout";
+"検索" = "Rechercher";
+"国旗" = "Drapeau";
+"ルール" = "Règles";
+"通知" = "Notifications";
+"遊び方" = "Comment jouer";
+"投稿を見る" = "Voir les réponses";
+"App StoreのIDを確認します" = "Vérification de l’identifiant fourni par l’App Store pour cette app";
+"このお題で公開中の人だけが読めます。最初は匿名です。" = "Seuls ceux qui ont une réponse publique ici peuvent vous lire. Au début, votre nom est masqué.";
+"ルールとお問い合わせ" = "Règles et contact";
+"自分" = "Moi";
+"AI写真にひとこと" = "Légendez une photo créée par IA";

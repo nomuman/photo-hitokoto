@@ -468,19 +468,8 @@ struct PendingLabel<Content: View>: View {
             .opacity(pending ? (showProgress ? 0 : 0.65) : 1)
             .overlay {
                 if pending && showProgress {
-                    ViewThatFits {
-                        if checking {
-                            Text(L("この端末で確認中…")).fixedSize()
-                        } else {
-                            HStack(spacing: 6) {
-                                ProgressView().controlSize(.small)
-                                Text(L("処理中…"))
-                            }
-                            .fixedSize()
-                        }
-                        ProgressView()
-                    }
-                    .accessibilityHidden(true)
+                    ProgressView().controlSize(.small)
+                        .accessibilityHidden(true)
                 }
             }
             .accessibilityValue(Text(verbatim: checking ? L("この端末で確認中…") : L("処理中…")), isEnabled: pending)

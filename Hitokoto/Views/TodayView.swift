@@ -162,8 +162,8 @@ struct PlayView: View {
                     .padding(.bottom, 8)
             } else {
                 Button { model.compose(topic) } label: {
-                    Whiteboard(text: hasDraft ? draft ?? "" : writeLabel,
-                               resume: hasDraft ? writeLabel : nil, compact: compact)
+                    Whiteboard(text: hasDraft ? draft ?? "" : L("書く"),
+                               resume: hasDraft ? L("下書き") : nil, compact: compact, prompt: !hasDraft)
                 }
                 .buttonStyle(PinPressStyle())
                 .accessibilityLabel(Text(verbatim: writeLabel))
@@ -178,21 +178,19 @@ struct PlayView: View {
                 if answers.count == 1 { recordBar(record, answers: answers) }
                 if let errorText { ErrorNote(text: errorText).padding(.vertical, 8) }
                 let readable = answers.contains { model.timeline.showsPublished($0) }
-                if readable {
+                if hasDraft || readable {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 12) {
-                            writeAgain.fixedSize()
+                            if hasDraft { writeAgain.fixedSize() }
                             Spacer(minLength: 0)
-                            readOthers.fixedSize()
+                            if readable { readOthers.fixedSize() }
                         }
                         VStack(spacing: 4) {
-                            writeAgain
-                            readOthers
+                            if hasDraft { writeAgain }
+                            if readable { readOthers }
                         }
                         .frame(maxWidth: .infinity)
                     }
-                } else {
-                    writeAgain.frame(maxWidth: .infinity, alignment: type.isAccessibilitySize ? .center : .leading)
                 }
             }
         }
@@ -235,6 +233,7 @@ struct PlayView: View {
 
     private func recordActions(_ record: Record) -> some View {
         HStack(spacing: 6) {
+            if !hasDraft { writeAgain }
             share(record)
             more(record)
         }
@@ -249,13 +248,14 @@ struct PlayView: View {
     private var readOthers: some View {
         Button { model.showWorld(topic) } label: {
             HStack(spacing: 6) {
-                Text(L("このお題の投稿を見る"))
+                Text(L("投稿を見る"))
                 Pin(.pinForward, size: 14, directional: true)
             }
             .frame(minHeight: LayoutScale.control)
             .contentShape(Rectangle())
         }
         .buttonStyle(ActionStyle(level: .secondary))
+        .accessibilityLabel(L("このお題の投稿を見る"))
         .accessibilityIdentifier("see-world")
     }
 
@@ -263,15 +263,17 @@ struct PlayView: View {
         Button { model.compose(topic) } label: {
             HStack(spacing: 4) {
                 PencilPin(size: 22)
-                Text(hasDraft ? L("下書きのつづき") : L("もうひとこと書く"))
-                    .font(.seedSubheadlineBold)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                if hasDraft {
+                    Text(L("下書き"))
+                        .font(.seedSubheadlineBold)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .foregroundStyle(Color.mainInk)
-            .frame(minHeight: LayoutScale.control)
+            .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
             .contentShape(Rectangle())
         }
+        .accessibilityLabel(hasDraft ? L("下書きのつづき") : L("もうひとこと書く"))
         .disabled(model.working)
         .buttonStyle(PinPressStyle())
         .accessibilityIdentifier("write-again")
@@ -630,6 +632,7 @@ struct Whiteboard: View {
     let text: String
     var resume: String?
     let compact: Bool
+    var prompt = false
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.accessibilityReduceMotion) private var reduce
 
@@ -647,13 +650,16 @@ struct Whiteboard: View {
         ZStack {
             Color.clear.aspectRatio(compact ? 1.82 : 1.65, contentMode: .fit)
             VStack(spacing: 8) {
-                Text(verbatim: text)
-                    .font(marker ? .custom(BoardMarker.name, size: compact ? 28 : 32, relativeTo: .title) : .title2.bold())
-                    .lineLimit(resume != nil && !type.isAccessibilitySize ? 3 : nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .rotationEffect(.degrees(marker && text.count <= 18 ? -1.5 : 0))
-                    .id(text)
-                    .transition(change)
+                HStack(spacing: 8) {
+                    if prompt { PencilPin(size: compact ? 26 : 32) }
+                    Text(verbatim: text)
+                        .font(marker ? .custom(BoardMarker.name, size: compact ? 28 : 32, relativeTo: .title) : .title2.bold())
+                        .lineLimit(resume != nil && !type.isAccessibilitySize ? 3 : nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .rotationEffect(.degrees(marker && text.count <= 18 ? -1.5 : 0))
+                        .id(text)
+                        .transition(change)
+                }
                 if let resume {
                     Text(verbatim: resume)
                         .font(.subheadline.bold())

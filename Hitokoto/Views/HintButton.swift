@@ -74,16 +74,12 @@ struct HintButton: View {
                     onOpen()
                     advance()
                 } label: {
-                    HStack(spacing: 6) {
-                        Pin(.pinHint)
-                        Text(L("ヒント")).font(.seedSubheadlineBold)
-                    }
-                    .padding(.horizontal, 14).padding(.vertical, 7)
-                    .frame(minHeight: 38)
-                    .background(Color.tertiaryFill.opacity(0.22), in: Capsule())
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    Pin(.pinHint, size: 23)
+                        .frame(width: LayoutScale.control, height: LayoutScale.control)
+                        .background(Color.tertiaryFill.opacity(0.22), in: Circle())
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(L("ヒント"))
                 .accessibilityIdentifier("hint-open")
             }
         }

@@ -70,7 +70,6 @@
 "この投稿は公開を停止しています。" = "Dieser Beitrag ist derzeit ausgeblendet.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Wir konnten die Veröffentlichung nicht bestätigen. Du kannst den Beitrag trotzdem zurückziehen.";
 "自己最短" = "Schnellster Eintrag";
-"すべてのお題" = "Alle Fotos";
 "書いたもの" = "Gespeichert";
 "カレンダー" = "Kalender";
 "前の月" = "Vorheriger Monat";
@@ -1020,3 +1019,19 @@
 "主役とかけて小道具と解く。その心は？" = "Was haben Hauptfigur und Gegenstand überraschend gemeinsam?";
 "主役の気持ちを五・七・五で表すなら？" = "Wie klingen ihre Gefühle als Haiku?";
 "主役の「まさか…」に続く言葉は？" = "Wie beendet sie „Ich hätte nie gedacht…“?";
+"国旗を付ける" = "Flagge hinzufügen";
+"投稿を読むには？" = "Wie lese ich Beiträge?";
+"ベストの決め方" = "So wird die beste Antwort gewählt";
+"書く" = "Schreiben";
+"すべて" = "Alle";
+"検索" = "Suchen";
+"国旗" = "Flagge";
+"ルール" = "Regeln";
+"通知" = "Mitteilungen";
+"遊び方" = "Spielanleitung";
+"投稿を見る" = "Beiträge ansehen";
+"App StoreのIDを確認します" = "Wir prüfen die vom App Store vergebene ID für diese App";
+"このお題で公開中の人だけが読めます。最初は匿名です。" = "Nur wer hier einen öffentlichen Beitrag hat, kann deinen lesen. Du bist anfangs anonym.";
+"ルールとお問い合わせ" = "Regeln & Kontakt";
+"自分" = "Ich";
+"AI写真にひとこと" = "Ein Spruch zum KI-Foto";

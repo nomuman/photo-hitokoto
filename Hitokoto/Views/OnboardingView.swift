@@ -113,18 +113,25 @@ struct OnboardingView: View {
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.36)) { page += 1 }
                 }
             } label: {
-                Text(verbatim: page == 4 ? L("今日のお題を見る") : L("次へ"))
-                    .font(.seedHeadline)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 20).padding(.vertical, short ? 6 : 14)
-                    .frame(maxWidth: 480, minHeight: 54)
-                    .foregroundStyle(night)
-                    .background(
-                        page == 4 ? gold : .white,
-                        in: RoundedRectangle(cornerRadius: type.isAccessibilitySize ? 26 : 500, style: .circular)
-                    )
+                Group {
+                    if page == 4 {
+                        Text(L("今日のお題を見る"))
+                    } else {
+                        Pin(.pinForward, size: 20, directional: true)
+                    }
+                }
+                .font(.seedHeadline)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 20).padding(.vertical, short ? 6 : 14)
+                .frame(maxWidth: 480, minHeight: 54)
+                .foregroundStyle(night)
+                .background(
+                    page == 4 ? gold : .white,
+                    in: RoundedRectangle(cornerRadius: type.isAccessibilitySize ? 26 : 500, style: .circular)
+                )
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(page == 4 ? L("今日のお題を見る") : L("次へ"))
             .accessibilityValue(Text(verbatim: L("%ld / 5ページ", page + 1)))
             .accessibilityIdentifier("guide-next-\(page + 1)")
         }
@@ -173,14 +180,15 @@ struct OnboardingView: View {
                         case 1:
                             schedule(height: available, width: column)
                             Spacer(minLength: 18)
-                            title(L("お題は1日2回"))
-                            detail(L("AIで作った写真に、ひとこと添えてください。"))
+                            title(L("AI写真にひとこと"))
+                                .accessibilityLabel(L("AIで作った写真に、ひとこと添えてください。"))
                         case 2, 3:
                             dogPhoto(width: column, height: available)
                             Spacer(minLength: 20)
                             if index == 2 {
                                 title(L("部長、降りる駅です。"))
-                                detail(L("公開せずに保存できます。"))
+                                detail(L("自分だけに保存"))
+                                    .accessibilityLabel(L("公開せずに保存できます。"))
                             } else {
                                 answers(pinned: pinned)
                             }
@@ -250,6 +258,7 @@ struct OnboardingView: View {
                     .frame(maxWidth: .infinity)
                     .background(LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom))
                     .accessibilityLabel(L("日本時間の朝9時と夕方6時"))
+                    .accessibilityHint(L("お題は1日2回"))
             }
     }
 

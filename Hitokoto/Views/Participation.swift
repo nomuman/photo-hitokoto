@@ -43,6 +43,11 @@ struct ShowcaseView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 showcase
+                    .onChange(of: warningHeight) { _, _ in
+                        if editingPen && size.isAccessibilitySize {
+                            proxy.scrollTo("nameField", anchor: .top)
+                        }
+                    }
                     .onChange(of: editingPen ? size : nil) { previous, current in
                         guard let current else { return }
                         if current.isAccessibilitySize {
@@ -78,10 +83,6 @@ struct ShowcaseView: View {
 
     private var showcase: some View {
         LazyVStack(alignment: .leading, spacing: LayoutScale.rowGap) {
-            Text(L("公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。"))
-                .font(.seedSubheadline)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
             if ready {
                 if !size.isAccessibilitySize { nameSection }
                 let choices = model.journal.published
@@ -130,10 +131,12 @@ struct ShowcaseView: View {
     private var nameSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             nameField.disabled(selection.isEmpty)
-            Text(L("公開名は選んだ投稿にだけ表示されます。本名や連絡先は入れないでください。"))
-                .font(.seedFootnote).foregroundStyle(Color.softInk)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("name-visibility")
+            if size.isAccessibilitySize || editingPen || !pen.isEmpty {
+                Text(L("公開名は選んだ投稿にだけ表示されます。本名や連絡先は入れないでください。"))
+                    .font(.seedFootnote).foregroundStyle(Color.softInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("name-visibility")
+            }
         }
     }
 
@@ -142,7 +145,7 @@ struct ShowcaseView: View {
             WritingField(focus: $editingPen) {
                 NotebookTextField(
                     label: L("公開名（任意・16文字まで）"), identifier: "pen", text: $pen, focus: $editingPen,
-                    hint: showsNameLimitFromStart ? L("公開名（任意）") : nil, reservesHintSpace: true
+                    hint: L("公開名（任意）"), reservesHintSpace: !size.isAccessibilitySize || pen.clean.count <= nameLimit
                 )
                 .lineLimit(1...nameLineLimit)
                 .autocorrectionDisabled()

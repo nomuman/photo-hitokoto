@@ -89,6 +89,7 @@ private struct ReaderPage: View {
     @State private var position = ScrollPosition(idType: String.self)
     @State private var anchor = ReadingAnchor()
     @State private var outgoingPhoto: Topic?
+    @State private var showingAccess = false
     @AccessibilityFocusState private var focusedPost: String?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -213,10 +214,7 @@ private struct ReaderPage: View {
                 .layoutPriority(1)
             Spacer(minLength: 0)
             Button { model.showWorld(nil) } label: {
-                ViewThatFits(in: .horizontal) {
-                    Text(L("投稿一覧を見る")).fixedSize()
-                    Pin(.pinAlbum)
-                }
+                Pin(.pinAlbum)
             }
             .buttonStyle(ActionStyle(level: .secondary))
             .accessibilityLabel(L("投稿一覧を見る"))
@@ -389,15 +387,43 @@ private struct ReaderPage: View {
 
     private var lockedHint: some View {
         let message = L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。")
-        return Label(message, image: .pinLock)
-            .font(.seedBody)
-            .lineSpacing(3)
-            .foregroundStyle(Color.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, type.isAccessibilitySize ? 12 : 20)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: message))
-            .accessibilityIdentifier("world-locked")
+        return Button { showingAccess = true } label: {
+            HStack(spacing: 8) {
+                Pin(.pinLock, size: 16)
+                Text(L("投稿を読むには？")).fixedSize(horizontal: false, vertical: true)
+                Pin(.pinHelp, size: 17)
+            }
+            .frame(minHeight: LayoutScale.control)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(ActionStyle(level: .tertiary))
+        .accessibilityHint(Text(verbatim: message))
+        .accessibilityIdentifier("world-locked")
+        .popover(isPresented: $showingAccess) {
+            ViewThatFits(in: .vertical) {
+                accessTip(message).fixedSize(horizontal: false, vertical: true)
+                ScrollView { accessTip(message) }
+            }
+            .frame(idealWidth: 316)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private func accessTip(_ message: String) -> some View {
+        HStack(alignment: .top, spacing: 4) {
+            Text(verbatim: message)
+                .font(.seedSubheadline)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 16).padding(.vertical, 14)
+            Button { showingAccess = false } label: {
+                Pin(.pinClose, size: 14)
+                    .frame(width: LayoutScale.control, height: LayoutScale.control)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(L("閉じる"))
+            .accessibilityIdentifier("close-access-tip")
+        }
     }
 
     private func publishFirst(_ topic: Topic) -> some View {
@@ -564,9 +590,15 @@ private struct Shelves: View {
     private func item(_ shelf: Shelf, _ label: String) -> some View {
         let chosen = selected == shelf
         return Button { select(shelf) } label: {
-            ZStack {
-                Text(verbatim: label).font(.seedHeadline).hidden().accessibilityHidden(true)
-                Text(verbatim: label).font(chosen ? .seedHeadline : .seedBody)
+            Group {
+                if shelf == .liked {
+                    LaughFace(active: chosen)
+                } else {
+                    ZStack {
+                        Text(verbatim: label).font(.seedHeadline).hidden().accessibilityHidden(true)
+                        Text(verbatim: label).font(chosen ? .seedHeadline : .seedBody)
+                    }
+                }
             }
                 .foregroundStyle(chosen ? Color.secondaryInk : Color.softInk)
                 .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
@@ -575,6 +607,7 @@ private struct Shelves: View {
                     if chosen { SelectionRule().matchedGeometryEffect(id: "shelf", in: underline) }
                 }
         }
+        .accessibilityLabel(Text(verbatim: label))
         .accessibilityIdentifier("shelf-" + shelf.rawValue)
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .buttonStyle(.plain)
@@ -602,16 +635,10 @@ private struct PromptActions: View {
     let next: () -> Void
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                nextButton.fixedSize()
-                Spacer(minLength: 4)
-                AnswerAction(topic: topic).fixedSize()
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                nextButton
-                AnswerAction(topic: topic)
-            }
+        HStack(spacing: 8) {
+            nextButton
+            Spacer(minLength: 4)
+            AnswerAction(topic: topic).labelStyle(.iconOnly)
         }
         .padding(.bottom, 12)
     }
@@ -619,7 +646,7 @@ private struct PromptActions: View {
     private var nextButton: some View {
         Button(action: next) {
             HStack(spacing: 6) {
-                Text(L("別の答え"))
+                Text(L("次へ"))
                     .font(.seedSubheadlineBold)
                 Pin(.pinForward, size: 14, directional: true)
             }
@@ -627,6 +654,7 @@ private struct PromptActions: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(ActionStyle(level: .secondary))
+        .accessibilityLabel(L("別の答え"))
         .accessibilityIdentifier("more-answers-" + topic.id)
     }
 }
@@ -791,7 +819,7 @@ private struct WorldRow: View {
         HStack(spacing: 8) {
             if let flag = post.flag { FlagButton(flag: flag) }
             if post.mine {
-                Text(L("自分の投稿")).font(.seedFootnote).foregroundStyle(Color.softInk)
+                Text(L("自分")).accessibilityLabel(L("自分の投稿")).font(.seedFootnote).foregroundStyle(Color.softInk)
             }
             if post.best || post.slotBest == true {
                 Label(post.best ? L("今日のベスト") : L("この写真のベスト"), image: .pinMedal)

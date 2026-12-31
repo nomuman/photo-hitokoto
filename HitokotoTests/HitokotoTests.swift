@@ -12,7 +12,7 @@ final class TopicTests: XCTestCase {
         for language in Bundle.main.localizations where language != "Base" {
             let url = root.appending(path: "\(language).lproj/Localizable.strings")
             let labels = try PropertyListDecoder().decode([String: String].self, from: Data(contentsOf: url))
-            let label = try XCTUnwrap(labels["ひとことを書く"])
+            let label = try XCTUnwrap(labels["書く"])
             let useMarker = !["ar", "ko", "th", "vi", "zh-Hans", "zh-Hant"].contains(language)
             XCTAssertEqual(BoardMarker.supports(label, language: language), useMarker, language)
         }
@@ -268,7 +268,7 @@ final class TopicTests: XCTestCase {
             XCTAssertEqual(info["CFBundleDisplayName"], labels["写真でひとこと"], language)
             for controls in [
                 ["お題", "みんなの投稿", "お題一覧"],
-                ["すべてのお題", "書いたもの", "カレンダー"],
+                ["すべて", "書いたもの", "カレンダー"],
                 ["前の月", "次の月"],
                 ["お題だけを送る", "ひとこと付きで共有", "公開する"],
                 ["笑った", "笑った作品", "届いた笑い"],

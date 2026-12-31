@@ -62,27 +62,33 @@ struct SettingsView: View {
                             .accessibilityIdentifier("retry-notifications")
                     }
                 } header: {
-                    Text(L("お題の通知")).font(.seedSubheadlineBold).foregroundStyle(Color.softInk)
-                } footer: {
-                    if let detail = reminders.status.detail {
-                        HStack(spacing: 8) {
-                            if reminders.busy { ProgressView().controlSize(.small) }
-                            else if reminders.status == .scheduled { Pin(.pinCheck, size: 16) }
-                            Text(verbatim: detail)
-                                .font(.seedFootnote)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .foregroundStyle(reminders.status.warning == nil ? Color.softInk : Color.warningInk)
-                                .accessibilityIdentifier(reminders.status.warning == nil ? "notification-progress" : "notification-status")
+                    HStack {
+                        Text(L("通知")).accessibilityLabel(L("お題の通知")).font(.seedSubheadlineBold).foregroundStyle(Color.softInk)
+                        if reminders.busy {
+                            ProgressView().controlSize(.small)
+                                .accessibilityLabel(reminders.status.detail ?? L("処理中…"))
+                        } else if reminders.status == .scheduled {
+                            Label(L("通知を予約しました"), image: .pinCheck)
+                                .labelStyle(.iconOnly)
                         }
+                    }
+                } footer: {
+                    if let warning = reminders.status.warning {
+                        Text(verbatim: warning)
+                            .font(.seedFootnote)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .foregroundStyle(Color.warningInk)
+                            .accessibilityIdentifier("notification-status")
                     }
                 }
                 Section {
                     if !model.journal.blocked.isEmpty || !model.journal.hidden.isEmpty {
                         NavigationLink(L("ブロックと非表示")) { BlockedList() }
                     }
-                    NavigationLink(L("遊び方と公開範囲")) { AboutView(version: version) }
+                    NavigationLink(L("遊び方")) { AboutView(version: version) }
+                        .accessibilityLabel(L("遊び方と公開範囲"))
                     Link(destination: PhotoClient.supportURL) {
-                        Label(L("投稿のルールとお問い合わせ"), image: .pinHelp)
+                        Label(L("ルールとお問い合わせ"), image: .pinHelp)
                     }
                     .accessibilityIdentifier("support-link")
                     Link(destination: PhotoClient.privacyURL) {
@@ -277,57 +283,65 @@ private struct AboutView: View {
     let version: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            section(L("お題")) {
-                Text(L("同じお題に何度でも書けます。1件60文字まで。"))
-                Text(L("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。"))
+        Form {
+            Section {
+                topic(L("お題"), image: .pinPhoto) {
+                    Text(L("同じお題に何度でも書けます。1件60文字まで。"))
+                    Text(L("「お題一覧」で前のお題を探したり、下書きの続きを書いたりできます。"))
+                }
+                topic(L("自分だけ"), image: .pinLock) {
+                    Text(L("下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。"))
+                    Text(L("「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。"))
+                }
+                topic(L("みんなの投稿"), image: .pinTalk) {
+                    Text(L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"))
+                    Text(L("朝と夕方は別のお題です。下書きや「自分だけ」では、ほかの人の投稿は読めません。"))
+                    Text(L("投稿の「…」から通報したり、投稿者をブロックしたりできます。"))
+                }
+                topic(L("公開範囲"), image: .pinPeople) {
+                    Text(L("公開中の作品から3本まで。選んだ作品だけが、同じ作者のものとして並びます。"))
+                    Text(L("自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。"))
+                    Text(L("国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。"))
+                    Text(L("「公開する」を選んだときだけ、この端末で内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
+                }
+                topic(L("ベストの決め方"), image: .pinMedal) {
+                    Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
+                    Text(L("同票の場合と主催者について"))
+                }
             }
-            section(L("自分だけ")) {
-                Text(L("下書きと記録はこの端末に保存します。考えた時間は写真を開いてから保存するまで。アプリを閉じていた時間も含みます。"))
-                Text(L("「お題だけを共有」では写真とリンクを送れます。「ひとこと付きで共有」なら、自分のひとことも入ります。どちらもアプリ内の公開範囲は変わりません。"))
-            }
-            section(L("みんなの投稿")) {
-                Text(L("自分のひとことを公開している間だけ、同じお題の投稿が読めます。"))
-                Text(L("朝と夕方は別のお題です。下書きや「自分だけ」では、ほかの人の投稿は読めません。"))
+            Section {
                 NavigationLink {
                     SampleViewContent()
                 } label: {
-                    HStack {
-                        Pin(.pinTranslate)
-                        Text(L("翻訳の例"))
-                        Spacer()
-                        Pin(.pinForward, size: 14, directional: true)
-                    }
-                    .frame(minHeight: LayoutScale.control)
-                    .contentShape(Rectangle())
+                    Label(L("翻訳の例"), image: .pinTranslate)
                 }
-                .buttonStyle(ActionStyle(level: .secondary))
-                Text(L("自分で選んだ代表作にだけ、公開名を付けられます。保存までの時間はほかの人には見えません。"))
-                Text(L("国旗は投稿ごとに選べます。投稿時の接続元から推定した国・地域を表します。自分の投稿の「…」から国旗だけを外せます。"))
-                Text(L("「公開する」を選んだときだけ、この端末で内容を確認します。AIが使えるときは、個人情報や暴言、露骨な性的表現、宣伝などがないかを調べます。"))
-                Text(L("日本時間21時までの「笑った」で、写真ごとと一日全体のベストが決まります。"))
-                Text(L("同票の場合と主催者について"))
-            }
-            Divider()
-            VStack(alignment: .leading, spacing: 12) {
-                Text(L("投稿の「…」から通報したり、投稿者をブロックしたりできます。"))
-                Link(L("投稿のルールとお問い合わせ"), destination: PhotoClient.supportURL)
-                    .accessibilityIdentifier("about-support")
+                Link(destination: PhotoClient.supportURL) {
+                    Label(L("ルールとお問い合わせ"), image: .pinHelp)
+                }
+                .accessibilityLabel(L("投稿のルールとお問い合わせ"))
+                .accessibilityIdentifier("about-support")
+            } footer: {
                 Text(verbatim: version).font(.seedFootnote).foregroundStyle(Color.softInk)
             }
         }
-        .lineSpacing(3)
-        .pageScroll()
+        .font(.seedBody)
+        .scrollContentBackground(.hidden)
+        .background(Color.surface)
+        .tint(Color.secondaryInk)
         .navigationTitle(L("遊び方と公開範囲"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: title).font(.seedTitle3)
-                .accessibilityAddTraits(.isHeader)
-            content()
+    private func topic<Content: View>(_ title: String, image: ImageResource, @ViewBuilder content: @escaping () -> Content) -> some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 12, content: content)
+                .font(.seedSubheadline)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 8)
+        } label: {
+            Label(title, image: image)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 }

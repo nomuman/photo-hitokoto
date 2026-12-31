@@ -70,7 +70,6 @@
 "この投稿は公開を停止しています。" = "This post is currently hidden from readers.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "We couldn’t confirm whether it was published. You can still take it down.";
 "自己最短" = "Fastest time to save";
-"すべてのお題" = "All photos";
 "書いたもの" = "Saved";
 "カレンダー" = "Calendar";
 "前の月" = "Previous month";
@@ -1020,3 +1019,19 @@
 "主役とかけて小道具と解く。その心は？" = "What unlikely thing do the star and a prop have in common?";
 "主役の気持ちを五・七・五で表すなら？" = "How would you capture the star’s feelings in a haiku?";
 "主役の「まさか…」に続く言葉は？" = "How would the star finish “I never thought…”?";
+"国旗を付ける" = "Add flag";
+"投稿を読むには？" = "How can I read posts?";
+"ベストの決め方" = "How winners are chosen";
+"書く" = "Write";
+"すべて" = "All";
+"検索" = "Search";
+"国旗" = "Flag";
+"ルール" = "Rules";
+"通知" = "Notifications";
+"遊び方" = "How to play";
+"投稿を見る" = "View posts";
+"App StoreのIDを確認します" = "We’ll check your app ID from the App Store";
+"このお題で公開中の人だけが読めます。最初は匿名です。" = "Only people with a public caption here can read yours. You start out anonymous.";
+"ルールとお問い合わせ" = "Rules & support";
+"自分" = "Me";
+"AI写真にひとこと" = "Caption an AI photo";

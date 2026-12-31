@@ -9,59 +9,93 @@ private extension Error {
 private struct PublicationInfo: View {
     @Environment(Notebook.self) private var model
     @State private var needsCheck = false
+    @State private var showStoreDetails = false
+    private let storeMessage = L("利用停止後の再投稿を防ぐため、App Storeがこのアプリ用に発行したIDを確認します。")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。"))
+            Text(L("このお題で公開中の人だけが読めます。最初は匿名です。"))
                 .font(.seedSubheadline)
                 .lineSpacing(2)
                 .foregroundStyle(Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            if needsCheck {
-                Text(L("利用停止後の再投稿を防ぐため、App Storeがこのアプリ用に発行したIDを確認します。"))
-                    .font(.seedFootnote).foregroundStyle(Color.softInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 5)
-                    .accessibilityIdentifier("store-use")
+                .accessibilityLabel(L("このお題にひとことを公開している人だけが読めます。最初は匿名です。"))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    if needsCheck { storeDetails.fixedSize() }
+                    Spacer(minLength: 0)
+                    rules.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    if needsCheck { storeDetails }
+                    rules
+                }
             }
-            Link(L("投稿のルールとお問い合わせ"), destination: PhotoClient.supportURL)
-                .font(.seedFootnote)
-                .frame(minHeight: LayoutScale.control)
-                .accessibilityIdentifier("publication-rules")
+            .font(.seedFootnote)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .task { needsCheck = await model.api.needsStoreCheck() }
+        .alert(L("App StoreのIDを確認します"), isPresented: $showStoreDetails) {
+            Button(L("閉じる"), role: .cancel) {}
+        } message: {
+            Text(verbatim: storeMessage)
+        }
+    }
+
+    private var rules: some View {
+        Link(destination: PhotoClient.supportURL) {
+            HStack(spacing: 4) {
+                Text(L("ルール"))
+                Pin(.pinExternal, size: 13)
+            }
+            .frame(minWidth: LayoutScale.control, minHeight: LayoutScale.control)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(L("投稿のルールとお問い合わせ"))
+        .accessibilityIdentifier("publication-rules")
+    }
+
+    private var storeDetails: some View {
+        Button { showStoreDetails = true } label: {
+            HStack(spacing: 6) {
+                Text(L("App StoreのIDを確認します"))
+                    .fixedSize(horizontal: false, vertical: true)
+                Pin(.pinHelp, size: 16)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(minHeight: LayoutScale.control)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.softInk)
+        .accessibilityLabel(Text(verbatim: storeMessage))
+        .accessibilityIdentifier("store-use")
     }
 }
 
 private struct FlagChoice: View {
     @Binding var showFlag: Bool
-    var explainFirst = true
-    @Environment(\.accessibilityReduceMotion) private var reduce
-
-    private var explanation: some View {
-        Text(L("国旗を付けると、接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際と異なることがあります。"))
-            .font(.seedFootnote).lineSpacing(2).foregroundStyle(Color.softInk)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.bottom, 8)
-            .accessibilityIdentifier("flag-explanation")
-    }
+    @State private var confirming = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if explainFirst { explanation }
-            Toggle(L("この投稿に国旗を付ける"), isOn: $showFlag)
-                .font(.seedBody)
-                .toggleStyle(ReadingToggleStyle())
-                .tint(.secondaryInk)
-                .frame(minHeight: LayoutScale.control)
-                .accessibilityIdentifier("show-flag")
-            if !explainFirst {
-                explanation
-                    .opacity(showFlag ? 1 : 0)
-                    .accessibilityHidden(!showFlag)
-                    .animation(reduce ? nil : .easeOut(duration: 0.18), value: showFlag)
+        Toggle(L("国旗"), isOn: Binding(
+            get: { showFlag },
+            set: { enabled in
+                if enabled { confirming = true } else { showFlag = false }
             }
+        ))
+        .font(.seedBody)
+        .toggleStyle(ReadingToggleStyle())
+        .tint(.secondaryInk)
+        .frame(minHeight: LayoutScale.control)
+        .accessibilityLabel(L("この投稿に国旗を付ける"))
+        .accessibilityIdentifier("show-flag")
+        .alert(L("この投稿に国旗を付ける"), isPresented: $confirming) {
+            Button(L("国旗を付ける")) { showFlag = true }
+                .accessibilityIdentifier("confirm-flag")
+            Button(L("キャンセル"), role: .cancel) {}
+        } message: {
+            Text(L("国旗を付けると、接続元から推定した国・地域を投稿に保存し、読める人に表示します。VPNなどで実際と異なることがあります。"))
         }
     }
 }
@@ -117,7 +151,7 @@ struct Composer: View {
     private var overLimit: Bool { text.clean.count > CaptionLimit.characters }
     private var countInTitle: Bool { type.isAccessibilitySize && focused && showsCount && !overLimit }
 
-    private var disclosureHeight: CGFloat { 16 * lineHeight }
+    private var disclosureHeight: CGFloat { 12 * lineHeight }
 
     private func needsInlineActions(in height: CGFloat) -> Bool {
         if saved { return true }
@@ -272,7 +306,7 @@ struct Composer: View {
             if publish && rejection == nil && !saved {
                 PublicationInfo()
                     .padding(.top, type.isAccessibilitySize || compact ? 0 : 4)
-                FlagChoice(showFlag: $showFlag, explainFirst: compact || focused || inlineActions || type.isAccessibilitySize)
+                FlagChoice(showFlag: $showFlag)
                     .disabled(submitting)
             }
             if inlineActions {
@@ -476,7 +510,7 @@ struct VisibilitySheet: View {
                 let canPublish = record.publication == nil && record.deliveries.isEmpty && rejection == nil
                 let pinAction = canPublish && !type.isAccessibilitySize && height != .compact
                 VStack(spacing: 16) {
-                    TopicImage(topic: record.topic).frame(maxHeight: canPublish ? 192 : LayoutScale.photoHeight)
+                    TopicImage(topic: record.topic).frame(maxHeight: canPublish ? 144 : LayoutScale.photoHeight)
                     AnswerText(value: record.text)
                         .padding(.vertical, 4)
                     if record.publication == nil && record.deliveries.isEmpty {

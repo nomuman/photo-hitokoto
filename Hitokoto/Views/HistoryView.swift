@@ -136,7 +136,7 @@ struct HistoryView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Picker(L("お題"), selection: Binding(get: { mode }, set: { mode = $0 })) {
-                        Text(L("すべてのお題")).tag(Mode.all)
+                        Text(L("すべて")).tag(Mode.all)
                         Text(L("書いたもの")).tag(Mode.saved)
                         Text(L("カレンダー")).tag(Mode.calendar)
                     }
@@ -263,7 +263,7 @@ struct HistoryView: View {
                     .accessibilityHidden(true)
                 NotebookTextField(label: L("ひとこと・日付で探す"), identifier: "search", text: $search,
                                   focus: $searching, returnKey: .search,
-                                  hint: type.isAccessibilitySize ? L("ひとこと・日付") : nil,
+                                  hint: searching ? L("ひとこと・日付") : L("検索"),
                                   reservesHintSpace: true)
                     .lineLimit(1...4)
                     .frame(minHeight: LayoutScale.control)
@@ -429,10 +429,16 @@ private struct HistoryRow: View {
     @ViewBuilder private var status: some View {
         if let record {
             HStack(spacing: 6) {
-                Label(model.timeline.visibilityLabel(for: record),
-                      image: record.publication == nil && record.deliveries.isEmpty ? .pinLock : .pinPeople)
-                    .font(.seedFootnote)
-                    .foregroundStyle(model.timeline.showsPublished(record) ? Color.secondaryInk : Color.softInk)
+                let label = model.timeline.visibilityLabel(for: record)
+                let isPrivate = record.publication == nil && record.deliveries.isEmpty
+                if isPrivate || model.timeline.showsPublished(record) {
+                    Label(label, image: isPrivate ? .pinLock : .pinPeople)
+                        .labelStyle(.iconOnly)
+                        .font(.seedFootnote)
+                        .foregroundStyle(isPrivate ? Color.softInk : Color.secondaryInk)
+                } else {
+                    Label(label, image: .pinAlert).font(.seedFootnote)
+                }
                 if hasUnread {
                     LaughFace(active: true)
                         .accessibilityElement(children: .ignore)

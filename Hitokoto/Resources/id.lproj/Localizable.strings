@@ -70,7 +70,6 @@
 "この投稿は公開を停止しています。" = "Unggahan ini untuk sementara disembunyikan.";
 "公開できたか分かりません。今のままでも公開を取り消せます。" = "Belum diketahui apakah tulisan ini sudah dipublikasikan. Kamu tetap bisa menariknya.";
 "自己最短" = "Waktu tersingkat hingga disimpan";
-"すべてのお題" = "Semua foto";
 "書いたもの" = "Tersimpan";
 "カレンダー" = "Kalender";
 "前の月" = "Bulan sebelumnya";
@@ -1020,3 +1019,19 @@
 "主役とかけて小道具と解く。その心は？" = "Apa kesamaan tak terduga tokoh utama dan benda ini?";
 "主役の気持ちを五・七・五で表すなら？" = "Bagaimana perasaannya jika ditulis dalam puisi tiga baris?";
 "主役の「まさか…」に続く言葉は？" = "Apa lanjutan kalimatnya, “Tak kusangka…”?";
+"国旗を付ける" = "Tambahkan bendera";
+"投稿を読むには？" = "Bagaimana cara membaca postingan?";
+"ベストの決め方" = "Cara memilih yang terbaik";
+"書く" = "Tulis";
+"すべて" = "Semua";
+"検索" = "Cari";
+"国旗" = "Bendera";
+"ルール" = "Aturan";
+"通知" = "Notifikasi";
+"遊び方" = "Cara bermain";
+"投稿を見る" = "Lihat unggahan";
+"App StoreのIDを確認します" = "ID dari App Store untuk aplikasi ini akan diperiksa";
+"このお題で公開中の人だけが読めます。最初は匿名です。" = "Hanya yang masih memublikasikan jawaban di sini yang bisa membaca. Awalnya kamu anonim.";
+"ルールとお問い合わせ" = "Aturan & kontak";
+"自分" = "Saya";
+"AI写真にひとこと" = "Beri teks pada foto AI";
