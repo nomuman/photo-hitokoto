@@ -227,9 +227,12 @@ for i in range(8):
     line([(r*cos(a), r*sin(a)) for r in [3.52, 4.15]], .47, blue)
 dot(0, 0, 2.84, sky, depth=1.66)
 save("Morning", 9)
-dot(0, .1, 3.3, sky, depth=1.24)
-slab(0, -1.25, 9.15, 1.27, ink, 1.35, .59)
-slab(0, -3.25, 5.93, 1.16, blue, 1.35, .55)
+shape("Sunset", (0, -.78, 0), arc((0, 0), 3.16, 0, 180, 48), 1.54, .25, sky, root)
+for angle in range(45, 136, 45):
+    a = radians(angle)
+    line([(r*cos(a), -.78 + r*sin(a)) for r in (4.1, 4.72)], .42, blue)
+slab(0, -1.25, 9.06, 1.18, ink, 1.01, .58)
+slab(0, -3.13, 5.75, 1.08, blue, radius=.53)
 save("Evening")
 
 
@@ -287,30 +290,41 @@ line([(-2.11, .13), (-2.11, 1.38)] + arc((0, 1.38), 2.11, 180, 0) + [(2.11, .13)
 slab(0, -1.4, 7.5, 5.39, slate, .8, 1.2, depth=1.6)
 line([(0, -.7), (0, -2.12)], .57, paper, 1.58)
 save("Lock")
-for count in (2, 3):
-    for x in ([-2.15, 2.15] if count == 2 else [-2.26, 2.26, 0]):
-        z = 2 if x == 0 else 0
-        person = blue if x <= 0 else sky
-        slab(x, -2.14, 4.63, 3.17, person, z, 1.52, depth=1.47)
-        dot(x, 1.65, 1.78, person, z, 1.18)
-    save("People" if count == 2 else "Group")
+for x, person in [(-2.35, blue), (2.35, sky)]:
+    slab(x, -2.11, 4.06, 3.04, person, radius=1.48, depth=1.4)
+    dot(x, 1.64, 1.65, person, depth=1.18)
+save("People")
+for x in (-3.13, 3.13):
+    slab(x, -1.43, 3.13, 2.56, sky, radius=1.22, depth=1.25)
+    dot(x, 1.2, 1.25, sky)
+slab(0, -2.1, 4.52, 3.3, blue, 2, 1.61, depth=1.54)
+dot(0, 1.99, 1.57, blue, 2)
+save("Group")
 for x in (-1.75, 1.75):
     slab(x, -2.68, 1.97, 3.39, gold, -.55, .36, 19 if x > 0 else -19)
 dot(0, 1.06, 3.58, sun, .4, 1.36)
-ring(0, 1.06, 2.46, .34, gold, 1.45)
-dot(0, 1.06, 1.31, sun, 1.72, .48)
+star = []
+for i in range(10):
+    a = radians(90 + i * 36)
+    r = 2.36 if i % 2 == 0 else 1.26
+    star.append((r*cos(a), 1.06 + r*sin(a)))
+shape("Star", (0, 0, 1.8), star, .58, .12, face, root)
 save("Medal", -8)
-for name in ("Clock", "Stopwatch"):
-    if name == "Stopwatch":
-        slab(0, 3.94, 2.28, 1.25, ink, radius=.51)
-    y = -.46 if name == "Stopwatch" else 0
-    dot(0, y, 4.02, slate, depth=.82)
-    dot(0, y, 3.15, paper, .41, .61)
-    line([(0, y+1.99), (0, y), (1.65, y-.86)], .5, ink, 1.01)
-    save(name)
-slab(0, -1, 6.32, 6.46, warning, radius=1)
-slab(0, 2.85, 8.25, 1.35, warning, radius=.6)
-slab(0, 3.72, 3.21, 1.49, warning)
+dot(0, 0, 4.02, slate, depth=.82)
+dot(0, 0, 3.15, paper, .41, .61)
+line([(0, 1.99), (0, 0), (1.65, -.86)], .5, ink, 1.01)
+save("Clock")
+slab(0, 3.92, 2.62, 1.15, ink, radius=.55)
+slab(0, 3.15, 1.16, 1.38, ink, radius=.46)
+slab(3.02, 2.21, 1.7, 1.06, ink, radius=.48, angle=-45)
+dot(0, -.7, 3.83, slate, .52, .84)
+dot(0, -.7, 2.9, paper, .98, .58)
+line([(0, -.7), (1.23, .88)], .45, ink, 1.61)
+dot(0, -.7, .73, ink, 1.61)
+save("Stopwatch")
+slab(0, -1.36, 6.26, 5.84, warning, radius=1)
+slab(0, 2.81, 8.25, 1.26, warning, radius=.62)
+slab(0, 3.68, 3.21, 1.49, warning, -.13)
 for x in [-1.13, 1.13]:
     line([(x, .63), (x, -2.53)], .41, paper, .37)
 save("Trash", -4)
@@ -337,53 +351,63 @@ slab(1.1, .75, 5.6, 6.6, blue, .87, 1)
 for y in [1.51, .01]:
     slab(1.08, y, 3.54, .84, paper, 1.35, .4, depth=.4)
 save("Copy", 4)
-for x in [-2.04, 2.04]:
-    slab(x, -.52, 4.5, 6.98, blue, radius=.8, angle=7 if x < 0 else -7)
-    slab(x, -.24, 3.64, 5.77, paper, .65, .62, angle=7 if x < 0 else -7)
-    slab(x, .79, 2.5, .76, slate, 1.04, .36, depth=.4)
+for side in (-1, 1):
+    x = side * 2.17
+    slab(x, -.1, 4.57, 7, blue, radius=.81)
+    slab(x, .1, 3.49, 5.55, paper, .59, .47)
+    for y, width in [(1.18, 2.21), (-.38, 1.55)]:
+        slab(x - side * (2.21 - width) / 2, y, width, .7, slate, 1, .34, depth=.41)
 save("Book")
-slab(-1.4, .73, 5.85, 6.58, blue, radius=1.14)
-line([(-3.28, -.76), (-1.47, 2.61), (.12, -.76)], .46, paper, .38)
-line([(-2.57, .08), (-.55, .08)], .39, paper, .38)
-slab(1.64, -1.23, 5.45, 5.87, slate, 1, .97)
-line([(0, .14), (3.21, .14)], .41, paper, 1.43)
-line([(1.63, .71), (1.63, .03)], .41, paper, 1.43)
-for d in [1, -1]:
-    line([(1.63+d, -.41), (1.63-d*1.31, -2.81)], .38, paper, 1.43)
+slab(-1.57, 1.15, 5.68, 6.22, blue, radius=1)
+line([(-3.64, .06), (-2.39, 3.21), (-1.14, .06)], .41, paper, .38)
+line([(-3.24, .98), (-1.54, .98)], .36, paper, .38)
+slab(1.81, -1.43, 5.35, 5.67, slate, 1, .97)
+line([(.22, -.51), (3.4, -.51)], .39, paper, 1.43)
+line([(1.81, .22), (1.81, -.51)], .37, paper, 1.43)
+for d in [-1, 1]:
+    line([(1.81 + d, -.65), (1.81 - d * 1.26, -3.24)], .37, paper, 1.43)
 save("Translate")
-for name, mark in [("PhoneLock", "Lock"), ("PhotoError", "Alert")]:
-    slab(0, 0, 5.91 if mark == "Lock" else 8.64, 9 if mark == "Lock" else 6.8, slate, radius=1.15)
-    if mark == "Lock":
-        ring(0, .78, 1.26, .44, paper, .52)
-        slab(0, -.98, 4, 2.87, paper, .99, .68)
-    else:
-        line([(0, 1.91), (0, -.29)], .52, paper, .42)
-        dot(0, -1.82, .56, paper, .48)
-    save(name, points=38)
+slab(0, 0, 6.06, 9, slate, radius=1.24)
+ring(0, 1.28, 1.17, .39, paper, .52)
+slab(0, -.43, 3.84, 2.75, paper, .99, .66)
+line([(0, -.12), (0, -.82)], .3, slate, 1.36)
+line([(-.93, -3.52), (.93, -3.52)], .25, paper, .43)
+save("PhoneLock", points=38)
+slab(-.57, .48, 8.14, 6.91, slate, radius=1.15)
+slab(-.57, .74, 6.91, 5.07, paper, .48, .67)
+dot(.82, 1.95, .74, slate, .92, .44)
+line([(-3.44, -.89), (-1.72, .93), (.09, -.96)], .54, slate, .99)
+dot(2.04, -1.84, 2.58, warning, 1.66, .75)
+line([(2.04, -.44), (2.04, -1.92)], .38, paper, 2.42)
+dot(2.04, -3.19, .42, paper, 2.42)
+save("PhotoError", points=38)
 for r in [2.66, 4.96, 7.26]:
     line(arc((0, -3.56), r, 56, 124), .64)
 dot(0, -3.56, .83, warning)
 save("Offline", points=38)
 for name, zoom in [("Search", None), ("ZoomIn", 1), ("ZoomOut", 0)]:
-    ring(-.84, .84, 2.96, .61)
-    line([(1.32, -1.32), (3.77, -3.77)], .78)
+    ring(-.84, .84, 3.03, .53)
+    line([(1.34, -1.34), (3.76, -3.76)], .68)
     if zoom is not None:
-        line([(-2.19, .84), (.51, .84)], .39)
+        line([(-2.04, .84), (.36, .84)], .37)
         if zoom:
-            line([(-.84, -.51), (-.84, 2.19)], .39)
+            line([(-.84, -.36), (-.84, 2.04)], .37)
     save(name, points=24, template=True)
 for d in [-1, 1]:
-    line([(-2.56, 2.56*d), (2.56, -2.56*d)], .86)
+    line([(-2.67, 2.67*d), (2.67, -2.67*d)], .71)
 save("Close", template=True)
 for name, angle in [("Forward", 0), ("Back", 180), ("Up", 90), ("Down", -90)]:
     line([(-1.65, 3.28), (1.65, 0), (-1.65, -3.28)], .94)
     save(name, angle, 16, True)
-line([(-2.65, -2.65), (2.65, 2.65)], .68)
-line([(-1.87, 2.65), (2.65, 2.65), (2.65, -1.87)], .68)
+line([(-2.87, -2.87), (2.8, 2.8)], .6)
+line([(-1.83, 2.8), (2.8, 2.8)], .6)
+line([(2.8, 2.8), (2.8, -1.83)], .6)
 save("External", points=18, template=True)
-line([(-3.52, .13), (-3.52, -3.55), (3.52, -3.55), (3.52, .13)], .63)
-line([(0, -.97), (0, 4)], .61)
-line([(-2.2, 1.82), (0, 4), (2.2, 1.82)], .63)
+tray = [(-3.47, .29)] + arc((-2.42, -2.66), 1.05, 180, 270)
+tray += arc((2.42, -2.66), 1.05, 270, 360) + [(3.47, .29)]
+line(tray, .54)
+line([(0, -1.26), (0, 3.95)], .56)
+line([(-2.05, 1.91), (0, 3.95), (2.05, 1.91)], .56)
 save("Share", points=24, template=True)
 for x in [-3.36, 0, 3.36]:
     dot(x, 0, 1.05, slate)

@@ -126,14 +126,15 @@ final class WorldTests: XCTestCase {
             "PhotoIdle": [.ink], "TalkIdle": [.ink], "AlbumIdle": [.ink],
             "Chosen": [.secondaryInk], "Smile": [.faceInk], "Clear": [.softInk],
             "Laugh": [.faceInk, .tertiaryFill], "LaughMotion": [.faceInk, .tertiaryFill, .tertiaryInk],
-            "Medal": [.tertiaryFill, .tertiaryInk],
+            "Medal": [.tertiaryFill, .tertiaryInk, .faceInk],
             "Hint": [.tertiaryFill, .tertiaryInk, .faceInk, .ink, .softInk],
             "Sound": [.secondaryInk, .ink], "Muted": [.softInk, .ink, .warningInk],
             "Trash": [.warningInk], "Alert": [.warningInk], "Offline": [.softInk, .warningInk],
             "Book": [.paper, .secondaryInk], "Copy": [.secondaryInk, .softInk], "Check": [.secondaryInk],
             "Clock": [.softInk], "Stopwatch": [.softInk], "Help": [.secondaryInk],
             "People": [.secondaryInk, .secondaryRule], "Group": [.secondaryInk, .secondaryRule],
-            "PhoneLock": [.softInk], "PhotoError": [.softInk], "Translate": [.secondaryInk, .softInk]
+            "PhoneLock": [.softInk, .paper], "PhotoError": [.softInk, .paper, .warningInk],
+            "Translate": [.secondaryInk, .softInk]
         ]
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)
