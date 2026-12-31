@@ -392,8 +392,10 @@ for y in [-2.7, 0, 2.7]:
     dot(-3.46, y, .78, slate)
     line([(-1.23, y), (3.7, y)], .61)
 save("List", points=20, template=True)
-line(arc((0, 0), 3.38, 0, -319, 48), .65)
-line([(-.17, 2.17), (2.79, 2.17), (2.79, 4.2)], .61)
+retry = arc((0, -.18), 3.5, -14, -334, 72)
+x, y = retry[-1]
+line(retry, .56)
+line([(x - 2.92, y), (x, y), (x, y + 2.92)], .56)
 save("Retry", template=True)
 
 for muted in (False, True):
