@@ -1409,7 +1409,7 @@ final class PlayTests: XCTestCase {
         let dialog = app.alerts.firstMatch
         XCTAssertTrue(dialog.staticTexts["自分の投稿と反応を削除"].waitForExistence(timeout: waitTime))
         XCTAssertFalse(dialog.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "投票")).firstMatch.exists)
-        tap(dialog.buttons["accept-erasure"])
+        tap(dialog.buttons["accept-erasure"].firstMatch)
         verifyVisibility("自分だけ")
         XCTAssertEqual(app.staticTexts["answer"].label, "Does anyone have a biscuit?")
         tap(app.tabBars.buttons["みんなの投稿"])
