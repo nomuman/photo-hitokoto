@@ -351,24 +351,37 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Tomorrow"].waitForExistence(timeout: waitTime))
     }
 
+    private func visibleHint(file: StaticString = #filePath, line: UInt = #line) -> String {
+        let prompt = field("hint-question")
+        XCTAssertTrue(prompt.waitForExistence(timeout: waitTime), file: file, line: line)
+        let next = app.buttons["hint-next"]
+        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: waitTime), file: file, line: line)
+        let label = prompt.label
+        XCTAssertFalse(label.contains("AI") || label.contains("look.") || label.contains("ask.") || label.contains("photo."),
+                       label, file: file, line: line)
+        XCTAssertTrue(label.contains(where: "?？؟".contains), label, file: file, line: line)
+        return label
+    }
+
     func testDraftSurvivesRelaunchAndDefaultsToPrivate() {
         open()
         enterCaption("Tomorrow")
         picture("Hint-Before")
         button("hint-open")
-        let prompt = field("hint-question")
-        XCTAssertTrue(prompt.waitForExistence(timeout: waitTime))
-        let next = app.buttons["hint-next"]
-        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: waitTime))
-        let first = field("hint-question").label
-        XCTAssertFalse(first.isEmpty)
-        picture("Hint-After")
-        button("hint-next")
-        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: waitTime))
-        XCTAssertNotEqual(first, field("hint-question").label)
-        XCTAssertEqual(field("caption").value as? String, "Tomorrow")
+        var seen = Set<String>()
+        for (index, name) in ["Hint-After", "Hint-Second", "Hint-Third"].enumerated() {
+            if index > 0 { button("hint-next") }
+            XCTAssertTrue(seen.insert(visibleHint()).inserted)
+            XCTAssertEqual(field("caption").value as? String, "Tomorrow")
+            picture(name)
+        }
         button("hint-close")
-        XCTAssertTrue(prompt.waitForNonExistence(timeout: waitTime))
+        XCTAssertTrue(field("hint-question").waitForNonExistence(timeout: waitTime))
+        button("hint-open")
+        XCTAssertTrue(seen.insert(visibleHint()).inserted)
+        picture("Hint-Reopen")
+        button("hint-close")
+        XCTAssertTrue(field("hint-question").waitForNonExistence(timeout: waitTime))
         let caption = field("caption")
         XCTAssertEqual(caption.value as? String, "Tomorrow")
         tap(caption)
@@ -860,17 +873,24 @@ final class PlayTests: XCTestCase {
             open(language, locale: locale, size: size)
             button("write")
             button("hint-open")
-            let prompt = field("hint-question")
-            XCTAssertTrue(prompt.waitForExistence(timeout: waitTime), language)
             let next = app.buttons["hint-next"]
-            XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: waitTime), language)
-            XCTAssertFalse(field("hint-question").label.isEmpty, language)
+            let first = visibleHint()
+            XCTAssertFalse(first.isEmpty, language)
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: waitTime), language)
             show(next)
             let footerTop = min(app.buttons["audience"].frame.minY, app.buttons["send"].frame.minY)
             XCTAssertLessThanOrEqual(next.frame.maxY, footerTop, language)
             XCTAssertGreaterThanOrEqual(app.buttons["hint-close"].frame.minY, app.navigationBars.firstMatch.frame.maxY, language)
             picture("Hint-" + language)
+            if size != nil {
+                let question = field("hint-question")
+                if question.frame.maxY > footerTop { app.swipeUp() }
+                XCTAssertLessThanOrEqual(question.frame.maxY, footerTop + 1, language)
+                XCTAssertGreaterThan(question.frame.maxY, app.navigationBars.firstMatch.frame.maxY, language)
+                picture("Hint-Read-" + language)
+            }
+            button("hint-next")
+            XCTAssertNotEqual(visibleHint(), first, language)
             button("hint-close")
             selectAudience(audience)
             let notice = app.buttons["store-use"].firstMatch

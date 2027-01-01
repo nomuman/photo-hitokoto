@@ -9,6 +9,7 @@ const root = new URL('../', import.meta.url)
 const read = file => readFileSync(new URL(file, root), 'utf8')
 const app = 'Hitokoto/'
 const resources = app + 'Resources/'
+const technologyLabel = /(?:^|[^a-zA-Z])(?:AI|IA|KI)(?:$|[^a-zA-Z])|人工智能|人工智慧|인공지능|الذكاء الاصطناعي/u
 const languages = readdirSync(new URL(resources, root))
   .filter(name => name.endsWith('.lproj')).map(name => name.slice(0, -6)).sort()
 
@@ -24,17 +25,30 @@ function strings(lang, table) {
     const value = JSON.parse(match[2])
     assert(!result.has(key), location + ' duplicate key ' + key)
     assert(key.trim() && value.trim() && !value.includes('\uFFFD'), location + ' empty or invalid text')
+    assert(!technologyLabel.test(value), location + ' obsolete label')
+    if (table !== 'InfoPlist' && lang !== 'ja') assert(!/[\u3041-\u3096\u30a1-\u30fa]/u.test(value), location + ' untranslated kana')
     if (table === 'Localizable') {
       const formats = s => s.match(/%(?:ld|@|%|.)?/gu) ?? []
       assert.deepEqual(formats(value), formats(key), location + ' format ' + key)
-      if (lang !== 'ja') assert(!/[\u3041-\u3096\u30a1-\u30fa]/u.test(value), location + ' untranslated kana')
     }
     result.set(key, value)
   }
   return result
 }
 
-const photos = JSON.parse(read('Backend/public/topics/v1/year-1.json')).map(photo => photo.alt)
+const pictures = JSON.parse(read('Backend/public/topics/v1/year-1.json'))
+const photos = pictures.map(photo => photo.alt)
+const scenes = JSON.parse(read(resources + 'HintScenes.json'))
+const hintKeys = new Set()
+assert.equal(Object.keys(scenes).length, pictures.length, 'hint scene count')
+for (const { code, sha256 } of pictures) {
+  assert.equal(scenes[code], sha256, 'check the visual details for photo ' + code)
+  for (const number of [1, 2, 3]) {
+    hintKeys.add('look.' + code + '.' + number)
+    hintKeys.add('photo.' + code + '.' + number)
+  }
+}
+
 const keys = new Set(photos)
 assert.equal(keys.size, photos.length, 'duplicate photo descriptions')
 for (const file of readdirSync(new URL(app, root), { recursive: true })) {
@@ -46,6 +60,8 @@ for (const file of readdirSync(new URL(app, root), { recursive: true })) {
 }
 
 const project = read('Hitokoto.xcodeproj/project.pbxproj')
+assert(project.includes('HintScenes.json in Resources'), 'unregistered hint scenes')
+assert(project.includes('PhotoHints.strings in Resources'), 'unregistered hint text')
 const privacy = read('Backend/public/privacy.html')
 const support = read('Backend/public/support.html')
 assert(!/TestFlight|<script\b/i.test(privacy + support))
@@ -61,6 +77,29 @@ for (const lang of languages) {
   }
   assert.notEqual(notifications.report, notifications.welcome, lang + ' test and report must differ')
   const labels = strings(lang, 'Localizable')
+  const hints = strings(lang, 'PhotoHints')
+  assert.deepEqual(new Set(hints.keys()), hintKeys, lang + ' missing or unused hint text')
+  const observations = new Set()
+  const questions = new Set()
+  for (const [key, value] of hints) {
+    const at = lang + ' hint ' + key
+    assert.equal(value, value.trim(), at + ' whitespace')
+    assert(!/[\p{Cc}\uFFFD]/u.test(value), at + ' control character')
+    assert(!/[%{}<>]|https?:|(?:look|photo)\.\d+\./u.test(value), at + ' expected plain text')
+    const isObservation = key.startsWith('look.')
+    const compact = ['ja', 'ko', 'zh-Hans', 'zh-Hant'].includes(lang)
+    const limit = isObservation ? (compact ? 28 : 87) : (compact ? 42 : 110)
+    assert(Array.from(value).length <= limit, at + ' too long')
+    const seen = isObservation ? observations : questions
+    const normalized = value.normalize().replace(/\s+/gu, ' ').toLowerCase()
+    assert(!seen.has(normalized), at + ' repeated ' + (isObservation ? 'observation' : 'question'))
+    seen.add(normalized)
+    if (isObservation) {
+      assert(!/[?？؟]/u.test(value), at + ' expected observation')
+    } else {
+      assert(/^[^?？؟]+[?？؟]$/u.test(value), at + ' expected one question')
+    }
+  }
   const review = reviewCopy(lang)
   assert.equal(Object.keys(review).length, 47)
   for (const [key, value] of Object.entries(review)) {
@@ -78,7 +117,7 @@ for (const lang of languages) {
   const name = labels.get('写真でひとこと')
   assert.equal(info.get('CFBundleDisplayName'), name, lang + ' display name')
   assert.equal(new Set(photos.map(key => labels.get(key))).size, photos.length, lang + ' duplicate photo description')
-  for (const table of ['Localizable', 'InfoPlist']) {
+  for (const table of ['Localizable', 'InfoPlist', 'PhotoHints']) {
     assert(project.includes(lang + '.lproj/' + table + '.strings'), lang + ' unregistered ' + table)
   }
   const direction = lang === 'ar' ? 'rtl' : 'ltr'
@@ -115,4 +154,4 @@ for (const lang of languages) {
     assert(article.includes(term), lang + ' privacy missing ' + term)
   }
 }
-console.log(languages.length, 'languages,', keys.size - photos.length, 'app strings and', photos.length, 'photo descriptions per language')
+console.log(languages.length, 'languages,', keys.size - photos.length, 'app strings and', photos.length, 'photo descriptions and', hintKeys.size, 'hint strings per language')

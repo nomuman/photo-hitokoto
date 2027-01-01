@@ -46,7 +46,7 @@ def changed_paths(base):
 
 
 SWIFT = {
-    "hints": {"Compose", "PhotoHint", "HintButton", "TopicPhotos"},
+    "hints": {"Compose", "PhotoHint", "OnDeviceHint", "HintReview", "HintButton", "TopicPhotos"},
     "ios": {"OnboardingView", "HitokotoApp", "Topic", "Compose", "TodayView", "Journal", "Notebook", "Participation"},
     "history": {"HistoryView", "HistoryCalendar", "HistoryMonth", "Journal", "Notebook"},
     "showcase": {"HistoryView", "Participation"},
@@ -91,6 +91,8 @@ def select(paths):
         elif path.startswith("Hitokoto/"):
             if path.startswith("Hitokoto/Resources/Assets.xcassets/Guide"):
                 selected.add("ios")
+            if name in {"PhotoHints", "HintScenes"}:
+                selected.add("hints")
             if ".lproj/" in path:
                 selected.add("languages")
             if path.endswith(".swift"):

@@ -3,35 +3,29 @@ import SwiftUI
 struct HintButton: View {
     let topic: Topic
     let onOpen: () -> Void
-    @State private var remaining: [HintAngle] = []
-    @State private var angle: HintAngle?
-    @State private var hint: PhotoHint?
+    @State private var deck = HintDeck()
     @Environment(\.dynamicTypeSize) private var type
 
     private func advance() {
-        if remaining.isEmpty { remaining = HintAngle.deck().reversed() }
-        hint = nil
-        angle = remaining.popLast()
+        deck.advance(cards: HintScene.cards(for: topic.firstYearPicture))
+        if let hint = deck.visible {
+            AccessibilityNotification.Announcement(hint.focus + " " + hint.question).post()
+        }
     }
 
     var body: some View {
         Group {
-            if let angle {
+            if let hint = deck.visible {
                 HStack(alignment: type.isAccessibilitySize ? .top : .center, spacing: 0) {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 5) {
                             Pin(.pinHint, size: 17)
-                            Text(verbatim: angle.title)
-                            if hint?.generated == true { Text(L("AI")) }
+                            Text(verbatim: hint.focus)
                         }
                         .font(.seedFootnoteBold)
                         .foregroundStyle(Color.tertiaryInk)
-                        if let hint {
-                            Text(verbatim: hint.question)
-                                .font(.seedHeadline)
-                        } else {
-                            ProgressView().accessibilityLabel(L("ヒントを考えています"))
-                        }
+                        Text(verbatim: hint.question)
+                            .font(.seedHeadline)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -39,7 +33,7 @@ struct HintButton: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("hint-question")
                     VStack(spacing: 0) {
-                        Button { self.angle = nil; hint = nil } label: {
+                        Button { deck.close() } label: {
                             Pin(.pinClose, size: 14).frame(width: 44, height: 44).contentShape(Rectangle())
                         }
                         .accessibilityLabel(L("ヒントを閉じる"))
@@ -47,27 +41,22 @@ struct HintButton: View {
                         Button(action: advance) {
                             Pin(.pinRetry, size: 21).frame(width: 44, height: 44).contentShape(Rectangle())
                         }
-                        .disabled(hint == nil)
                         .accessibilityLabel(L("次のヒント"))
                         .accessibilityIdentifier("hint-next")
                     }
                 }
                 .background(Color.tertiaryFill.opacity(0.19), in: RoundedRectangle(cornerRadius: 14))
-                .task(id: hint == nil ? angle : nil) {
-                    guard hint == nil else { return }
-                    let photo = await TopicPhotos.shared.hintDescription(for: topic)
-                    let result = await PhotoHint.make(photo: photo, angle: angle,
-                                                      language: Bundle.main.preferredLocalizations.first ?? "en")
-                    guard !Task.isCancelled, self.angle == angle, hint == nil else { return }
-                    hint = result
-                    AccessibilityNotification.Announcement(angle.title + " " + result.question).post()
-                }
-                .task(id: hint == nil ? angle : nil) {
-                    guard hint == nil else { return }
-                    do { try await Task.sleep(for: .seconds(8)) } catch { return }
-                    guard !Task.isCancelled, self.angle == angle, hint == nil else { return }
-                    hint = PhotoHint(question: angle.fallback, generated: false)
-                    AccessibilityNotification.Announcement(angle.title + " " + angle.fallback).post()
+                .task(id: deck.next) {
+                    guard let plan = deck.next else { return }
+                    let photos = TopicPhotos.shared
+                    let photo = await photos.hintDescription(for: topic)
+                    let result = await PhotoHint.make(
+                        photo: photo, image: photos.prepared(topic)?.image.cgImage, plan: plan,
+                        language: Bundle.main.preferredLocalizations.first ?? "en",
+                        previous: deck.previous
+                    )
+                    guard !Task.isCancelled else { return }
+                    deck.prepare(result, for: plan)
                 }
             } else {
                 Button {

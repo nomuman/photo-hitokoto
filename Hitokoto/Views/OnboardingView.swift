@@ -180,8 +180,8 @@ struct OnboardingView: View {
                         case 1:
                             schedule(height: available, width: column)
                             Spacer(minLength: 18)
-                            title(L("AI写真にひとこと"))
-                                .accessibilityLabel(L("AIで作った写真に、ひとこと添えてください。"))
+                            title(L("架空の場面にひとこと"))
+                                .accessibilityLabel(L("写真はすべて架空の場面です。自由にひとこと添えてください。"))
                         case 2, 3:
                             dogPhoto(width: column, height: available)
                             Spacer(minLength: 20)

@@ -14,7 +14,9 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(verify.select(paths), set())
 
     def test_hint_changes_check_drafts_and_languages(self):
-        for name in ("Services/PhotoHint", "Views/HintButton", "Services/TopicPhotos", "Views/Compose"):
+        self.assertEqual(verify.select(["Hitokoto/Resources/HintScenes.json"]), {"hints"})
+        self.assertEqual(verify.select(["Hitokoto/Resources/ja.lproj/PhotoHints.strings"]), {"hints", "languages"})
+        for name in ("Services/PhotoHint", "Services/OnDeviceHint", "Services/HintReview", "Views/HintButton", "Services/TopicPhotos", "Views/Compose"):
             self.assertIn("hints", verify.select([f"Hitokoto/{name}.swift"]))
 
     def test_onboarding(self):
