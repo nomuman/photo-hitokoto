@@ -6,15 +6,10 @@ struct HintButton: View {
     @State private var deck = HintDeck()
     @Environment(\.dynamicTypeSize) private var type
 
-    private func advance() {
-        deck.advance(cards: HintScene.cards(for: topic.firstYearPicture))
-        if let hint = deck.visible {
-            AccessibilityNotification.Announcement(hint.focus + " " + hint.question).post()
-        }
-    }
+    private var language: String { Bundle.main.preferredLocalizations.first ?? "en" }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             if let hint = deck.visible {
                 HStack(alignment: type.isAccessibilitySize ? .top : .center, spacing: 0) {
                     VStack(alignment: .leading, spacing: 5) {
@@ -38,30 +33,30 @@ struct HintButton: View {
                         }
                         .accessibilityLabel(L("ヒントを閉じる"))
                         .accessibilityIdentifier("hint-close")
-                        Button(action: advance) {
-                            Pin(.pinRetry, size: 21).frame(width: 44, height: 44).contentShape(Rectangle())
+                        Button { deck.advance() } label: {
+                            ZStack {
+                                if deck.waiting { ProgressView() } else { Pin(.pinRetry, size: 21) }
+                            }.frame(width: 44, height: 44).contentShape(Rectangle())
                         }
+                        .disabled(deck.waiting)
                         .accessibilityLabel(L("次のヒント"))
                         .accessibilityIdentifier("hint-next")
                     }
                 }
                 .background(Color.tertiaryFill.opacity(0.19), in: RoundedRectangle(cornerRadius: 14))
-                .task(id: deck.next) {
-                    guard let plan = deck.next else { return }
-                    let photos = TopicPhotos.shared
-                    let photo = await photos.hintDescription(for: topic)
-                    let result = await PhotoHint.make(
-                        photo: photo, image: photos.prepared(topic)?.image.cgImage, plan: plan,
-                        language: Bundle.main.preferredLocalizations.first ?? "en",
-                        previous: deck.previous
-                    )
-                    guard !Task.isCancelled else { return }
-                    deck.prepare(result, for: plan)
+            } else if deck.waiting {
+                Button { deck.close() } label: {
+                    HStack {
+                        ProgressView()
+                        Pin(.pinClose, size: 14).frame(width: 44, height: 44)
+                    }
                 }
+                .accessibilityLabel(L("ヒントを閉じる"))
+                .accessibilityIdentifier("hint-close")
             } else {
                 Button {
                     onOpen()
-                    advance()
+                    deck.advance()
                 } label: {
                     Pin(.pinHint, size: 23)
                         .frame(width: LayoutScale.control, height: LayoutScale.control)
@@ -73,6 +68,29 @@ struct HintButton: View {
             }
         }
         .foregroundStyle(Color.ink)
+        .onAppear {
+            let file = "hint-\(topic.id)-\(language).json"
+            deck.start(cards: HintScene.cards(for: topic.firstYearPicture),
+                       historyURL: URL.cachesDirectory.appending(path: file))
+        }
+        .task(id: deck.next) {
+            guard let plan = deck.next else { return }
+            let photos = TopicPhotos.shared
+            let photo = await photos.hintDescription(for: topic)
+            let image = await photos.cached(topic)?.image.cgImage
+            let result = await PhotoHint.make(photo: photo, image: image, plan: plan, language: language,
+                                              previous: Set(deck.recent))
+            guard !Task.isCancelled else { return }
+            deck.prepare(result, for: plan)
+        }
+        .task(id: deck.waiting) {
+            guard deck.waiting, let plan = deck.next else { return }
+            do { try await Task.sleep(for: .seconds(20)) } catch { return }
+            deck.prepare(plan.card, for: plan)
+        }
+        .onChange(of: deck.visible) { _, hint in
+            if let hint { AccessibilityNotification.Announcement(hint.focus + " " + hint.question).post() }
+        }
         .buttonStyle(.plain)
     }
 }

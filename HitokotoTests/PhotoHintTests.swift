@@ -81,61 +81,96 @@ final class PhotoHintTests: XCTestCase {
     )
     private let photo = "手前のペンギンがオレンジの靴下を見つめている"
 
-    func testPreparationCanNeverChangeOrDelayTheVisibleHint() throws {
+    func testFirstTapWaitsForTheGeneratedQuestionAndLateResponsesDoNotReplaceIt() throws {
         let cards = try HintScene.cards(for: XCTUnwrap(Picture.deck.first))
         var deck = HintDeck()
-        XCTAssertNil(deck.next)
-        deck.advance(cards: cards)
-        let request = try XCTUnwrap(deck.next)
-        XCTAssertEqual(deck.visible, cards[0])
-        XCTAssertEqual(request.card, cards[1])
-        let edited = PhotoHint(focus: request.card.focus, question: "別の問いは？")
-        deck.prepare(edited, for: request)
-        XCTAssertEqual(deck.visible, cards[0])
-        deck.advance(cards: [])
-        XCTAssertEqual(deck.visible, edited)
-        deck.prepare(edited, for: request)
-        deck.advance(cards: [])
-        XCTAssertEqual(deck.visible, cards[2])
-        XCTAssertEqual(deck.previous.count, 3)
-        let fourth = try XCTUnwrap(deck.next)
-        deck.prepare(edited, for: fourth)
-        deck.close()
+        deck.start(cards: cards)
+        let first = try XCTUnwrap(deck.next)
+        deck.advance()
+        deck.advance()
+        XCTAssertTrue(deck.waiting)
         XCTAssertNil(deck.visible)
-        XCTAssertNil(deck.next)
-        deck.prepare(edited, for: fourth)
-        deck.advance(cards: [])
-        XCTAssertEqual(deck.visible, fourth.card)
+        let fresh = PhotoHint(focus: first.card.focus, question: "いちばん高い家賃を払うのは誰？")
+        deck.prepare(fresh, for: first)
+        XCTAssertEqual(deck.visible, fresh)
+        XCTAssertFalse(deck.waiting)
+        let second = try XCTUnwrap(deck.next)
+        deck.prepare(first.card, for: first)
+        deck.prepare(second.card, for: second)
+        XCTAssertEqual(deck.visible, fresh)
+        deck.advance()
+        XCTAssertEqual(deck.visible, second.card)
+        XCTAssertEqual(deck.recent, [fresh, second.card])
     }
 
-    func testGeneratedComparisonAddsOnlyVerifiedDetails() async {
-        let source = photo, request = penguin
-        let hint = await PhotoHint.make(photo: source, image: nil, plan: request, language: "ja", previous: []) {
-            description, image, plan, language in
-            XCTAssertEqual(description, source)
-            XCTAssertNil(image)
-            XCTAssertEqual(plan, request)
-            XCTAssertEqual(language, "ja")
-            return HintDraft(text: " 靴下のすぐ横に丸い窓。 ")
+    func testClosingWhileWaitingNeverReopensTheHint() throws {
+        var deck = HintDeck()
+        deck.start(cards: [penguin.card])
+        let plan = try XCTUnwrap(deck.next)
+        deck.advance()
+        deck.close()
+        deck.prepare(plan.card, for: plan)
+        XCTAssertNil(deck.visible)
+        XCTAssertTrue(deck.recent.isEmpty)
+        deck.advance()
+        XCTAssertEqual(deck.visible, plan.card)
+    }
+
+    func testAllThreeQuestionsAreGeneratedUsingDifferentDetailsAndAngles() async {
+        let cards = penguin.details.map { PhotoHint(focus: $0, question: "固定の問い？") }
+        let opening = HintPlan.deck(cards: cards).prefix(3)
+        XCTAssertEqual(Set(opening.compactMap { $0.direction?.title }).count, 3)
+        let questions = ["そっぽを向いた一羽、誰のアリバイを守ってる？", "洗濯機の中でどんな会議が始まった？", "靴下を探すために何の資格が必要？"]
+        var shown = Set<PhotoHint>()
+        for (plan, question) in zip(opening, questions) {
+            let result = await PhotoHint.make(photo: photo, image: nil, plan: plan, language: "ja", previous: shown) {
+                _, _, request, _ in
+                XCTAssertEqual(request.details, cards.map(\.focus))
+                return HintDraft(text: question)
+            }
+            XCTAssertEqual(result.question, question)
+            XCTAssertEqual(result.focus, plan.card.focus)
+            shown.insert(result)
         }
-        XCTAssertEqual(hint.focus, "奥の一羽だけそっぽを向いてる。靴下のすぐ横に丸い窓")
-        XCTAssertEqual(hint.question, request.card.question)
-        let repeated = penguin.review(HintDraft(text: "靴下のすぐ横に丸い窓"), photo: source,
-                                      language: "ja", previous: [hint])
-        XCTAssertEqual(repeated, penguin.card)
     }
 
-    func testGeneratedObservationConnectsTwoDetailsWithoutChangingTheQuestion() {
-        let plan = HintPlan(card: PhotoHint(focus: "頭も入らない傘", question: "何を守るため？"),
-                            details: ["頭も入らない傘", "後ろの人の傘は普通の大きさ"], angle: nil)
-        let text = "頭も入らない傘。後ろの人の傘は普通の大きさ"
-        let hint = plan.review(HintDraft(text: "後ろの人の傘は普通の大きさ。"),
-                               photo: "小さな傘", language: "ja", previous: [])
-        XCTAssertEqual(hint, PhotoHint(focus: text, question: plan.card.question))
-        let alternate = HintPlan(card: PhotoHint(focus: plan.details[1], question: "どうやって取り違えた？"),
-                                 details: plan.details, angle: nil)
-        let reverse = HintDraft(text: plan.card.focus)
-        XCTAssertEqual(alternate.review(reverse, photo: "小さな傘", language: "ja", previous: [hint]), alternate.card)
+    func testRepeatedQuestionRetriesWithANewAngle() async {
+        var plan = penguin
+        plan.direction = .before
+        let prior = PhotoHint(focus: "別の視点", question: "一羽だけ何の言い訳を考えてる？")
+        let fresh = "そっぽを向いた一羽の新しい仕事は何？"
+        let result = await PhotoHint.make(photo: photo, image: nil, plan: plan, language: "ja", previous: [prior]) {
+            _, _, request, _ in
+            HintDraft(text: request.direction == .before ? "一羽だけ何の言い訳を考えてる?" : fresh)
+        }
+        XCTAssertEqual(result.question, fresh)
+    }
+
+    func testNoAnswerOrUnrelatedQuestionCanReplaceTheHint() {
+        for text in ["誰が何を考えている？", "一羽だけ誰の味方？答えは秘密。", "一羽の名前は？誰が付けた？",
+                     "一羽だけ誰の味方ですか\n？", "誰がロケットに乗ってる？", "一羽だけAIは何をした？"] {
+            XCTAssertEqual(penguin.review(HintDraft(text: text), photo: photo, language: "ja", previous: []), penguin.card, text)
+        }
+    }
+
+    func testSameSetupWithNewNounsAndWrongLanguageAreRejected() {
+        let card = PhotoHint(focus: "One lost sock", question: "Who left it here?")
+        let plan = HintPlan(card: card, details: [card.focus, "Six washers"], angle: nil)
+        let prior = PhotoHint(focus: "Six washers", question: "What secret message did the washers hide?")
+        for question in ["What secret message did the sock contain?", "このsockは誰の忘れ物？"] {
+            XCTAssertEqual(plan.review(HintDraft(text: question), photo: "A sock in front of six washers",
+                                       language: "en", previous: [prior]), card)
+        }
+    }
+
+    func testKeepsGeneratedAlternativeIfBetterFocusDoesNotArrive() async {
+        let request = penguin
+        let output = "ペンギンが辞表を出したのはなぜ？"
+        let hint = await PhotoHint.make(photo: photo, image: nil, plan: request, language: "ja", previous: []) {
+            _, _, attempt, _ in
+            attempt.direction == nil ? HintDraft(text: output) : nil
+        }
+        XCTAssertEqual(hint.question, output)
     }
 
     func testFabricatedDetailsAndReversedPremisesNeverReplaceTheOriginal() {
@@ -201,23 +236,6 @@ final class PhotoHintTests: XCTestCase {
         }
     }
 
-    func testComparisonsCannotSpoilTheNextDetailOrRepeatTheLastComparison() throws {
-        let picture = try XCTUnwrap(Picture.deck.first { $0.code == 2 })
-        let cards = HintScene.cards(for: picture)
-        let plans = HintPlan.deck(cards: cards)
-        let second = plans[1], third = plans[2]
-        XCTAssertEqual(second.details, [cards[0].focus, cards[1].focus])
-        XCTAssertEqual(third.details, cards.map(\.focus))
-        let spoiler = HintDraft(text: cards[2].focus)
-        XCTAssertEqual(second.review(spoiler, photo: photo, language: "ja", previous: [cards[0]]), cards[1])
-        let first = HintDraft(text: cards[0].focus)
-        let pair = second.review(first, photo: photo, language: "ja", previous: [cards[0]])
-        XCTAssertTrue(pair.focus.contains(cards[0].focus))
-        XCTAssertEqual(third.review(first, photo: photo, language: "ja", previous: [cards[0], pair]), cards[2])
-        let remaining = third.excludingSeenPairs(language: "ja", previous: [cards[0], pair])
-        XCTAssertEqual(remaining.details, [cards[2].focus])
-    }
-
     func testASeparateSignIsFictionAndDrawsOnTwoThingsFromThePhoto() {
         let card = PhotoHint(focus: "宇宙服の人の隣で赤い靴下だけ洗濯中", question: HintAngle.court.fallback)
         let plan = HintPlan(card: card, details: [card.focus, "ヘルメットにも洗濯機にも丸い窓"], angle: .court)
@@ -247,23 +265,36 @@ final class PhotoHintTests: XCTestCase {
         }
     }
 
-    func testTooFastToPrepareStillGivesThreePairsAndEveryAngle() {
-        let cards = [penguin.card, PhotoHint(focus: "丸い窓は三つ", question: "窓ごとに何が違う？"),
-                     PhotoHint(focus: "靴下だけ床の上", question: "誰が忘れた？")]
-        var deck = HintDeck()
-        for index in 0..<(cards.count + HintAngle.allCases.count) {
-            deck.advance(cards: cards)
-            XCTAssertEqual(deck.previous.count, index + 1)
-            if index < cards.count {
-                XCTAssertEqual(deck.visible, cards[index])
-            } else {
-                XCTAssertTrue(cards.map(\.focus).contains(deck.visible?.focus ?? ""))
+    func testUnavailableModelAvoidsRecentlyShownQuestionsAcrossReopening() throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let cards = try HintScene.cards(for: XCTUnwrap(Picture.deck.first))
+        var last = [PhotoHint]()
+        for _ in 0..<6 {
+            var deck = HintDeck()
+            deck.start(cards: cards, historyURL: file)
+            XCTAssertEqual(deck.recent, Array(last.suffix(12)))
+            XCTAssertNotEqual(deck.next?.card.focus, last.last?.focus)
+            for _ in 0..<3 {
+                let request = try XCTUnwrap(deck.next)
+                deck.advance()
+                deck.prepare(request.card, for: request)
+                let hint = try XCTUnwrap(deck.visible)
+                XCTAssertFalse(last.suffix(12).contains { $0.question == hint.question })
+                last.append(hint)
             }
         }
-        XCTAssertNil(deck.next)
-        deck.advance(cards: cards)
-        XCTAssertEqual(deck.visible, cards[0])
-        XCTAssertEqual(deck.previous.count, 1)
+    }
+
+    func testTimeoutShowsOnlyOneCardAndIgnoresALateResult() throws {
+        var deck = HintDeck()
+        deck.start(cards: [penguin.card])
+        let plan = try XCTUnwrap(deck.next)
+        deck.advance()
+        deck.prepare(plan.card, for: plan)
+        deck.prepare(PhotoHint(focus: plan.card.focus, question: "遅い返事？"), for: plan)
+        XCTAssertEqual(deck.visible, plan.card)
+        XCTAssertEqual(deck.recent.count, 1)
     }
 
     func testJapaneseCompoundDoesNotCountAsTwoVisualDetails() {

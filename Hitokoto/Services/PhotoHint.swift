@@ -1,6 +1,6 @@
 import Foundation
 
-struct PhotoHint: Hashable, Sendable {
+struct PhotoHint: Hashable, Codable, Sendable {
     let focus: String
     let question: String
 }
@@ -98,48 +98,90 @@ struct HintPlan: Hashable, Sendable {
     let details: [String]
     let angle: HintAngle?
     var inspiration: String?
+    var direction: HintAngle?
 
     static func deck(cards: [PhotoHint]) -> [Self] {
         let details = cards.map(\.focus)
-        let opening = cards.enumerated().map { index, card in
-            Self(card: card, details: Array(details.prefix(index + 1)), angle: nil)
+        let opening = zip(cards, HintAngle.deck().prefix(8).shuffled()).map { card, direction in
+            Self(card: card, details: details, angle: nil, direction: direction)
         }
         let next = HintAngle.deck().enumerated().map { index, angle in
             let source = cards.isEmpty ? nil : cards[index % cards.count]
             let card = PhotoHint(focus: source?.focus ?? angle.title, question: angle.fallback)
-            return Self(card: card, details: details, angle: angle, inspiration: source?.question)
+            return Self(card: card, details: details, angle: angle, inspiration: source?.question, direction: angle)
         }
         return opening + next
     }
 }
 
 struct HintDeck {
-    private var remaining: [HintPlan] = []
+    private var cards = [PhotoHint]()
+    private var remaining = [HintPlan]()
     private var prepared: PhotoHint?
-    private(set) var previous = Set<PhotoHint>()
+    private var historyURL: URL?
+    private(set) var recent = [PhotoHint]()
     private(set) var visible: PhotoHint?
+    private(set) var waiting = false
 
-    var next: HintPlan? { visible == nil ? nil : remaining.last }
+    var next: HintPlan? { remaining.last }
 
-    mutating func advance(cards: @autoclosure () -> [PhotoHint]) {
-        if remaining.isEmpty {
-            remaining = HintPlan.deck(cards: cards()).reversed()
-            previous.removeAll()
+    mutating func start(cards: [PhotoHint], historyURL: URL? = nil) {
+        guard remaining.isEmpty else { return }
+        self.cards = cards
+        self.historyURL = historyURL
+        if let historyURL, let data = try? Data(contentsOf: historyURL),
+           let saved = try? JSONDecoder().decode([PhotoHint].self, from: data) {
+            recent = Array(saved.suffix(12))
         }
-        guard let plan = remaining.popLast() else { return }
-        let result = prepared ?? plan.card
-        prepared = nil
-        previous.insert(result)
-        visible = result
+        refill()
+    }
+
+    private mutating func refill() {
+        var ordered = cards.shuffled()
+        if ordered.count > 1, ordered.first?.focus == recent.last?.focus {
+            ordered.swapAt(0, 1)
+        }
+        remaining = HintPlan.deck(cards: ordered).reversed()
+    }
+
+    mutating func advance() {
+        guard !waiting, let plan = next else { return }
+        guard let prepared else {
+            waiting = true
+            return
+        }
+        show(prepared, for: plan)
     }
 
     mutating func prepare(_ hint: PhotoHint, for request: HintPlan) {
-        guard next == request else { return }
-        prepared = hint
+        guard next == request, prepared == nil else { return }
+        if waiting {
+            show(hint, for: request)
+        } else {
+            prepared = hint
+        }
+    }
+
+    private mutating func show(_ hint: PhotoHint, for plan: HintPlan) {
+        var result = hint
+        let seen = Set(recent.map(\.question))
+        if seen.contains(hint.question),
+           let alternative = HintAngle.allCases.shuffled().first(where: { !seen.contains($0.fallback) }) {
+            result = PhotoHint(focus: plan.card.focus, question: alternative.fallback)
+        }
+        remaining.removeLast()
+        prepared = nil
+        waiting = false
+        visible = result
+        recent = Array((recent + [result]).suffix(12))
+        if let historyURL, let data = try? JSONEncoder().encode(recent) {
+            try? data.write(to: historyURL, options: .atomic)
+        }
+        if remaining.isEmpty { refill() }
     }
 
     mutating func close() {
+        waiting = false
         visible = nil
-        prepared = nil
     }
 }

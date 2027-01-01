@@ -6,22 +6,18 @@ extension HintPlan {
         angle == .court && !details.isEmpty && (language == "ja" || language == "en")
     }
 
-    func excludingSeenPairs(language: String, previous: Set<PhotoHint>) -> Self {
-        guard !invitesSign(language), !invitesPremise(language), !previous.isEmpty else { return self }
-        let unseen = details.filter { detail in
-            detail == card.focus || !previous.contains { hint in
-                hint.focus != detail && hint.focus.contains(detail) && (angle == nil || hint.focus.contains(card.focus))
-            }
-        }
-        return Self(card: card, details: unseen, angle: angle, inspiration: inspiration)
-    }
-
     func invitesPremise(_ language: String) -> Bool {
         guard !details.isEmpty, language == "ja" || language == "en" else { return false }
         switch angle {
         case .complaint, .avoid, .secret, .heckle, .move, .apology: return true
         default: return false
         }
+    }
+
+    func usesFocus(_ question: String, language: String) -> Bool {
+        let vocabulary = HintVocabulary(language: language)
+        let anchors = vocabulary.words(card.focus)
+        return anchors.isEmpty || !anchors.isDisjoint(with: vocabulary.words(question))
     }
 
     func review(_ draft: HintDraft, photo: String, language: String, previous: Set<PhotoHint>) -> PhotoHint {
@@ -34,17 +30,45 @@ extension HintPlan {
         if invitesPremise(language) {
             return expanding(value, photo: photo, language: language, previous: previous) ?? card
         }
-        let compact = ["ja", "zh-Hans", "zh-Hant"].contains(language)
-        let excerpt = value.trimmingCharacters(in: .punctuationCharacters)
-        guard excerpt.count >= (compact ? 4 : 7),
-              !card.focus.contains(excerpt),
-              let other = details.first(where: { $0.contains(excerpt) && $0.count <= 2 * excerpt.count }),
-              card.focus.count + other.count <= (compact ? 33 : 85),
-              excludingSeenPairs(language: language, previous: previous).details.contains(other) else {
-            return card
+        var question = value.replacingOccurrences(of: "*", with: "")
+        for (start, end) in [("「", "」"), ("“", "”"), ("\"", "\"")] where question.hasPrefix(start) && question.hasSuffix(end) {
+            question = String(question.dropFirst().dropLast())
         }
-        let separator = compact ? "。" : " · "
-        return PhotoHint(focus: card.focus + separator + other, question: card.question)
+        if language == "ja" {
+            for word in ["何", "誰", "どんな"] {
+                question = question.replacingOccurrences(of: "「\(word)」", with: word)
+            }
+        }
+        let compact = ["ja", "zh-Hans", "zh-Hant"].contains(language)
+        guard (compact ? 7...46 : 9...115).contains(question.count),
+              let end = question.last, "?？؟".contains(end),
+              !question.dropLast().contains(where: { "?？؟\n\r<>#".contains($0) }),
+              question.rangeOfCharacter(from: .controlCharacters) == nil,
+              !question.contains("AI"), !["://", "www.", "答え", "ヒント", "この写真", "画像", "○○", "オチ", "何が見え", "写っていますか",
+                "殺", "死に", "殴", "自殺", "写真の中", "何をしている", "what is in the", "what do you see", "punchline"]
+                .contains(where: { question.localizedCaseInsensitiveContains($0) }),
+              language != "ja" || (question.range(of: "[ぁ-ん]", options: .regularExpression) != nil
+                  && ["何", "誰", "どう", "どれ", "どの", "どこ", "どんな", "どっち", "なん", "なぜ", "いくら", "いつ", "なに", "だれ", "理由", "一言", "ひと言", "正体", "目的", "条件", "名前", "セリフ"].contains(where: question.contains)
+                  && !["がないと", "何かの", "をしているの", "密約", "からみ出", "映るのは何", "何が写", "何色", "何匹", "何台？"].contains(where: question.contains)),
+              language != "ja" || question.range(of: "[a-zA-Z]{3,}", options: .regularExpression) == nil
+        else { return card }
+        if language != "ja", let detected = NLLanguageRecognizer.dominantLanguage(for: question),
+           detected.rawValue.split(separator: "-").first != language.split(separator: "-").first { return card }
+        let vocabulary = HintVocabulary(language: language)
+        let lookup = details.isEmpty ? photo : card.focus
+        let tokens = vocabulary.words(question)
+        let anchors = vocabulary.words(lookup)
+        let scene = vocabulary.words(([photo] + details).joined(separator: " "))
+        guard !tokens.isDisjoint(with: anchors) || tokens.intersection(scene).contains(where: { $0.count >= 2 }),
+              !tokens.subtracting(scene).isEmpty else { return card }
+        let distinctive = tokens.subtracting(scene).filter { $0.count >= (compact ? 2 : 5) }
+        for hint in previous {
+            let reused = vocabulary.words(hint.question).intersection(distinctive)
+            if reused.count >= 2 || !reused.isDisjoint(with: ["秘密", "secret", "契約", "正体"]) { return card }
+        }
+        let prior = previous.map(\.question) + [card.question] + [direction?.fallback].compactMap { $0 }
+        guard !prior.contains(where: { vocabulary.repeats(question, other: $0) }) else { return card }
+        return PhotoHint(focus: details.isEmpty ? photo : card.focus, question: question)
     }
 
     private static func notice(_ value: String, language: String) -> String? {
@@ -163,6 +187,16 @@ private struct HintVocabulary {
             }
             return word.count >= minimumLength && word.contains(where: \.isLetter) ? word : nil
         })
+    }
+
+    func repeats(_ value: String, other: String) -> Bool {
+        func units(_ string: String) -> Set<String> {
+            let clean = string.lowercased().filter { $0.isLetter || $0.isNumber }
+            return Set(zip(clean, clean.dropFirst()).map { String([$0.0, $0.1]) })
+        }
+        if language == "ja", value.count > 7, value.prefix(7) == other.prefix(7) { return true }
+        let a = units(value), b = units(other)
+        return a == b || a.intersection(b).count * 5 >= max(a.count, b.count) * 4
     }
 
     func connectsDetails(_ clause: String, anchors: Set<String>, visible: Set<String>) -> Bool {
