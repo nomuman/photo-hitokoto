@@ -607,8 +607,15 @@ final class PlayTests: XCTestCase {
         XCTAssertFalse(app.buttons["see-world"].exists)
     }
 
-    func testClearingPhotosPreservesPrivateCaptionAndDownloadsAgain() {
-        open()
+    func testClearingPhotosPreservesPrivateCaptionAndDownloadsAgain() throws {
+        let prompt = try XCTUnwrap(URL(string: "hitokoto://photo/0.18"))
+        func openPhoto() {
+            open()
+            app.open(prompt)
+            XCTAssertTrue(app.buttons["photo-0.18"].waitForExistence(timeout: waitTime))
+        }
+
+        openPhoto()
         let caption = "写真だけを消します。"
         enterCaption(caption)
         button("send")
@@ -619,7 +626,7 @@ final class PlayTests: XCTestCase {
         tap(dialog.buttons["confirm-clear-photos"].firstMatch)
         XCTAssertTrue(app.staticTexts["photos-cleared"].firstMatch.waitForExistence(timeout: waitTime))
         app.terminate()
-        open()
+        openPhoto()
         verifyVisibility("自分だけ")
         XCTAssertEqual(app.staticTexts["answer"].label, caption)
         button("share-record")
